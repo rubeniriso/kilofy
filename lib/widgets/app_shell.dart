@@ -86,7 +86,7 @@ class AppShell extends StatelessWidget {
                           ),
                           const SizedBox(width: 12),
                           Text(
-                            copy.text('Gym'),
+                            'Kilo',
                             style: theme.textTheme.headlineSmall,
                           ),
                         ],
