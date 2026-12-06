@@ -501,6 +501,7 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
                   kg: drafts[index].displayKg,
                   reps: drafts[index].displayReps,
                   targetReps: drafts[index].placeholderReps,
+                  warmup: drafts[index].warmup,
                   placeholder: !drafts[index].edited && !drafts[index].done,
                   overridden: drafts[index].overridden,
                   done: drafts[index].done,

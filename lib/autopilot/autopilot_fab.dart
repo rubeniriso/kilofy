@@ -24,7 +24,8 @@ class AutopilotFab extends ConsumerWidget {
       AutopilotPhase.perform => (
         Icons.fitness_center,
         '${s.exerciseName(session.current.exercise)} · '
-            '${session.current.setIndex + 1}/${session.current.setCount}',
+            '${session.current.warmup ? s.warmupLetter : ''}'
+            '${session.current.number}/${session.current.setCount}',
       ),
       AutopilotPhase.rest when session.restOver => (
         Icons.alarm_on,

@@ -104,3 +104,20 @@ ThemeData buildAppTheme(Brightness brightness) {
     dividerTheme: DividerThemeData(color: scheme.outlineVariant),
   );
 }
+
+/// Warm-up sets wear amber so they never read as working sets.
+abstract final class WarmupPalette {
+  static Color background(Brightness brightness) =>
+      brightness == Brightness.dark
+      ? const Color(0xFF4A3500)
+      : const Color(0xFFFFE7B0);
+
+  static Color foreground(Brightness brightness) =>
+      brightness == Brightness.dark
+      ? const Color(0xFFFFDE9C)
+      : const Color(0xFF4A3300);
+
+  static Color border(Brightness brightness) => brightness == Brightness.dark
+      ? const Color(0xFFE0B54A)
+      : const Color(0xFFB8860B);
+}

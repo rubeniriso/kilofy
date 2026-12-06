@@ -393,11 +393,35 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('5 × 5 · 60 kg'), findsOneWidget);
-    expect(_field('Weight (kg)'), findsNothing);
-    await tester.tap(find.text('Edit'));
-    await tester.pump();
+    expect(find.text('Rest between sets'), findsOneWidget);
+    expect(find.text('Rest between exercises'), findsOneWidget);
+    expect(find.byKey(const Key('planned-set-bench_press-0')), findsNothing);
+
+    // The capsule opens to show every set.
+    await tester.tap(find.text('5 × 5 · 60 kg'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('planned-set-bench_press-4')), findsOneWidget);
+
+    // One set becomes a rep range.
+    await tester.tap(find.byKey(const Key('planned-set-bench_press-4')));
+    await tester.pumpAndSettle();
     expect(_field('Weight (kg)'), findsOneWidget);
-    expect(find.text('60'), findsWidgets);
+    await tester.enterText(_field('Weight (kg)'), '62.5');
+    await tester.tap(find.byKey(const Key('planned-set-range')));
+    await tester.pump();
+    await tester.enterText(find.byKey(const Key('planned-set-reps-max')), '8');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('5 × 5/5/5/5/5–8 · 60–62.5 kg'), findsOneWidget);
+
+    // A warm-up goes first, at half the weight, in its own colour.
+    final warmup = find.byKey(const Key('add-warmup-bench_press'));
+    await tester.ensureVisible(warmup);
+    await tester.pumpAndSettle();
+    await tester.tap(warmup);
+    await tester.pumpAndSettle();
+    expect(find.text('1 warm-up'), findsOneWidget);
+    expect(find.text('30 kg'), findsOneWidget);
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
@@ -419,7 +443,8 @@ void main() {
     await tester.tap(find.text('Log session'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.byKey(const Key('set-bench_press-0')));
+    // Set 0 is the warm-up; log the first working set.
+    await tester.tap(find.byKey(const Key('set-bench_press-1')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await tester.binding.handlePopRoute();

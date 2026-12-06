@@ -343,7 +343,11 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
       ),
       const SizedBox(height: 8),
       Text(
-        s.setOf(step.setIndex + 1, step.setCount),
+        s.plannedSetOf(
+          warmup: step.warmup,
+          number: step.number,
+          total: step.setCount,
+        ),
         textAlign: TextAlign.center,
         style: theme.textTheme.titleLarge?.copyWith(
           color: theme.colorScheme.primary,
@@ -351,7 +355,11 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
       ),
       const SizedBox(height: 32),
       Text(
-        strengthSetLabel(step.displayKg, step.displayReps),
+        strengthSetLabel(
+          step.displayKg,
+          step.displayReps,
+          repsMax: step.edited ? null : step.placeholderRepsMax,
+        ),
         textAlign: TextAlign.center,
         style: theme.textTheme.displaySmall?.copyWith(
           fontWeight: FontWeight.w500,
@@ -524,7 +532,11 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
               ),
             ),
             Text(
-              s.setOf(confirming.setIndex + 1, confirming.setCount),
+              s.plannedSetOf(
+                warmup: confirming.warmup,
+                number: confirming.number,
+                total: confirming.setCount,
+              ),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: scheme.onSurfaceVariant,
               ),
@@ -637,7 +649,11 @@ class _UpNextCard extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        s.setOf(next.setIndex + 1, next.setCount),
+                        s.plannedSetOf(
+                          warmup: next.warmup,
+                          number: next.number,
+                          total: next.setCount,
+                        ),
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: scheme.onSurfaceVariant,
                         ),

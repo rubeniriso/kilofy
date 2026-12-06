@@ -205,6 +205,30 @@ class AppStrings {
 
   String setNumber(int number) => es ? 'Serie $number' : 'Set $number';
 
+  /// `Set 2 of 5`, or `Warm-up 1` for a warm-up.
+  String plannedSetOf({
+    required bool warmup,
+    required int number,
+    required int total,
+  }) => warmup ? warmupNumber(number) : setOf(number, total);
+
+  String warmupNumber(int number) =>
+      es ? 'Calentamiento $number' : 'Warm-up $number';
+
+  /// One letter for a warm-up badge.
+  String get warmupLetter => es ? 'C' : 'W';
+
+  String warmupCount(int count) => es
+      ? '$count ${count == 1 ? 'calentamiento' : 'calentamientos'}'
+      : '$count ${count == 1 ? 'warm-up' : 'warm-ups'}';
+
+  String repsText(int reps, int? repsMax) {
+    final label = repsLabel(reps, repsMax);
+    return es ? '$label reps' : '$label reps';
+  }
+
+  String restAfter(String clock) => es ? 'Descanso $clock' : 'Rest $clock';
+
   String setsDone(int done, int total) =>
       es ? '$done / $total series' : '$done / $total sets';
 
@@ -429,6 +453,20 @@ const _exerciseEs = <String, String>{
 };
 
 const _es = <String, String>{
+  'Rest between sets': 'Descanso entre series',
+  'Rest between exercises': 'Descanso entre ejercicios',
+  'Add set': 'Añadir serie',
+  'Add warm-up': 'Añadir calentamiento',
+  'Remove set': 'Quitar serie',
+  'Rep range': 'Rango de repeticiones',
+  'Min reps': 'Reps mínimas',
+  'Max reps': 'Reps máximas',
+  'Warm-up set': 'Serie de calentamiento',
+  'Add a working set.': 'Añade una serie efectiva.',
+  'Max reps must be above min reps.':
+      'Las reps máximas deben superar a las mínimas.',
+  'Show sets': 'Ver series',
+  'Hide sets': 'Ocultar series',
   'Home': 'Inicio',
   'Exercises': 'Ejercicios',
   'Routines': 'Rutinas',
