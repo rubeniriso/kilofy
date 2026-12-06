@@ -85,6 +85,9 @@ class _WorkoutEditorScreenState extends ConsumerState<WorkoutEditorScreen> {
             routine?.exerciseRestSeconds ?? defaultExerciseRestSeconds;
         final setRest = workout.setRestSeconds ?? routineSetRest;
         final exerciseRest = workout.exerciseRestSeconds ?? routineExerciseRest;
+        final volume = routine?.progressionMode == ProgressionMode.linearVolume
+            ? routine!.volume
+            : null;
         final used = {
           for (final exercise in workout.exercises) exercise.exercise,
         };
@@ -218,6 +221,15 @@ class _WorkoutEditorScreenState extends ConsumerState<WorkoutEditorScreen> {
                       ),
                     );
                   },
+                  routineVolumeStep: volume?.step,
+                  onVolumeStep: (step) {
+                    ref.mutate(
+                      (repository) => repository.setExerciseVolumeStep(
+                        workout.exercises[index].id,
+                        step,
+                      ),
+                    );
+                  },
                 ),
               ],
               const SizedBox(height: 8),
@@ -325,6 +337,8 @@ class _ExerciseCapsule extends StatefulWidget {
     required this.onJog,
     required this.onIntervals,
     required this.onRemove,
+    this.routineVolumeStep,
+    required this.onVolumeStep,
   });
 
   final int number;
@@ -338,6 +352,10 @@ class _ExerciseCapsule extends StatefulWidget {
   final void Function(int durationSeconds, double speed) onJog;
   final ValueChanged<List<LoggedInterval>> onIntervals;
   final VoidCallback onRemove;
+
+  /// Routine volume step. Null when the routine does not progress volume.
+  final int? routineVolumeStep;
+  final ValueChanged<int?> onVolumeStep;
 
   @override
   State<_ExerciseCapsule> createState() => _ExerciseCapsuleState();
@@ -637,6 +655,23 @@ class _ExerciseCapsuleState extends State<_ExerciseCapsule> {
             ),
           ],
         ),
+        if (widget.routineVolumeStep != null)
+          Row(
+            children: [
+              Expanded(
+                child: _Stepper(
+                  label: s.text('Volume step'),
+                  value: exercise.volumeStep ?? widget.routineVolumeStep!,
+                  onChanged: widget.onVolumeStep,
+                ),
+              ),
+              if (exercise.volumeStep != null)
+                TextButton(
+                  onPressed: () => widget.onVolumeStep(null),
+                  child: Text(s.text('Routine')),
+                ),
+            ],
+          ),
       ],
     );
   }
@@ -1079,6 +1114,42 @@ class _TargetField extends StatelessWidget {
       ],
       onSubmitted: (_) => onSubmitted(),
       onTapOutside: (_) => onSubmitted(),
+    );
+  }
+}
+
+class _Stepper extends StatelessWidget {
+  const _Stepper({
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String label;
+  final int value;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.s;
+    return Row(
+      children: [
+        ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 88),
+          child: Text(label),
+        ),
+        IconButton(
+          tooltip: s.fewer(label),
+          onPressed: value <= 1 ? null : () => onChanged(value - 1),
+          icon: const Icon(Icons.remove),
+        ),
+        SizedBox(width: 24, child: Text('$value', textAlign: TextAlign.center)),
+        IconButton(
+          tooltip: s.more(label),
+          onPressed: () => onChanged(value + 1),
+          icon: const Icon(Icons.add),
+        ),
+      ],
     );
   }
 }

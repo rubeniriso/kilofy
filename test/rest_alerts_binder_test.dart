@@ -47,6 +47,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(alerts.shown, isEmpty);
+    await tester.tap(find.byKey(const Key('autopilot-start')));
+    await tester.pump();
 
     await tester.tap(find.text('Next'));
     await tester.pump();

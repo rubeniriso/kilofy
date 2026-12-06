@@ -17,6 +17,7 @@ import 'package:gym_app/widgets/plan_summary.dart';
 import 'package:gym_app/widgets/prescription_lines.dart';
 import 'package:gym_app/widgets/session_actions.dart';
 import 'package:gym_app/widgets/ui.dart';
+import 'package:gym_app/widgets/volume_settings_dialog.dart';
 import 'package:gym_app/widgets/duration_picker.dart';
 import 'package:gym_app/widgets/gym_icons.dart';
 import 'package:gym_app/widgets/increment_picker.dart';
@@ -271,6 +272,8 @@ String _progressionHint(ProgressionMode mode) {
   return switch (mode) {
     ProgressionMode.none => 'Keeps the last weight. You change it by hand.',
     ProgressionMode.linearWeight => 'Adds the increment after a full session.',
+    ProgressionMode.linearVolume =>
+      'Adds reps or sets. Weight goes up at the top of the rep range.',
   };
 }
 
@@ -547,9 +550,32 @@ class _WorkoutsTab extends ConsumerWidget {
                 onPressed: () => _editIncrement(context, ref),
               ),
             ),
+          if (routine.progressionMode == ProgressionMode.linearVolume)
+            labelled(
+              s.text('Volume step'),
+              IconValueButton(
+                key: const Key('volume-settings'),
+                icon: const Icon(Icons.stacked_bar_chart, size: 20),
+                value: context.s.volumeSummary(routine.volume),
+                onPressed: () => _editVolume(context, ref),
+              ),
+            ),
         ],
       ),
     ];
+  }
+
+  Future<void> _editVolume(BuildContext context, WidgetRef ref) async {
+    final picked = await showDialog<VolumeSettings>(
+      context: context,
+      builder: (context) => VolumeSettingsDialog(initial: routine.volume),
+    );
+    if (picked == null || !context.mounted) {
+      return;
+    }
+    await ref.mutate(
+      (repository) => repository.setVolumeSettings(routine.id, picked),
+    );
   }
 
   Future<void> _editRest(
