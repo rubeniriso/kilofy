@@ -224,26 +224,50 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 0),
           child: Row(
             children: [
+              IconButton(
+                key: const Key('autopilot-prev'),
+                tooltip: s.text('Previous set'),
+                onPressed: (session.viewIndex ?? session.liveIndex) > 0
+                    ? _controller.viewPrevious
+                    : null,
+                icon: const Icon(Icons.chevron_left),
+              ),
               for (var index = 0; index < steps.length; index++) ...[
                 if (index > 0) const SizedBox(width: 3),
                 Expanded(
-                  child: Container(
-                    height: 4,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(2),
-                      color: steps[index].done
-                          ? scheme.primary
-                          : index == session.index &&
-                                phase == AutopilotPhase.perform
-                          ? scheme.primary.withValues(alpha: 0.4)
-                          : scheme.surfaceContainerHighest,
+                  child: GestureDetector(
+                    key: Key('autopilot-progress-$index'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _controller.viewStep(index),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Container(
+                        height: index == session.viewIndex ? 8 : 4,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(2),
+                          color: steps[index].done
+                              ? scheme.primary
+                              : index == session.index &&
+                                    phase == AutopilotPhase.perform
+                              ? scheme.primary.withValues(alpha: 0.4)
+                              : scheme.surfaceContainerHighest,
+                        ),
+                      ),
                     ),
                   ),
                 ),
               ],
+              IconButton(
+                key: const Key('autopilot-forward'),
+                tooltip: s.text('Next set'),
+                onPressed: session.viewIndex == null
+                    ? null
+                    : _controller.viewNext,
+                icon: const Icon(Icons.chevron_right),
+              ),
             ],
           ),
         ),
@@ -251,7 +275,9 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
             children: [
-              if (phase == AutopilotPhase.perform)
+              if (session.viewIndex != null)
+                ..._review(session, session.steps[session.viewIndex!])
+              else if (phase == AutopilotPhase.perform)
                 ..._perform(session.current)
               else
                 ..._confirm(session),
@@ -270,6 +296,12 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
             child: switch (phase) {
+              _ when session.viewIndex != null => FilledButton.tonalIcon(
+                key: const Key('autopilot-back-live'),
+                onPressed: _controller.backToLive,
+                icon: const Icon(Icons.my_location),
+                label: Text(s.text('Back to the current set')),
+              ),
               AutopilotPhase.perform => FilledButton(
                 onPressed: _controller.finishSet,
                 child: Text(s.text('Next')),
@@ -319,12 +351,74 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
       ),
       const SizedBox(height: 32),
       Text(
-        strengthSetLabel(step.placeholderKg, step.placeholderReps),
+        strengthSetLabel(step.displayKg, step.displayReps),
         textAlign: TextAlign.center,
         style: theme.textTheme.displaySmall?.copyWith(
           fontWeight: FontWeight.w500,
           fontFeatures: const [FontFeature.tabularFigures()],
         ),
+      ),
+    ];
+  }
+
+  /// A set the lifter moved to with the arrows: done sets can be fixed,
+  /// later ones adjusted before they come up.
+  List<Widget> _review(AutopilotSession session, AutopilotStep step) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final s = context.s;
+    final resting = session.phase == AutopilotPhase.rest;
+    return [
+      if (resting)
+        Align(
+          child: Chip(
+            key: const Key('autopilot-review-rest'),
+            avatar: Icon(
+              session.restOver ? Icons.alarm_on : Icons.timer_outlined,
+              size: 18,
+            ),
+            label: Text(
+              session.restOver
+                  ? '${s.text('Rest over')} · +${formatRestClock(session.restOvertime, roundUp: false)}'
+                  : '${s.text('Rest')} · ${formatRestClock(session.restRemaining)}',
+            ),
+          ),
+        ),
+      const SizedBox(height: 24),
+      Text(
+        s.exerciseName(step.exercise),
+        textAlign: TextAlign.center,
+        style: theme.textTheme.headlineSmall,
+      ),
+      const SizedBox(height: 6),
+      Text(
+        s.setOf(step.setIndex + 1, step.setCount),
+        textAlign: TextAlign.center,
+        style: theme.textTheme.titleMedium?.copyWith(color: scheme.primary),
+      ),
+      const SizedBox(height: 12),
+      Align(
+        child: step.done
+            ? Chip(
+                key: const Key('autopilot-review-done'),
+                avatar: Icon(Icons.check_circle, color: scheme.primary),
+                label: Text(s.text('Completed')),
+              )
+            : Chip(
+                key: const Key('autopilot-review-pending'),
+                avatar: Icon(Icons.circle_outlined, color: scheme.outline),
+                label: Text(s.text('Not done yet')),
+              ),
+      ),
+      const SizedBox(height: 20),
+      StrengthSetRow(
+        exerciseKey: step.exercise.storageKey,
+        setIndex: step.setIndex,
+        label: strengthSetLabel(step.displayKg, step.displayReps),
+        placeholder: !step.edited && !step.done,
+        done: step.done,
+        onEdit: () => _edit(step),
+        onToggle: () => _controller.toggleSet(step),
       ),
     ];
   }
