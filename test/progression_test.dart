@@ -200,4 +200,19 @@ void main() {
       expect(next.sets, 3);
     });
   });
+
+  test('an entered set is an override only when it differs', () {
+    expect(
+      isOverride(kg: 60, reps: 5, suggestedKg: 60, suggestedReps: 5),
+      isFalse,
+    );
+    expect(
+      isOverride(kg: 62.5, reps: 5, suggestedKg: 60, suggestedReps: 5),
+      isTrue,
+    );
+    expect(
+      isOverride(kg: 60, reps: 6, suggestedKg: 60, suggestedReps: 5),
+      isTrue,
+    );
+  });
 }

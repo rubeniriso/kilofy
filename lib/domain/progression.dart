@@ -57,6 +57,19 @@ double? prescribe({
   return roundKg(previousWeightKg);
 }
 
+/// True when a set the user entered differs from what progression suggested.
+///
+/// Suggestions are only a proposal. The user may log any weight or reps,
+/// and the next session progresses from what was logged.
+bool isOverride({
+  required double kg,
+  required int reps,
+  required double suggestedKg,
+  required int suggestedReps,
+}) {
+  return roundKg(kg) != roundKg(suggestedKg) || reps != suggestedReps;
+}
+
 /// How a routine moves its lifts forward from one session to the next.
 ///
 /// It is separate from [RoutineKind], which only decides the calendar.

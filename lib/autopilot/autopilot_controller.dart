@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gym_app/data/gym_repository.dart';
 import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/models.dart';
+import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/providers.dart';
 
 /// One set the autopilot walks through.
@@ -40,6 +41,16 @@ class AutopilotStep {
 
   double get displayKg => weight ?? placeholderKg;
   int get displayReps => reps ?? placeholderReps;
+
+  /// The lifter changed what progression suggested for this set.
+  bool get overridden =>
+      (edited || done) &&
+      isOverride(
+        kg: displayKg,
+        reps: displayReps,
+        suggestedKg: placeholderKg,
+        suggestedReps: placeholderReps,
+      );
 }
 
 enum AutopilotPhase { perform, rest, finished }
