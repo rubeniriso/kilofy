@@ -73,6 +73,13 @@ class AutopilotSession {
 
   AutopilotStep get current => steps[index.clamp(0, steps.length - 1)];
 
+  /// A set the lifter went back or forward to, to check or fix it. Null
+  /// when the screen follows the live set. The rest keeps running.
+  int? viewIndex;
+
+  /// The set the live autopilot is on. Past the end once finished.
+  int get liveIndex => phase == AutopilotPhase.finished ? steps.length : index;
+
   AutopilotStep? get upcoming =>
       index < steps.length - 1 ? steps[index + 1] : null;
 
@@ -206,6 +213,52 @@ class AutopilotController extends Notifier<AutopilotSession?> {
 
   void skipRest() => goToNextSet();
 
+  /// Shows the set at [index] without moving the live autopilot.
+  void viewStep(int index) {
+    final session = state;
+    if (session == null || session.steps.isEmpty) {
+      return;
+    }
+    final target = index.clamp(0, session.steps.length - 1);
+    session
+      ..viewIndex = target == session.liveIndex ? null : target
+      ..error = null;
+    _emit();
+  }
+
+  void viewPrevious() {
+    final session = state;
+    if (session == null) {
+      return;
+    }
+    final from = session.viewIndex ?? session.liveIndex;
+    if (from > 0) {
+      viewStep(from - 1);
+    }
+  }
+
+  void viewNext() {
+    final session = state;
+    final from = session?.viewIndex;
+    if (session == null || from == null) {
+      return;
+    }
+    if (from + 1 >= session.steps.length) {
+      backToLive();
+      return;
+    }
+    viewStep(from + 1);
+  }
+
+  void backToLive() {
+    final session = state;
+    if (session == null) {
+      return;
+    }
+    session.viewIndex = null;
+    _emit();
+  }
+
   /// Index of the first step that can still be reordered: the start of the
   /// first exercise after the current one. Steps before it stay put.
   int get firstMovableStep {
@@ -245,6 +298,7 @@ class AutopilotController extends Notifier<AutopilotSession?> {
     }
     final moved = groups.removeAt(from);
     groups.insert(to.clamp(0, groups.length), moved);
+    session.viewIndex = null;
     session.steps
       ..removeRange(start, session.steps.length)
       ..addAll(groups.expand((group) => group));
@@ -259,6 +313,7 @@ class AutopilotController extends Notifier<AutopilotSession?> {
     _stopTicker();
     session
       .._restStartedAt = null
+      ..viewIndex = null
       ..error = null;
     if (session.index < session.steps.length - 1) {
       session
