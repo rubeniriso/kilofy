@@ -187,6 +187,57 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('pending exercises can be reordered for this session', (
+    tester,
+  ) async {
+    _usePhone(tester);
+    final database = await _seed(restSeconds: 90);
+    await _pump(tester, database, anchor);
+
+    await _openAutopilot(tester);
+    await tester.tap(find.byKey(const Key('autopilot-summary')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final bench = find.byKey(const ValueKey('pending-bench_press-0'));
+    final row = find.byKey(const ValueKey('pending-barbell_row-0'));
+    expect(bench, findsOneWidget);
+    expect(row, findsOneWidget);
+    expect(tester.getTopLeft(bench).dy < tester.getTopLeft(row).dy, isTrue);
+
+    final drag = await tester.startGesture(
+      tester.getCenter(find.byKey(const Key('summary-drag-1'))),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    await drag.moveBy(const Offset(0, -150));
+    await tester.pump(const Duration(milliseconds: 100));
+    await drag.moveBy(const Offset(0, -150));
+    await tester.pump(const Duration(milliseconds: 100));
+    await drag.up();
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(row).dy < tester.getTopLeft(bench).dy, isTrue);
+
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+    for (var set = 0; set < 5; set++) {
+      await tester.tap(find.text('Next'));
+      await tester.pump();
+      if (set == 4) {
+        final card = find.byKey(const Key('autopilot-up-next'));
+        expect(
+          find.descendant(of: card, matching: find.text('Barbell Row')),
+          findsOneWidget,
+        );
+      }
+      await tester.tap(find.text('Skip'));
+      await tester.pump();
+    }
+    expect(find.text('Barbell Row'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('autopilot-end')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('rest can be shortened and lengthened', (tester) async {
     _usePhone(tester);
     final database = await _seed(restSeconds: 90);

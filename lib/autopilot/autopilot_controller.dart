@@ -206,6 +206,51 @@ class AutopilotController extends Notifier<AutopilotSession?> {
 
   void skipRest() => goToNextSet();
 
+  /// Index of the first step that can still be reordered: the start of the
+  /// first exercise after the current one. Steps before it stay put.
+  int get firstMovableStep {
+    final session = state;
+    if (session == null || session.phase == AutopilotPhase.finished) {
+      return session?.steps.length ?? 0;
+    }
+    final steps = session.steps;
+    var index = session.index;
+    final key = steps[index].exercise.storageKey;
+    while (index < steps.length && steps[index].exercise.storageKey == key) {
+      index++;
+    }
+    return index;
+  }
+
+  /// Moves the pending exercise at [from] to [to], counted among the
+  /// exercises after the current one. Only this session changes.
+  void reorderPending(int from, int to) {
+    final session = state;
+    if (session == null) {
+      return;
+    }
+    final start = firstMovableStep;
+    final groups = <List<AutopilotStep>>[];
+    for (final step in session.steps.skip(start)) {
+      final last = groups.lastOrNull;
+      if (last != null &&
+          last.first.exercise.storageKey == step.exercise.storageKey) {
+        last.add(step);
+      } else {
+        groups.add([step]);
+      }
+    }
+    if (from < 0 || from >= groups.length) {
+      return;
+    }
+    final moved = groups.removeAt(from);
+    groups.insert(to.clamp(0, groups.length), moved);
+    session.steps
+      ..removeRange(start, session.steps.length)
+      ..addAll(groups.expand((group) => group));
+    _emit();
+  }
+
   void goToNextSet() {
     final session = state;
     if (session == null) {

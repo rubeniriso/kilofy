@@ -218,16 +218,82 @@ Future<void> showAutopilotSummary(BuildContext context) {
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               const SizedBox(height: 12),
-              AutopilotSummary(
-                steps: session.steps,
-                currentIndex: session.phase == AutopilotPhase.finished
-                    ? null
-                    : session.index,
-              ),
+              ..._sheetBody(context, ref, session),
             ],
           );
         },
       ),
     ),
   );
+}
+
+List<Widget> _sheetBody(
+  BuildContext context,
+  WidgetRef ref,
+  AutopilotSession session,
+) {
+  final controller = ref.read(autopilotProvider.notifier);
+  final start = controller.firstMovableStep;
+  final fixed = session.steps.sublist(0, start);
+  final pending = summaryGroups(session.steps.sublist(start));
+  final theme = Theme.of(context);
+  final s = context.s;
+  return [
+    AutopilotSummary(
+      steps: fixed,
+      currentIndex: session.phase == AutopilotPhase.finished
+          ? null
+          : session.index,
+    ),
+    if (pending.isNotEmpty) ...[
+      if (pending.length > 1)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 6, 4, 10),
+          child: Text(
+            s.text(
+              'Drag the exercises left to do them in another order today.',
+            ),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      ReorderableListView(
+        key: const Key('summary-pending'),
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        buildDefaultDragHandles: false,
+        onReorder: (from, to) =>
+            controller.reorderPending(from, to > from ? to - 1 : to),
+        children: [
+          for (var index = 0; index < pending.length; index++)
+            Padding(
+              key: ValueKey(
+                'pending-${pending[index].first.exercise.storageKey}-'
+                '${pending[index].first.setIndex}',
+              ),
+              padding: const EdgeInsets.only(bottom: 10),
+              child: SummaryCapsule(
+                group: pending[index],
+                statusOf: (offset) => pending[index].steps[offset].done
+                    ? StepStatus.done
+                    : StepStatus.pending,
+                trailing: pending.length > 1
+                    ? ReorderableDragStartListener(
+                        index: index,
+                        child: Padding(
+                          padding: const EdgeInsets.only(left: 8),
+                          child: Icon(
+                            Icons.drag_handle,
+                            key: Key('summary-drag-$index'),
+                          ),
+                        ),
+                      )
+                    : null,
+              ),
+            ),
+        ],
+      ),
+    ],
+  ];
 }
