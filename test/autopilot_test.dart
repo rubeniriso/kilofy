@@ -8,9 +8,7 @@ import 'package:gym_app/domain/exercise.dart';
 void main() {
   final anchor = DateTime(2026, 11, 2);
 
-  testWidgets('autopilot keeps running while browsing the app', (
-    tester,
-  ) async {
+  testWidgets('autopilot keeps running while browsing the app', (tester) async {
     _usePhone(tester);
     final database = await _seed(restSeconds: 90);
     await _pump(tester, database, anchor);
@@ -66,6 +64,36 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Home'), findsOneWidget);
     expect(find.byKey(const Key('autopilot-fab')), findsNothing);
+  });
+
+  testWidgets('the rest waits for the lifter when it runs out', (tester) async {
+    _usePhone(tester);
+    final database = await _seed(restSeconds: 90);
+    await _pump(tester, database, anchor);
+
+    await _openAutopilot(tester);
+    await tester.tap(find.text('Next'));
+    await tester.pump();
+    expect(find.byKey(const Key('autopilot-next-set')), findsNothing);
+
+    await tester.pump(const Duration(seconds: 95));
+    expect(find.text('Rest over'), findsOneWidget);
+    expect(find.text('+0:05'), findsOneWidget);
+    expect(find.text('Set 1 of 5'), findsOneWidget);
+    expect(find.text('Skip'), findsNothing);
+
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('autopilot-fab-rest')), findsOneWidget);
+    expect(find.byIcon(Icons.alarm_on), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('autopilot-fab')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const Key('autopilot-next-set')));
+    await tester.pump();
+    expect(find.text('Set 2 of 5'), findsOneWidget);
   });
 
   testWidgets('rest can be shortened and lengthened', (tester) async {

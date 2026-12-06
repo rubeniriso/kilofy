@@ -204,20 +204,31 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
             ],
           ),
         ),
-        if (phase == AutopilotPhase.perform || phase == AutopilotPhase.finished)
+        if (phase != AutopilotPhase.rest || session.restOver)
           SafeArea(
             top: false,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-              child: phase == AutopilotPhase.perform
-                  ? FilledButton(
-                      onPressed: _controller.finishSet,
-                      child: Text(s.text('Next')),
-                    )
-                  : FilledButton(
-                      onPressed: _finish,
-                      child: Text(s.text('Done')),
+              child: switch (phase) {
+                AutopilotPhase.perform => FilledButton(
+                  onPressed: _controller.finishSet,
+                  child: Text(s.text('Next')),
+                ),
+                AutopilotPhase.rest => FilledButton.icon(
+                  key: const Key('autopilot-next-set'),
+                  onPressed: _controller.goToNextSet,
+                  icon: const Icon(Icons.arrow_forward),
+                  label: Text(
+                    s.text(
+                      session.upcoming == null ? 'Finish workout' : 'Next set',
                     ),
+                  ),
+                ),
+                AutopilotPhase.finished => FilledButton(
+                  onPressed: _finish,
+                  child: Text(s.text('Done')),
+                ),
+              },
             ),
           ),
       ],
@@ -263,13 +274,14 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
     final upcoming = resting ? session.upcoming : null;
     final budget = session.restBudget;
     final remaining = session.restRemaining;
+    final over = session.restOver;
     return [
       if (resting) ...[
         Text(
-          s.text('Rest'),
+          s.text(over ? 'Rest over' : 'Rest'),
           textAlign: TextAlign.center,
           style: theme.textTheme.titleMedium?.copyWith(
-            color: scheme.primary,
+            color: over ? scheme.tertiary : scheme.primary,
             letterSpacing: 1.2,
           ),
         ),
@@ -282,19 +294,23 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
               fit: StackFit.expand,
               children: [
                 CircularProgressIndicator(
-                  value: budget.inMilliseconds == 0
+                  value: over || budget.inMilliseconds == 0
                       ? 0
                       : (remaining.inMilliseconds / budget.inMilliseconds)
                             .clamp(0.0, 1.0),
                   strokeWidth: 12,
                   strokeCap: StrokeCap.round,
+                  color: over ? scheme.tertiary : null,
                   backgroundColor: scheme.surfaceContainerHighest,
                 ),
                 Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
-                      formatRestClock(remaining),
+                      over
+                          ? '+${formatRestClock(session.restOvertime, roundUp: false)}'
+                          : formatRestClock(remaining),
+                      key: const Key('autopilot-rest-clock'),
                       style: theme.textTheme.displayMedium?.copyWith(
                         fontWeight: FontWeight.w500,
                         fontFeatures: const [FontFeature.tabularFigures()],
@@ -403,12 +419,14 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
                       ),
                     ),
             ),
-            const SizedBox(width: 12),
-            FilledButton.tonal(
-              style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
-              onPressed: _controller.skipRest,
-              child: Text(s.text('Skip')),
-            ),
+            if (!over) ...[
+              const SizedBox(width: 12),
+              FilledButton.tonal(
+                style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
+                onPressed: _controller.skipRest,
+                child: Text(s.text('Skip')),
+              ),
+            ],
           ],
         ),
       ],
@@ -416,10 +434,11 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
   }
 }
 
-/// Minutes and seconds left, rounded up, as `m:ss`. Zero once negative.
-String formatRestClock(Duration remaining) {
+/// [remaining] as `m:ss`, rounded up unless [roundUp] is false. Zero once
+/// negative.
+String formatRestClock(Duration remaining, {bool roundUp = true}) {
   final millis = remaining.isNegative ? 0 : remaining.inMilliseconds;
-  final seconds = (millis + 999) ~/ 1000;
+  final seconds = roundUp ? (millis + 999) ~/ 1000 : millis ~/ 1000;
   final minutes = seconds ~/ 60;
   final rest = (seconds % 60).toString().padLeft(2, '0');
   return '$minutes:$rest';

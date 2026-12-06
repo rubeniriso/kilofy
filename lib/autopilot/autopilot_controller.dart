@@ -85,6 +85,13 @@ class AutopilotSession {
   /// Time left in the rest. Negative once the rest has run out.
   Duration get restRemaining => restBudget - restElapsed;
 
+  /// Whether the rest has run out and the next set is waiting.
+  bool get restOver =>
+      phase == AutopilotPhase.rest && restRemaining <= Duration.zero;
+
+  /// Time past the end of the rest.
+  Duration get restOvertime => restOver ? -restRemaining : Duration.zero;
+
   /// When the current rest runs out, or null outside a rest.
   DateTime? get restEndsAt {
     final started = _restStartedAt;
@@ -301,10 +308,8 @@ class AutopilotController extends Notifier<AutopilotSession?> {
       _stopTicker();
       return;
     }
-    if (session.restRemaining <= Duration.zero) {
-      goToNextSet();
-      return;
-    }
+    // The rest keeps counting past zero: the lifter moves on with
+    // goToNextSet when ready.
     _emit();
   }
 }
