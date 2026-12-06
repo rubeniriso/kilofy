@@ -6,6 +6,7 @@ import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/domain/routine_kind.dart';
 import 'package:gym_app/domain/schedule.dart';
+import 'package:gym_app/domain/skipped.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/providers.dart';
 import 'package:gym_app/widgets/database_view.dart';
@@ -39,6 +40,14 @@ class HomeScreen extends ConsumerWidget {
                     eyebrow: s.longDate(data.day),
                     title: data.routineName!,
                   ),
+                  if (data.routineId != null && data.missed.isNotEmpty) ...[
+                    const SizedBox(height: 20),
+                    MissedWorkoutsCard(
+                      routineId: data.routineId!,
+                      day: data.day,
+                      missed: data.missed,
+                    ),
+                  ],
                   if (data.routineId != null) ...[
                     const SizedBox(height: 20),
                     WeekStrip(routineId: data.routineId!),
@@ -132,6 +141,98 @@ class HomeScreen extends ConsumerWidget {
         ],
       ],
     };
+  }
+}
+
+/// Asks how to handle planned workouts that passed without a session.
+class MissedWorkoutsCard extends ConsumerWidget {
+  const MissedWorkoutsCard({
+    super.key,
+    required this.routineId,
+    required this.day,
+    required this.missed,
+  });
+
+  final int routineId;
+  final DateTime day;
+  final List<MissedWorkout> missed;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = context.s;
+    final theme = Theme.of(context);
+    Future<void> answer(SkippedChoice choice) {
+      return ref.mutate(
+        (repository) => repository.answerMissedWorkouts(
+          routineId: routineId,
+          now: day,
+          choice: choice,
+        ),
+      );
+    }
+
+    return Card(
+      key: const Key('missed-workouts'),
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.event_busy_outlined),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    s.missedCount(missed.length),
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final workout in missed)
+                  InfoPill(
+                    workout.workoutName == null
+                        ? s.shortDay(workout.date)
+                        : '${s.shortDay(workout.date)} · '
+                              '${s.workoutName(workout.workoutName!)}',
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              s.text(
+                'Shift moves the rest of the plan forward so today picks up '
+                'the first missed workout. Skip keeps the calendar as it is. '
+                'Weights follow your last logged session either way.',
+              ),
+              style: theme.textTheme.bodySmall,
+            ),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton(
+                  onPressed: () => answer(SkippedChoice.shift),
+                  child: Text(s.text('Shift the plan')),
+                ),
+                OutlinedButton(
+                  onPressed: () => answer(SkippedChoice.skip),
+                  child: Text(s.text('Skip them')),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

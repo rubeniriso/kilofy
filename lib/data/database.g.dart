@@ -6111,6 +6111,366 @@ class CustomExercisesCompanion extends UpdateCompanion<CustomExercise> {
   }
 }
 
+class $ScheduleAdjustmentsTable extends ScheduleAdjustments
+    with TableInfo<$ScheduleAdjustmentsTable, ScheduleAdjustment> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ScheduleAdjustmentsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _routineIdMeta = const VerificationMeta(
+    'routineId',
+  );
+  @override
+  late final GeneratedColumn<int> routineId = GeneratedColumn<int>(
+    'routine_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES routines (id)',
+    ),
+  );
+  static const VerificationMeta _fromDayMeta = const VerificationMeta(
+    'fromDay',
+  );
+  @override
+  late final GeneratedColumn<String> fromDay = GeneratedColumn<String>(
+    'from_day',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _shiftDaysMeta = const VerificationMeta(
+    'shiftDays',
+  );
+  @override
+  late final GeneratedColumn<int> shiftDays = GeneratedColumn<int>(
+    'shift_days',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    routineId,
+    fromDay,
+    shiftDays,
+    kind,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'schedule_adjustments';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ScheduleAdjustment> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('routine_id')) {
+      context.handle(
+        _routineIdMeta,
+        routineId.isAcceptableOrUnknown(data['routine_id']!, _routineIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_routineIdMeta);
+    }
+    if (data.containsKey('from_day')) {
+      context.handle(
+        _fromDayMeta,
+        fromDay.isAcceptableOrUnknown(data['from_day']!, _fromDayMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_fromDayMeta);
+    }
+    if (data.containsKey('shift_days')) {
+      context.handle(
+        _shiftDaysMeta,
+        shiftDays.isAcceptableOrUnknown(data['shift_days']!, _shiftDaysMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_shiftDaysMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ScheduleAdjustment map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ScheduleAdjustment(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      routineId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}routine_id'],
+      )!,
+      fromDay: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}from_day'],
+      )!,
+      shiftDays: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}shift_days'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+    );
+  }
+
+  @override
+  $ScheduleAdjustmentsTable createAlias(String alias) {
+    return $ScheduleAdjustmentsTable(attachedDatabase, alias);
+  }
+}
+
+class ScheduleAdjustment extends DataClass
+    implements Insertable<ScheduleAdjustment> {
+  final int id;
+  final int routineId;
+
+  /// First real day the answer applies to, as YYYY-MM-DD.
+  final String fromDay;
+
+  /// Days the calendar moves forward. A skip stores zero.
+  final int shiftDays;
+
+  /// `shift` or `skip`.
+  final String kind;
+  const ScheduleAdjustment({
+    required this.id,
+    required this.routineId,
+    required this.fromDay,
+    required this.shiftDays,
+    required this.kind,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['routine_id'] = Variable<int>(routineId);
+    map['from_day'] = Variable<String>(fromDay);
+    map['shift_days'] = Variable<int>(shiftDays);
+    map['kind'] = Variable<String>(kind);
+    return map;
+  }
+
+  ScheduleAdjustmentsCompanion toCompanion(bool nullToAbsent) {
+    return ScheduleAdjustmentsCompanion(
+      id: Value(id),
+      routineId: Value(routineId),
+      fromDay: Value(fromDay),
+      shiftDays: Value(shiftDays),
+      kind: Value(kind),
+    );
+  }
+
+  factory ScheduleAdjustment.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ScheduleAdjustment(
+      id: serializer.fromJson<int>(json['id']),
+      routineId: serializer.fromJson<int>(json['routineId']),
+      fromDay: serializer.fromJson<String>(json['fromDay']),
+      shiftDays: serializer.fromJson<int>(json['shiftDays']),
+      kind: serializer.fromJson<String>(json['kind']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'routineId': serializer.toJson<int>(routineId),
+      'fromDay': serializer.toJson<String>(fromDay),
+      'shiftDays': serializer.toJson<int>(shiftDays),
+      'kind': serializer.toJson<String>(kind),
+    };
+  }
+
+  ScheduleAdjustment copyWith({
+    int? id,
+    int? routineId,
+    String? fromDay,
+    int? shiftDays,
+    String? kind,
+  }) => ScheduleAdjustment(
+    id: id ?? this.id,
+    routineId: routineId ?? this.routineId,
+    fromDay: fromDay ?? this.fromDay,
+    shiftDays: shiftDays ?? this.shiftDays,
+    kind: kind ?? this.kind,
+  );
+  ScheduleAdjustment copyWithCompanion(ScheduleAdjustmentsCompanion data) {
+    return ScheduleAdjustment(
+      id: data.id.present ? data.id.value : this.id,
+      routineId: data.routineId.present ? data.routineId.value : this.routineId,
+      fromDay: data.fromDay.present ? data.fromDay.value : this.fromDay,
+      shiftDays: data.shiftDays.present ? data.shiftDays.value : this.shiftDays,
+      kind: data.kind.present ? data.kind.value : this.kind,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ScheduleAdjustment(')
+          ..write('id: $id, ')
+          ..write('routineId: $routineId, ')
+          ..write('fromDay: $fromDay, ')
+          ..write('shiftDays: $shiftDays, ')
+          ..write('kind: $kind')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, routineId, fromDay, shiftDays, kind);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ScheduleAdjustment &&
+          other.id == this.id &&
+          other.routineId == this.routineId &&
+          other.fromDay == this.fromDay &&
+          other.shiftDays == this.shiftDays &&
+          other.kind == this.kind);
+}
+
+class ScheduleAdjustmentsCompanion extends UpdateCompanion<ScheduleAdjustment> {
+  final Value<int> id;
+  final Value<int> routineId;
+  final Value<String> fromDay;
+  final Value<int> shiftDays;
+  final Value<String> kind;
+  const ScheduleAdjustmentsCompanion({
+    this.id = const Value.absent(),
+    this.routineId = const Value.absent(),
+    this.fromDay = const Value.absent(),
+    this.shiftDays = const Value.absent(),
+    this.kind = const Value.absent(),
+  });
+  ScheduleAdjustmentsCompanion.insert({
+    this.id = const Value.absent(),
+    required int routineId,
+    required String fromDay,
+    required int shiftDays,
+    required String kind,
+  }) : routineId = Value(routineId),
+       fromDay = Value(fromDay),
+       shiftDays = Value(shiftDays),
+       kind = Value(kind);
+  static Insertable<ScheduleAdjustment> custom({
+    Expression<int>? id,
+    Expression<int>? routineId,
+    Expression<String>? fromDay,
+    Expression<int>? shiftDays,
+    Expression<String>? kind,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (routineId != null) 'routine_id': routineId,
+      if (fromDay != null) 'from_day': fromDay,
+      if (shiftDays != null) 'shift_days': shiftDays,
+      if (kind != null) 'kind': kind,
+    });
+  }
+
+  ScheduleAdjustmentsCompanion copyWith({
+    Value<int>? id,
+    Value<int>? routineId,
+    Value<String>? fromDay,
+    Value<int>? shiftDays,
+    Value<String>? kind,
+  }) {
+    return ScheduleAdjustmentsCompanion(
+      id: id ?? this.id,
+      routineId: routineId ?? this.routineId,
+      fromDay: fromDay ?? this.fromDay,
+      shiftDays: shiftDays ?? this.shiftDays,
+      kind: kind ?? this.kind,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (routineId.present) {
+      map['routine_id'] = Variable<int>(routineId.value);
+    }
+    if (fromDay.present) {
+      map['from_day'] = Variable<String>(fromDay.value);
+    }
+    if (shiftDays.present) {
+      map['shift_days'] = Variable<int>(shiftDays.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ScheduleAdjustmentsCompanion(')
+          ..write('id: $id, ')
+          ..write('routineId: $routineId, ')
+          ..write('fromDay: $fromDay, ')
+          ..write('shiftDays: $shiftDays, ')
+          ..write('kind: $kind')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -6136,6 +6496,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $CustomExercisesTable customExercises = $CustomExercisesTable(
     this,
   );
+  late final $ScheduleAdjustmentsTable scheduleAdjustments =
+      $ScheduleAdjustmentsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -6155,6 +6517,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     workoutSetTargets,
     dayPicks,
     customExercises,
+    scheduleAdjustments,
   ];
 }
 
@@ -6321,6 +6684,30 @@ final class $$RoutinesTableReferences
     ).filter((f) => f.routineId.id.sqlEquals($_itemColumn<int>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_dayPicksRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<
+    $ScheduleAdjustmentsTable,
+    List<ScheduleAdjustment>
+  >
+  _scheduleAdjustmentsRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.scheduleAdjustments,
+        aliasName: 'routines__id__schedule_adjustments__routine_id',
+      );
+
+  $$ScheduleAdjustmentsTableProcessedTableManager get scheduleAdjustmentsRefs {
+    final manager = $$ScheduleAdjustmentsTableTableManager(
+      $_db,
+      $_db.scheduleAdjustments,
+    ).filter((f) => f.routineId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _scheduleAdjustmentsRefsTable($_db),
+    );
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -6572,6 +6959,31 @@ class $$RoutinesTableFilterComposer
           }) => $$DayPicksTableFilterComposer(
             $db: $db,
             $table: $db.dayPicks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> scheduleAdjustmentsRefs(
+    Expression<bool> Function($$ScheduleAdjustmentsTableFilterComposer f) f,
+  ) {
+    final $$ScheduleAdjustmentsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.scheduleAdjustments,
+      getReferencedColumn: (t) => t.routineId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ScheduleAdjustmentsTableFilterComposer(
+            $db: $db,
+            $table: $db.scheduleAdjustments,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -6907,6 +7319,32 @@ class $$RoutinesTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> scheduleAdjustmentsRefs<T extends Object>(
+    Expression<T> Function($$ScheduleAdjustmentsTableAnnotationComposer a) f,
+  ) {
+    final $$ScheduleAdjustmentsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.scheduleAdjustments,
+          getReferencedColumn: (t) => t.routineId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$ScheduleAdjustmentsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.scheduleAdjustments,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
 }
 
 class $$RoutinesTableTableManager
@@ -6930,6 +7368,7 @@ class $$RoutinesTableTableManager
             bool exerciseStartsRefs,
             bool sessionsRefs,
             bool dayPicksRefs,
+            bool scheduleAdjustmentsRefs,
           })
         > {
   $$RoutinesTableTableManager(_$AppDatabase db, $RoutinesTable table)
@@ -7024,6 +7463,7 @@ class $$RoutinesTableTableManager
                 exerciseStartsRefs = false,
                 sessionsRefs = false,
                 dayPicksRefs = false,
+                scheduleAdjustmentsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -7035,6 +7475,7 @@ class $$RoutinesTableTableManager
                     if (exerciseStartsRefs) db.exerciseStarts,
                     if (sessionsRefs) db.sessions,
                     if (dayPicksRefs) db.dayPicks,
+                    if (scheduleAdjustmentsRefs) db.scheduleAdjustments,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -7179,6 +7620,26 @@ class $$RoutinesTableTableManager
                           referencedColumn: 'routine_id',
                           typedResults: items,
                         ),
+                      if (scheduleAdjustmentsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Routine,
+                          $RoutinesTable,
+                          ScheduleAdjustment,
+                          $ScheduleAdjustmentsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$RoutinesTableReferences
+                              ._scheduleAdjustmentsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$RoutinesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).scheduleAdjustmentsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'routine_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -7207,6 +7668,7 @@ typedef $$RoutinesTableProcessedTableManager =
         bool exerciseStartsRefs,
         bool sessionsRefs,
         bool dayPicksRefs,
+        bool scheduleAdjustmentsRefs,
       })
     >;
 typedef $$AppSettingsTableCreateCompanionBuilder =
@@ -12802,6 +13264,334 @@ typedef $$CustomExercisesTableProcessedTableManager =
       CustomExercise,
       PrefetchHooks Function()
     >;
+typedef $$ScheduleAdjustmentsTableCreateCompanionBuilder =
+    ScheduleAdjustmentsCompanion Function({
+      Value<int> id,
+      required int routineId,
+      required String fromDay,
+      required int shiftDays,
+      required String kind,
+    });
+typedef $$ScheduleAdjustmentsTableUpdateCompanionBuilder =
+    ScheduleAdjustmentsCompanion Function({
+      Value<int> id,
+      Value<int> routineId,
+      Value<String> fromDay,
+      Value<int> shiftDays,
+      Value<String> kind,
+    });
+
+final class $$ScheduleAdjustmentsTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $ScheduleAdjustmentsTable,
+          ScheduleAdjustment
+        > {
+  $$ScheduleAdjustmentsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $RoutinesTable _routineIdTable(_$AppDatabase db) =>
+      db.routines.createAlias('schedule_adjustments__routine_id__routines__id');
+
+  $$RoutinesTableProcessedTableManager get routineId {
+    final $_column = $_itemColumn<int>('routine_id')!;
+
+    final manager = $$RoutinesTableTableManager(
+      $_db,
+      $_db.routines,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_routineIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$ScheduleAdjustmentsTableFilterComposer
+    extends Composer<_$AppDatabase, $ScheduleAdjustmentsTable> {
+  $$ScheduleAdjustmentsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get fromDay => $composableBuilder(
+    column: $table.fromDay,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get shiftDays => $composableBuilder(
+    column: $table.shiftDays,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$RoutinesTableFilterComposer get routineId {
+    final $$RoutinesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.routineId,
+      referencedTable: $db.routines,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RoutinesTableFilterComposer(
+            $db: $db,
+            $table: $db.routines,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ScheduleAdjustmentsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ScheduleAdjustmentsTable> {
+  $$ScheduleAdjustmentsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get fromDay => $composableBuilder(
+    column: $table.fromDay,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get shiftDays => $composableBuilder(
+    column: $table.shiftDays,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$RoutinesTableOrderingComposer get routineId {
+    final $$RoutinesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.routineId,
+      referencedTable: $db.routines,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RoutinesTableOrderingComposer(
+            $db: $db,
+            $table: $db.routines,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ScheduleAdjustmentsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ScheduleAdjustmentsTable> {
+  $$ScheduleAdjustmentsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get fromDay =>
+      $composableBuilder(column: $table.fromDay, builder: (column) => column);
+
+  GeneratedColumn<int> get shiftDays =>
+      $composableBuilder(column: $table.shiftDays, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  $$RoutinesTableAnnotationComposer get routineId {
+    final $$RoutinesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.routineId,
+      referencedTable: $db.routines,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RoutinesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.routines,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ScheduleAdjustmentsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ScheduleAdjustmentsTable,
+          ScheduleAdjustment,
+          $$ScheduleAdjustmentsTableFilterComposer,
+          $$ScheduleAdjustmentsTableOrderingComposer,
+          $$ScheduleAdjustmentsTableAnnotationComposer,
+          $$ScheduleAdjustmentsTableCreateCompanionBuilder,
+          $$ScheduleAdjustmentsTableUpdateCompanionBuilder,
+          (ScheduleAdjustment, $$ScheduleAdjustmentsTableReferences),
+          ScheduleAdjustment,
+          PrefetchHooks Function({bool routineId})
+        > {
+  $$ScheduleAdjustmentsTableTableManager(
+    _$AppDatabase db,
+    $ScheduleAdjustmentsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ScheduleAdjustmentsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ScheduleAdjustmentsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$ScheduleAdjustmentsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> routineId = const Value.absent(),
+                Value<String> fromDay = const Value.absent(),
+                Value<int> shiftDays = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+              }) => ScheduleAdjustmentsCompanion(
+                id: id,
+                routineId: routineId,
+                fromDay: fromDay,
+                shiftDays: shiftDays,
+                kind: kind,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int routineId,
+                required String fromDay,
+                required int shiftDays,
+                required String kind,
+              }) => ScheduleAdjustmentsCompanion.insert(
+                id: id,
+                routineId: routineId,
+                fromDay: fromDay,
+                shiftDays: shiftDays,
+                kind: kind,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ScheduleAdjustmentsTable, ScheduleAdjustment>(
+                    table,
+                  ),
+                  $$ScheduleAdjustmentsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({routineId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (routineId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.routineId,
+                        referencedTable: $$ScheduleAdjustmentsTableReferences
+                            ._routineIdTable(db),
+                        referencedColumn: $$ScheduleAdjustmentsTableReferences
+                            ._routineIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$ScheduleAdjustmentsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ScheduleAdjustmentsTable,
+      ScheduleAdjustment,
+      $$ScheduleAdjustmentsTableFilterComposer,
+      $$ScheduleAdjustmentsTableOrderingComposer,
+      $$ScheduleAdjustmentsTableAnnotationComposer,
+      $$ScheduleAdjustmentsTableCreateCompanionBuilder,
+      $$ScheduleAdjustmentsTableUpdateCompanionBuilder,
+      (ScheduleAdjustment, $$ScheduleAdjustmentsTableReferences),
+      ScheduleAdjustment,
+      PrefetchHooks Function({bool routineId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -12834,4 +13624,6 @@ class $AppDatabaseManager {
       $$DayPicksTableTableManager(_db, _db.dayPicks);
   $$CustomExercisesTableTableManager get customExercises =>
       $$CustomExercisesTableTableManager(_db, _db.customExercises);
+  $$ScheduleAdjustmentsTableTableManager get scheduleAdjustments =>
+      $$ScheduleAdjustmentsTableTableManager(_db, _db.scheduleAdjustments);
 }

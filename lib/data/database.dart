@@ -240,6 +240,22 @@ class SetLogs extends Table {
   BoolColumn get isWarmup => boolean().withDefault(const Constant(false))();
 }
 
+/// How the user answered a run of skipped workouts.
+@DataClassName('ScheduleAdjustment')
+class ScheduleAdjustments extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get routineId => integer().references(Routines, #id)();
+
+  /// First real day the answer applies to, as YYYY-MM-DD.
+  TextColumn get fromDay => text()();
+
+  /// Days the calendar moves forward. A skip stores zero.
+  IntColumn get shiftDays => integer()();
+
+  /// `shift` or `skip`.
+  TextColumn get kind => text()();
+}
+
 @DriftDatabase(
   tables: [
     AppSettings,
@@ -256,6 +272,7 @@ class SetLogs extends Table {
     WorkoutSetTargets,
     DayPicks,
     CustomExercises,
+    ScheduleAdjustments,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -270,7 +287,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 12;
+  int get schemaVersion => 13;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -369,6 +386,9 @@ class AppDatabase extends _$AppDatabase {
         await migrator.addColumn(routines, routines.volumeStep);
         await migrator.addColumn(routines, routines.volumeMaxReps);
         await migrator.addColumn(workoutExercises, workoutExercises.volumeStep);
+      }
+      if (from < 13) {
+        await migrator.createTable(scheduleAdjustments);
       }
     },
     beforeOpen: (details) async {

@@ -2,6 +2,7 @@ import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/domain/routine_kind.dart';
 import 'package:gym_app/domain/schedule.dart';
+import 'package:gym_app/domain/skipped.dart';
 
 /// Rest between strength sets when an exercise does not override it.
 const defaultRestSeconds = 90;
@@ -232,6 +233,7 @@ class RoutineDetails {
     required this.startWeightsKg,
     this.patternStart,
     this.pattern = const [],
+    this.shifts = const [],
   });
 
   final int id;
@@ -259,6 +261,12 @@ class RoutineDetails {
   /// First calendar day of a custom pattern. Null for other routines.
   final DateTime? patternStart;
   final List<PatternDayRow> pattern;
+
+  /// Answers to skipped workouts that moved the calendar forward.
+  final List<ScheduleShift> shifts;
+
+  /// Calendar date whose plan applies on the real [day].
+  DateTime scheduleDay(DateTime day) => scheduleDate(day, shifts);
 
   bool get isTemplate => anchorMonday != null;
   bool get isStatic => kind == RoutineKind.staticWeek;
@@ -541,6 +549,7 @@ class HomeData {
     required this.routineName,
     required this.today,
     this.kind,
+    this.missed = const [],
   });
 
   final DateTime day;
@@ -548,6 +557,17 @@ class HomeData {
   final String? routineName;
   final TodayView today;
   final RoutineKind? kind;
+
+  /// Planned workouts since the last session that were never logged.
+  final List<MissedWorkout> missed;
+}
+
+/// A planned workout day that passed without a logged session.
+class MissedWorkout {
+  const MissedWorkout({required this.date, this.workoutName});
+
+  final DateTime date;
+  final String? workoutName;
 }
 
 class LoggedInterval {
