@@ -112,6 +112,7 @@ class GymRepository {
     int restSeconds = defaultRestSeconds,
     DateTime? anchorMonday,
     DateTime? patternStart,
+    ProgressionMode progressionMode = ProgressionMode.linearWeight,
   }) {
     final cleanName = _requireName(name);
     final String? anchor;
@@ -144,6 +145,7 @@ class GymRepository {
               incrementAmount: Value(step.amount),
               incrementUnit: Value(step.unit.storageKey),
               restSeconds: Value(restSeconds),
+              progressionMode: Value(progressionMode.storageKey),
             ),
           );
       if (!pattern) {
@@ -372,6 +374,7 @@ class GymRepository {
       ),
       restSeconds: routine.restSeconds,
       exerciseRestSeconds: routine.exerciseRestSeconds,
+      progressionMode: ProgressionMode.fromStorage(routine.progressionMode),
       days: [
         if (!pattern)
           for (final day in days)
@@ -1020,6 +1023,16 @@ class GymRepository {
     }
   }
 
+  /// Picks how this routine's lifts move forward. The calendar is untouched.
+  Future<void> setProgressionMode(int id, ProgressionMode mode) async {
+    final updated =
+        await (_db.update(_db.routines)..where((row) => row.id.equals(id)))
+            .write(RoutinesCompanion(progressionMode: Value(mode.storageKey)));
+    if (updated == 0) {
+      throw ArgumentError('That routine is gone.');
+    }
+  }
+
   Future<void> convertToDynamic(int id) {
     return setRoutineKind(id, RoutineKind.dynamicDay);
   }
@@ -1175,6 +1188,7 @@ class GymRepository {
         increment: details.increment,
         restSeconds: details.restSeconds,
         exerciseRestSeconds: details.exerciseRestSeconds,
+        progressionMode: details.progressionMode,
         anchorMonday: details.anchorMonday == null
             ? null
             : formatIsoDate(details.anchorMonday!),
@@ -1220,6 +1234,7 @@ class GymRepository {
         kind: file.kind,
         increment: file.increment,
         restSeconds: file.restSeconds,
+        progressionMode: file.progressionMode,
         anchorMonday: file.anchorMonday == null
             ? null
             : parseIsoDate(file.anchorMonday!),
@@ -1493,29 +1508,62 @@ class GymRepository {
     double? targetWeightKg,
     WeightIncrement? increment,
   }) async {
-    final step = increment ?? await _routineIncrement(routineId);
-    final start = targetWeightKg ?? await _startWeight(routineId, exercise);
-    final previous = await _previousLog(
+    final next = await _prescription(
       routineId: routineId,
       exercise: exercise,
-      beforeIso: formatIsoDate(day),
-      targetReps: targetReps,
+      day: day,
+      sets: 5,
+      reps: targetReps ?? 5,
+      matchReps: targetReps,
+      targetWeightKg: targetWeightKg,
+      increment: increment,
     );
-    return prescribe(
-      previousWeightKg: previous?.weightKg,
-      previousReps: previous?.totalReps,
-      startWeightKg: start,
-      increment: step,
-    );
+    return next.weightKg;
   }
 
-  Future<WeightIncrement> _routineIncrement(int routineId) async {
+  /// Runs the routine's progression strategy for one lift on [day].
+  Future<Prescription> _prescription({
+    required int routineId,
+    required Exercise exercise,
+    required DateTime day,
+    required int sets,
+    required int reps,
+    int? matchReps,
+    double? targetWeightKg,
+    WeightIncrement? increment,
+    ProgressionMode? mode,
+    PreviousPerformance? previous,
+    bool previousLoaded = false,
+  }) async {
     final routine = await (_db.select(
       _db.routines,
     )..where((row) => row.id.equals(routineId))).getSingle();
-    return WeightIncrement(
-      unit: IncrementUnit.fromStorage(routine.incrementUnit),
-      amount: routine.incrementAmount,
+    final step =
+        increment ??
+        WeightIncrement(
+          unit: IncrementUnit.fromStorage(routine.incrementUnit),
+          amount: routine.incrementAmount,
+        );
+    final strategy = progressionStrategy(
+      mode ?? ProgressionMode.fromStorage(routine.progressionMode),
+    );
+    final start = targetWeightKg ?? await _startWeight(routineId, exercise);
+    final last = previousLoaded
+        ? previous
+        : await _previousLog(
+            routineId: routineId,
+            exercise: exercise,
+            beforeIso: formatIsoDate(day),
+            targetReps: matchReps,
+          );
+    return strategy.next(
+      ProgressionInput(
+        plannedSets: sets,
+        plannedReps: reps,
+        startWeightKg: start,
+        previous: last,
+        increment: step,
+      ),
     );
   }
 
@@ -2359,30 +2407,35 @@ class GymRepository {
               targetReps: exercise.reps,
             )
           : null;
-      final weight = strength
-          ? await prescribedWeight(
+      final next = strength
+          ? await _prescription(
               routineId: routine.id,
               exercise: exercise.exercise,
               day: day,
-              targetReps: exercise.reps,
+              sets: exercise.sets,
+              reps: exercise.reps,
+              matchReps: exercise.reps,
               targetWeightKg: exercise.targetWeightKg,
               increment: exercise.increment ?? routine.increment,
+              mode: routine.progressionMode,
+              previous: previous,
+              previousLoaded: true,
             )
           : null;
       exercises.add(
         PrescribedExercise(
           exercise: exercise.exercise,
-          sets: exercise.sets,
-          reps: exercise.reps,
+          sets: next?.sets ?? exercise.sets,
+          reps: next?.reps ?? exercise.reps,
           repsMax: exercise.repsMax,
           previousKg: previous?.weightKg,
           previousReps: previous?.totalReps,
-          weightKg: weight,
+          weightKg: next?.weightKg,
           plannedSets: strength
               ? _shiftSets(
                   exercise.plannedSets,
                   exercise.targetWeightKg,
-                  weight,
+                  next?.weightKg,
                 )
               : const [],
           targetDurationSeconds: exercise.targetDurationSeconds,
@@ -2570,7 +2623,7 @@ class GymRepository {
     )..where((row) => row.id.equals(sessionId))).go();
   }
 
-  Future<({double weightKg, int totalReps})?> _previousLog({
+  Future<PreviousPerformance?> _previousLog({
     required int routineId,
     required Exercise exercise,
     required String beforeIso,
@@ -2579,9 +2632,7 @@ class GymRepository {
     final rows = await _db
         .customSelect(
           '''
-          SELECT el.weight_kg AS weight_kg,
-                 COALESCE(SUM(CASE WHEN sl.is_warmup = 0 THEN sl.reps END), 0)
-                   AS total_reps
+          SELECT el.id AS id, el.weight_kg AS weight_kg
           FROM exercise_logs el
           INNER JOIN sessions s ON s.id = el.session_id
           LEFT JOIN set_logs sl ON sl.exercise_log_id = el.id
@@ -2605,9 +2656,19 @@ class GymRepository {
     if (rows.isEmpty) {
       return null;
     }
-    return (
+    final logId = _asInt(rows.first.data['id']);
+    final sets =
+        await (_db.select(_db.setLogs)
+              ..where(
+                (row) =>
+                    row.exerciseLogId.equals(logId) &
+                    row.isWarmup.equals(false),
+              )
+              ..orderBy([(row) => OrderingTerm.asc(row.setIndex)]))
+            .get();
+    return PreviousPerformance(
       weightKg: _asDouble(rows.first.data['weight_kg']),
-      totalReps: _asInt(rows.first.data['total_reps']),
+      reps: [for (final set in sets) set.reps],
     );
   }
 
