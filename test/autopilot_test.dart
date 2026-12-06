@@ -1,0 +1,162 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gym_app/app.dart';
+import 'package:gym_app/data/database.dart';
+import 'package:gym_app/data/gym_repository.dart';
+import 'package:gym_app/domain/exercise.dart';
+
+void main() {
+  final anchor = DateTime(2026, 11, 2);
+
+  testWidgets('autopilot keeps running while browsing the app', (tester) async {
+    _usePhone(tester);
+    final database = await _seed(restSeconds: 90);
+    await _pump(tester, database, anchor);
+
+    await _openAutopilot(tester);
+    expect(find.byKey(const Key('autopilot-fab')), findsNothing);
+    await tester.tap(find.text('Next'));
+    await tester.pump();
+    expect(find.text('Rest'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.byKey(const Key('autopilot-fab')), findsOneWidget);
+    expect(find.byKey(const Key('autopilot-fab-rest')), findsOneWidget);
+    expect(find.text('1:30'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 10));
+    expect(find.text('1:20'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('autopilot-fab')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Rest'), findsOneWidget);
+    expect(find.text('1:20'), findsOneWidget);
+    expect(find.byKey(const Key('autopilot-fab')), findsNothing);
+
+    await tester.tap(find.text('Skip'));
+    await tester.pump();
+    expect(find.text('Set 2 of 5'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('autopilot-fab-perform')), findsOneWidget);
+    expect(find.text('Squat · 2/5'), findsOneWidget);
+  });
+
+  testWidgets('ending the workout hides the floating button', (tester) async {
+    _usePhone(tester);
+    final database = await _seed(restSeconds: 90);
+    await _pump(tester, database, anchor);
+
+    await _openAutopilot(tester);
+    await tester.tap(find.text('Next'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('autopilot-end')));
+    await tester.pumpAndSettle();
+    expect(find.text('End workout?'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.byKey(const Key('autopilot-fab')), findsNothing);
+  });
+
+  testWidgets('the rest waits for the lifter when it runs out', (tester) async {
+    _usePhone(tester);
+    final database = await _seed(restSeconds: 90);
+    await _pump(tester, database, anchor);
+
+    await _openAutopilot(tester);
+    await tester.tap(find.text('Next'));
+    await tester.pump();
+    expect(find.byKey(const Key('autopilot-next-set')), findsNothing);
+
+    await tester.pump(const Duration(seconds: 95));
+    expect(find.text('Rest over'), findsOneWidget);
+    expect(find.text('+0:05'), findsOneWidget);
+    expect(find.text('Set 1 of 5'), findsOneWidget);
+    expect(find.text('Skip'), findsNothing);
+
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('autopilot-fab-rest')), findsOneWidget);
+    expect(find.byIcon(Icons.alarm_on), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('autopilot-fab')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const Key('autopilot-next-set')));
+    await tester.pump();
+    expect(find.text('Set 2 of 5'), findsOneWidget);
+  });
+
+  testWidgets('rest can be shortened and lengthened', (tester) async {
+    _usePhone(tester);
+    final database = await _seed(restSeconds: 90);
+    await _pump(tester, database, anchor);
+
+    await _openAutopilot(tester);
+    await tester.tap(find.text('Next'));
+    await tester.pump();
+    expect(find.text('of 1:30'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('rest-minus-30')));
+    await tester.pump();
+    expect(find.text('of 1:00'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('rest-plus-10')));
+    await tester.pump();
+    expect(find.text('of 1:10'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('autopilot-end')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
+    await tester.pumpAndSettle();
+  });
+}
+
+Future<void> _openAutopilot(WidgetTester tester) async {
+  await tester.tap(find.text('Autopilot'));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+  expect(find.text('Set 1 of 5'), findsOneWidget);
+}
+
+Future<AppDatabase> _seed({required int restSeconds}) async {
+  final database = AppDatabase.memory();
+  addTearDown(database.close);
+  final repository = GymRepository(database);
+  await repository.createFromTemplate(
+    name: 'StrongLifts',
+    anchorMonday: DateTime(2026, 11, 2),
+    startWeightsKg: {
+      Exercise.squat: 20,
+      Exercise.deadlift: 40,
+      Exercise.benchPress: 20,
+      Exercise.overheadPress: 20,
+      Exercise.barbellRow: 30,
+    },
+  );
+  final routine = (await repository.listRoutines()).single;
+  await repository.setRestSeconds(routine.id, restSeconds);
+  return database;
+}
+
+Future<void> _pump(
+  WidgetTester tester,
+  AppDatabase database,
+  DateTime day,
+) async {
+  await tester.pumpWidget(GymApp(database: database, clock: () => day));
+  await tester.pumpAndSettle();
+}
+
+void _usePhone(WidgetTester tester) {
+  tester.view.physicalSize = const Size(1080, 2400);
+  tester.view.devicePixelRatio = 3;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+}
