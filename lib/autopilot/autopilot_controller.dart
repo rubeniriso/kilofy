@@ -158,11 +158,19 @@ class AutopilotController extends Notifier<AutopilotSession?> {
     if (state != null) {
       return;
     }
-    state = AutopilotSession(
+    final session = AutopilotSession(
       form: form,
       routineId: routineId,
       steps: AutopilotSession.stepsFor(form),
     );
+    // Sets already logged today are done: pick up at the first open one.
+    final open = session.steps.indexWhere((step) => !step.done);
+    if (open < 0) {
+      session.phase = AutopilotPhase.finished;
+    } else {
+      session.index = open;
+    }
+    state = session;
   }
 
   /// Ends the session. Sets already logged stay saved.

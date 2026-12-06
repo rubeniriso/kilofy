@@ -1,0 +1,233 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gym_app/autopilot/autopilot_controller.dart';
+import 'package:gym_app/domain/sprint.dart';
+import 'package:gym_app/l10n/app_strings.dart';
+import 'package:gym_app/widgets/strength_set_row.dart';
+
+enum StepStatus { done, current, pending }
+
+/// The sets of one exercise in a row, as the summary shows them.
+class SummaryGroup {
+  SummaryGroup(this.start, this.steps);
+
+  /// Index of the first step in the session.
+  final int start;
+  final List<AutopilotStep> steps;
+
+  AutopilotStep get first => steps.first;
+}
+
+/// Splits [steps] into runs of the same exercise.
+List<SummaryGroup> summaryGroups(List<AutopilotStep> steps) {
+  final groups = <SummaryGroup>[];
+  for (var index = 0; index < steps.length; index++) {
+    final step = steps[index];
+    final last = groups.lastOrNull;
+    if (last != null &&
+        last.first.exercise.storageKey == step.exercise.storageKey) {
+      last.steps.add(step);
+    } else {
+      groups.add(SummaryGroup(index, [step]));
+    }
+  }
+  return groups;
+}
+
+/// The workout plan: every exercise with its sets, weights, reps and rest.
+/// With [currentIndex], marks sets done, current and pending.
+class AutopilotSummary extends StatelessWidget {
+  const AutopilotSummary({super.key, required this.steps, this.currentIndex});
+
+  final List<AutopilotStep> steps;
+
+  /// The set the autopilot is on, or null before it starts.
+  final int? currentIndex;
+
+  StepStatus _status(int index, AutopilotStep step) {
+    if (step.done) {
+      return StepStatus.done;
+    }
+    if (index == currentIndex) {
+      return StepStatus.current;
+    }
+    return StepStatus.pending;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final groups = summaryGroups(steps);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final group in groups) ...[
+          SummaryCapsule(
+            group: group,
+            statusOf: (offset) =>
+                _status(group.start + offset, group.steps[offset]),
+          ),
+          const SizedBox(height: 10),
+        ],
+      ],
+    );
+  }
+}
+
+/// One exercise of the summary, with its sets listed inside.
+class SummaryCapsule extends StatelessWidget {
+  const SummaryCapsule({
+    super.key,
+    required this.group,
+    required this.statusOf,
+    this.trailing,
+  });
+
+  final SummaryGroup group;
+  final StepStatus Function(int offset) statusOf;
+
+  /// Shown at the end of the header, such as a drag handle.
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final s = context.s;
+    final statuses = [
+      for (var offset = 0; offset < group.steps.length; offset++)
+        statusOf(offset),
+    ];
+    final active = statuses.contains(StepStatus.current);
+    final finished = statuses.every((status) => status == StepStatus.done);
+    return Container(
+      key: Key('summary-${group.first.exercise.storageKey}-${group.start}'),
+      decoration: BoxDecoration(
+        color: active ? scheme.primaryContainer : scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      padding: const EdgeInsets.fromLTRB(18, 12, 12, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  s.exerciseName(group.first.exercise),
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: finished ? scheme.onSurfaceVariant : null,
+                  ),
+                ),
+              ),
+              Icon(
+                Icons.timer_outlined,
+                size: 16,
+                color: scheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 4),
+              Text(
+                formatDuration(group.first.restSeconds),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              ?trailing,
+            ],
+          ),
+          const SizedBox(height: 6),
+          for (var offset = 0; offset < group.steps.length; offset++)
+            _SetLine(step: group.steps[offset], status: statuses[offset]),
+        ],
+      ),
+    );
+  }
+}
+
+class _SetLine extends StatelessWidget {
+  const _SetLine({required this.step, required this.status});
+
+  final AutopilotStep step;
+  final StepStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final (icon, color) = switch (status) {
+      StepStatus.done => (Icons.check_circle, scheme.primary),
+      StepStatus.current => (Icons.play_circle_fill, scheme.tertiary),
+      StepStatus.pending => (Icons.circle_outlined, scheme.outline),
+    };
+    return Padding(
+      key: Key(
+        'summary-set-${step.exercise.storageKey}-${step.setIndex}-${status.name}',
+      ),
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: color),
+          const SizedBox(width: 10),
+          SizedBox(
+            width: 22,
+            child: Text(
+              '${step.setIndex + 1}',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          Text(
+            strengthSetLabel(step.displayKg, step.displayReps),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: status == StepStatus.current ? FontWeight.w600 : null,
+              fontFeatures: const [FontFeature.tabularFigures()],
+              decoration: status == StepStatus.done
+                  ? TextDecoration.none
+                  : null,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Opens the summary of the running session in a sheet that follows it.
+Future<void> showAutopilotSummary(BuildContext context) {
+  return showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (context) => DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.7,
+      maxChildSize: 0.95,
+      builder: (context, controller) => Consumer(
+        builder: (context, ref, _) {
+          final session = ref.watch(autopilotProvider);
+          final s = context.s;
+          if (session == null) {
+            return const SizedBox.shrink();
+          }
+          return ListView(
+            controller: controller,
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+            children: [
+              Text(
+                s.text('Summary'),
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 12),
+              AutopilotSummary(
+                steps: session.steps,
+                currentIndex: session.phase == AutopilotPhase.finished
+                    ? null
+                    : session.index,
+              ),
+            ],
+          );
+        },
+      ),
+    ),
+  );
+}
