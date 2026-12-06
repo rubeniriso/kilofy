@@ -6,6 +6,7 @@ import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/domain/routine_kind.dart';
 import 'package:gym_app/domain/schedule.dart';
+import 'package:gym_app/domain/skipped.dart';
 import 'package:gym_app/domain/template_file.dart';
 
 class GymRepository {
@@ -196,6 +197,9 @@ class GymRepository {
       await (_db.delete(
         _db.dayPicks,
       )..where((row) => row.routineId.equals(id))).go();
+      await (_db.delete(
+        _db.scheduleAdjustments,
+      )..where((row) => row.routineId.equals(id))).go();
 
       final workouts = await (_db.select(
         _db.workouts,
@@ -355,6 +359,7 @@ class GymRepository {
     final storedStart = routine.anchorMonday == null
         ? null
         : parseIsoDate(routine.anchorMonday!);
+    final shifts = await _scheduleShifts(id);
 
     return RoutineDetails(
       id: routine.id,
@@ -399,7 +404,150 @@ class GymRepository {
       startWeightsKg: {
         for (final start in starts) start.exercise: start.startWeightKg,
       },
+      shifts: shifts,
     );
+  }
+
+  Future<List<ScheduleShift>> _scheduleShifts(int routineId) async {
+    final rows =
+        await (_db.select(_db.scheduleAdjustments)
+              ..where((row) => row.routineId.equals(routineId))
+              ..orderBy([
+                (row) => OrderingTerm.asc(row.fromDay),
+                (row) => OrderingTerm.asc(row.id),
+              ]))
+            .get();
+    return [
+      for (final row in rows)
+        if (row.shiftDays != 0)
+          ScheduleShift(from: parseIsoDate(row.fromDay), days: row.shiftDays),
+    ];
+  }
+
+  /// Planned workout days since the last logged session that have no session.
+  ///
+  /// Dynamic routines pick a workout each day, so they never miss one.
+  /// Nothing counts as missed before the first session of the routine.
+  Future<List<MissedWorkout>> missedWorkouts(
+    int routineId,
+    DateTime now,
+  ) async {
+    final routine = await routineDetails(routineId);
+    if (routine.isDynamic) {
+      return const [];
+    }
+    final today = dateOnly(now);
+    final logged = await _loggedIsoDates(routineId);
+    final lastLogged = logged.isEmpty
+        ? null
+        : logged.map(parseIsoDate).reduce((a, b) => a.isAfter(b) ? a : b);
+    final lastAnswer =
+        await (_db.select(_db.scheduleAdjustments)
+              ..where((row) => row.routineId.equals(routineId))
+              ..orderBy([(row) => OrderingTerm.desc(row.fromDay)])
+              ..limit(1))
+            .getSingleOrNull();
+    final slotWorkouts = <int, int>{};
+    if (routine.anchorMonday != null) {
+      for (final slot in await trainingSlots(routineId)) {
+        slotWorkouts[slot.sequenceIndex] = slot.workoutId;
+      }
+    }
+    final days = missedDays(
+      from: missedWindowStart(
+        lastLogged: lastLogged,
+        lastAnswer: lastAnswer == null
+            ? null
+            : parseIsoDate(lastAnswer.fromDay),
+      ),
+      today: today,
+      loggedIso: logged,
+      shifts: routine.shifts,
+      isTraining: (day) =>
+          _plannedWorkoutId(routine, day, slotWorkouts) != null,
+    );
+    final names = {
+      for (final workout in routine.workouts) workout.id: workout.name,
+    };
+    return [
+      for (final day in days)
+        MissedWorkout(
+          date: day,
+          workoutName:
+              names[_plannedWorkoutId(
+                routine,
+                routine.scheduleDay(day),
+                slotWorkouts,
+              )],
+        ),
+    ];
+  }
+
+  /// Answers the workouts missed before [now].
+  ///
+  /// [SkippedChoice.shift] moves the calendar forward so today holds the
+  /// first missed workout. [SkippedChoice.skip] leaves the calendar as it
+  /// was. Either way the weights keep following the last logged session.
+  Future<void> answerMissedWorkouts({
+    required int routineId,
+    required DateTime now,
+    required SkippedChoice choice,
+  }) async {
+    final today = dateOnly(now);
+    final missed = await missedWorkouts(routineId, today);
+    if (missed.isEmpty) {
+      return;
+    }
+    await _db
+        .into(_db.scheduleAdjustments)
+        .insert(
+          ScheduleAdjustmentsCompanion.insert(
+            routineId: routineId,
+            fromDay: formatIsoDate(today),
+            shiftDays: choice == SkippedChoice.shift
+                ? shiftDaysFor([for (final day in missed) day.date], today)
+                : 0,
+            kind: choice.storage,
+          ),
+        );
+  }
+
+  /// Workout planned on calendar date [day], or null on rest, an empty
+  /// slot, or outside the plan.
+  int? _plannedWorkoutId(
+    RoutineDetails routine,
+    DateTime day,
+    Map<int, int> slotWorkouts,
+  ) {
+    if (routine.isDynamic) {
+      return null;
+    }
+    if (routine.isPattern) {
+      final step = routine.stepOn(day);
+      return step == null || step.isRest ? null : step.workoutId;
+    }
+    WeekdayRow? weekday;
+    for (final row in routine.days) {
+      if (row.weekday == day.weekday) {
+        weekday = row;
+        break;
+      }
+    }
+    if (weekday == null || weekday.isRest) {
+      return null;
+    }
+    final anchor = routine.anchorMonday;
+    if (anchor == null) {
+      return weekday.workoutId;
+    }
+    if (templateWindow(anchor, day) != TemplateWindow.inside) {
+      return null;
+    }
+    if (weekday.workoutId != null) {
+      return weekday.workoutId;
+    }
+    final sequence = templateSequenceIndex(anchor, day);
+    return sequence == null ? null : slotWorkouts[sequence];
   }
 
   Future<void> setWeekday({
@@ -1736,6 +1884,10 @@ class GymRepository {
       }
     }
 
+    final shifted = routine.shifts.fold<int>(
+      0,
+      (sum, shift) => sum + shift.days,
+    );
     final dates = routine.anchorMonday == null
         ? [
             for (var offset = 0; offset < 7; offset++)
@@ -1745,7 +1897,11 @@ class GymRepository {
               ),
           ]
         : [
-            for (var offset = 0; offset < templateLengthDays; offset++)
+            for (
+              var offset = 0;
+              offset < templateLengthDays + shifted;
+              offset++
+            )
               addCalendarDays(routine.anchorMonday!, offset),
           ];
 
@@ -1755,7 +1911,7 @@ class GymRepository {
           routine: routine,
           date: date,
           today: today,
-          weekday: byWeekday[date.weekday],
+          weekday: byWeekday[routine.scheduleDay(date).weekday],
           names: names,
           slotWorkouts: slotWorkouts,
           logged: loggedOn.contains(formatIsoDate(date)),
@@ -1773,18 +1929,19 @@ class GymRepository {
     required bool logged,
   }) {
     final isToday = date == today;
+    final plan = routine.scheduleDay(date);
     var isRest = true;
     var needsWorkout = false;
     int? workoutId;
 
     if (weekday != null && routine.anchorMonday != null) {
-      if (templateWindow(routine.anchorMonday!, date) ==
+      if (templateWindow(routine.anchorMonday!, plan) ==
               TemplateWindow.inside &&
           !weekday.isRest) {
         isRest = false;
         workoutId = weekday.workoutId;
         if (workoutId == null) {
-          final sequence = templateSequenceIndex(routine.anchorMonday!, date);
+          final sequence = templateSequenceIndex(routine.anchorMonday!, plan);
           workoutId = sequence == null ? null : slotWorkouts[sequence];
           if (workoutId == null) {
             isRest = true;
@@ -1842,7 +1999,7 @@ class GymRepository {
     required bool logged,
   }) {
     final isToday = date == today;
-    final step = routine.stepOn(date);
+    final step = routine.stepOn(routine.scheduleDay(date));
     if (step == null) {
       return PlanDay(
         date: date,
@@ -1900,6 +2057,7 @@ class GymRepository {
       routineName: routine.name,
       today: await _resolveToday(routine, day),
       kind: routine.kind,
+      missed: await missedWorkouts(routine.id, day),
     );
   }
 
@@ -1976,9 +2134,10 @@ class GymRepository {
     if (routine.isDynamic) {
       return _resolveDynamic(routine, day);
     }
+    final plan = routine.scheduleDay(day);
     WeekdayRow? weekday;
     for (final row in routine.days) {
-      if (row.weekday == day.weekday) {
+      if (row.weekday == plan.weekday) {
         weekday = row;
         break;
       }
@@ -1988,7 +2147,8 @@ class GymRepository {
     }
 
     if (routine.anchorMonday != null) {
-      if (templateWindow(routine.anchorMonday!, day) != TemplateWindow.inside) {
+      if (templateWindow(routine.anchorMonday!, plan) !=
+          TemplateWindow.inside) {
         return const TodayNoSession();
       }
       if (weekday.isRest) {
@@ -2001,7 +2161,7 @@ class GymRepository {
           day: day,
         );
       }
-      final sequence = templateSequenceIndex(routine.anchorMonday!, day);
+      final sequence = templateSequenceIndex(routine.anchorMonday!, plan);
       if (sequence == null) {
         return const TodayRest();
       }
@@ -2037,7 +2197,7 @@ class GymRepository {
     RoutineDetails routine,
     DateTime day,
   ) async {
-    final step = routine.stepOn(day);
+    final step = routine.stepOn(routine.scheduleDay(day));
     if (step == null) {
       return const TodayNeedsWorkout();
     }
@@ -2199,6 +2359,7 @@ class GymRepository {
         row.read<String>('logged_on'): row.read<String>('workout_name'),
     };
     final schedule = await _patternSchedule(routineId);
+    final shifts = await _scheduleShifts(routineId);
     final days = <ActivityDay>[];
     for (
       var date = start;
@@ -2206,7 +2367,11 @@ class GymRepository {
       date = addCalendarDays(date, 1)
     ) {
       final iso = formatIsoDate(date);
-      final mark = _patternMark(schedule.start, schedule.steps, date);
+      final mark = _patternMark(
+        schedule.start,
+        schedule.steps,
+        scheduleDate(date, shifts),
+      );
       days.add(
         ActivityDay(
           date: date,

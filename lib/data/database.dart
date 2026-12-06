@@ -195,6 +195,22 @@ class SetLogs extends Table {
   TextColumn get durationUnit => text().nullable()();
 }
 
+/// How the user answered a run of skipped workouts.
+@DataClassName('ScheduleAdjustment')
+class ScheduleAdjustments extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get routineId => integer().references(Routines, #id)();
+
+  /// First real day the answer applies to, as YYYY-MM-DD.
+  TextColumn get fromDay => text()();
+
+  /// Days the calendar moves forward. A skip stores zero.
+  IntColumn get shiftDays => integer()();
+
+  /// `shift` or `skip`.
+  TextColumn get kind => text()();
+}
+
 @DriftDatabase(
   tables: [
     AppSettings,
@@ -210,6 +226,7 @@ class SetLogs extends Table {
     SprintIntervalTargets,
     DayPicks,
     CustomExercises,
+    ScheduleAdjustments,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -224,7 +241,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -302,6 +319,9 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 9) {
         await migrator.createTable(customExercises);
+      }
+      if (from < 10) {
+        await migrator.createTable(scheduleAdjustments);
       }
     },
     beforeOpen: (details) async {

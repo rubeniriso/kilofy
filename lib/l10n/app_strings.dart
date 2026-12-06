@@ -190,6 +190,21 @@ class AppStrings {
   String setsDone(int done, int total) =>
       es ? '$done / $total series' : '$done / $total sets';
 
+  String missedCount(int count) => es
+      ? (count == 1
+            ? 'Te saltaste 1 entrenamiento'
+            : 'Te saltaste $count entrenamientos')
+      : (count == 1 ? 'You skipped 1 workout' : 'You skipped $count workouts');
+
+  /// "Mon 1" or "lun 1", for short lists of dates.
+  String shortDay(DateTime value) {
+    final day = dateOnly(value);
+    final name = es
+        ? _weekdaysEs[day.weekday - 1].substring(0, 3)
+        : weekdayLabel(day.weekday).substring(0, 3);
+    return '$name ${day.day}';
+  }
+
   String weekNumber(int week) => es ? 'Semana $week' : 'Week $week';
 
   String weekOf(int week, int total) =>
@@ -407,6 +422,9 @@ const _exerciseEs = <String, String>{
 };
 
 const _es = <String, String>{
+  'Shift the plan': 'Desplazar la rutina',
+  'Skip them': 'Saltarlos',
+  'Shift moves the rest of the plan forward so today picks up the first missed workout. Skip keeps the calendar as it is. Weights follow your last logged session either way.': 'Desplazar mueve el resto de la rutina hacia delante para que hoy toque el primer entrenamiento saltado. Saltar mantiene el calendario igual. En ambos casos los pesos siguen tu última sesión registrada.',
   'Home': 'Inicio',
   'Exercises': 'Ejercicios',
   'Routines': 'Rutinas',
