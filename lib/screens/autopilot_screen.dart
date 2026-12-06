@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/providers.dart';
+import 'package:gym_app/theme.dart';
 import 'package:gym_app/widgets/strength_set_row.dart';
 
 class AutopilotScreen extends ConsumerStatefulWidget {
@@ -115,6 +116,21 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
       return;
     }
     await _controller.editSet(step, edited.weightKg, edited.reps);
+  }
+
+  /// Asks for a warm-up's weight and reps, starting from half the work
+  /// weight, and puts it before the work sets.
+  Future<void> _addWarmup(AutopilotStep step) async {
+    final edited = await editStrengthSet(
+      context,
+      weightKg: (step.displayKg / 2 / 2.5).round() * 2.5,
+      reps: step.displayReps,
+      title: 'Add warm-up',
+    );
+    if (!mounted || edited == null) {
+      return;
+    }
+    _controller.addWarmup(edited.weightKg, edited.reps);
   }
 
   Future<void> _end() async {
@@ -248,7 +264,9 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
                         height: index == session.viewIndex ? 8 : 4,
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(2),
-                          color: steps[index].done
+                          color: steps[index].warmup && !steps[index].done
+                              ? WarmupPalette.border(theme.brightness)
+                              : steps[index].done
                               ? scheme.primary
                               : index == session.index &&
                                     phase == AutopilotPhase.perform
@@ -334,6 +352,7 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
   List<Widget> _perform(AutopilotStep step) {
     final theme = Theme.of(context);
     final s = context.s;
+    final brightness = theme.brightness;
     return [
       const SizedBox(height: 40),
       Text(
@@ -342,17 +361,32 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
         style: theme.textTheme.headlineMedium,
       ),
       const SizedBox(height: 8),
-      Text(
-        s.plannedSetOf(
-          warmup: step.warmup,
-          number: step.number,
-          total: step.setCount,
+      if (step.warmup)
+        Align(
+          child: Container(
+            key: const Key('autopilot-warmup-badge'),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            decoration: BoxDecoration(
+              color: WarmupPalette.background(brightness),
+              border: Border.all(color: WarmupPalette.border(brightness)),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Text(
+              stepTitle(s, step),
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: WarmupPalette.foreground(brightness),
+              ),
+            ),
+          ),
+        )
+      else
+        Text(
+          stepTitle(s, step),
+          textAlign: TextAlign.center,
+          style: theme.textTheme.titleLarge?.copyWith(
+            color: theme.colorScheme.primary,
+          ),
         ),
-        textAlign: TextAlign.center,
-        style: theme.textTheme.titleLarge?.copyWith(
-          color: theme.colorScheme.primary,
-        ),
-      ),
       const SizedBox(height: 32),
       Text(
         strengthSetLabel(
@@ -366,6 +400,21 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
           fontFeatures: const [FontFeature.tabularFigures()],
         ),
       ),
+      if (_controller.canAddWarmup) ...[
+        const SizedBox(height: 28),
+        Align(
+          child: OutlinedButton.icon(
+            key: const Key('autopilot-add-warmup'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: WarmupPalette.border(brightness),
+              side: BorderSide(color: WarmupPalette.border(brightness)),
+            ),
+            onPressed: () => _addWarmup(step),
+            icon: const Icon(Icons.local_fire_department_outlined),
+            label: Text(s.text('Add warm-up')),
+          ),
+        ),
+      ],
     ];
   }
 
@@ -400,7 +449,7 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
       ),
       const SizedBox(height: 6),
       Text(
-        s.setOf(step.setIndex + 1, step.setCount),
+        stepTitle(s, step),
         textAlign: TextAlign.center,
         style: theme.textTheme.titleMedium?.copyWith(color: scheme.primary),
       ),
@@ -535,7 +584,7 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
               s.plannedSetOf(
                 warmup: confirming.warmup,
                 number: confirming.number,
-                total: confirming.setCount,
+                total: confirming.workCount,
               ),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: scheme.onSurfaceVariant,
@@ -652,7 +701,7 @@ class _UpNextCard extends StatelessWidget {
                         s.plannedSetOf(
                           warmup: next.warmup,
                           number: next.number,
-                          total: next.setCount,
+                          total: next.workCount,
                         ),
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: scheme.onSurfaceVariant,

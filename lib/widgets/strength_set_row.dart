@@ -278,18 +278,25 @@ Future<({double weightKg, int reps})?> editStrengthSet(
   BuildContext context, {
   required double weightKg,
   required int reps,
+  String title = 'Edit set',
 }) {
   return showDialog<({double weightKg, int reps})>(
     context: context,
-    builder: (context) => _EditSetDialog(weightKg: weightKg, reps: reps),
+    builder: (context) =>
+        _EditSetDialog(weightKg: weightKg, reps: reps, title: title),
   );
 }
 
 class _EditSetDialog extends StatefulWidget {
-  const _EditSetDialog({required this.weightKg, required this.reps});
+  const _EditSetDialog({
+    required this.weightKg,
+    required this.reps,
+    required this.title,
+  });
 
   final double weightKg;
   final int reps;
+  final String title;
 
   @override
   State<_EditSetDialog> createState() => _EditSetDialogState();
@@ -332,7 +339,7 @@ class _EditSetDialogState extends State<_EditSetDialog> {
   Widget build(BuildContext context) {
     final s = context.s;
     return AlertDialog(
-      title: Text(s.text('Edit set')),
+      title: Text(s.text(widget.title)),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gym_app/autopilot/autopilot_controller.dart';
 import 'package:gym_app/domain/sprint.dart';
 import 'package:gym_app/l10n/app_strings.dart';
+import 'package:gym_app/theme.dart';
 import 'package:gym_app/widgets/strength_set_row.dart';
 
 enum StepStatus { done, current, pending }
@@ -17,6 +18,13 @@ class SummaryGroup {
 
   AutopilotStep get first => steps.first;
 }
+
+/// "Warm-up 2" or "Set 3 of 5".
+String stepTitle(AppStrings s, AutopilotStep step) => s.plannedSetOf(
+  warmup: step.warmup,
+  number: step.number,
+  total: step.workCount,
+);
 
 /// Splits [steps] into runs of the same exercise.
 List<SummaryGroup> summaryGroups(List<AutopilotStep> steps) {
@@ -168,21 +176,39 @@ class _SetLine extends StatelessWidget {
           Icon(icon, size: 18, color: color),
           const SizedBox(width: 10),
           SizedBox(
-            width: 22,
-            child: Text(
-              '${step.setIndex + 1}',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
+            width: 30,
+            child: step.warmup
+                ? Align(
+                    alignment: Alignment.centerLeft,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 5),
+                      decoration: BoxDecoration(
+                        color: WarmupPalette.background(theme.brightness),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        '${context.s.warmupLetter}${step.number}',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: WarmupPalette.foreground(theme.brightness),
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  )
+                : Text(
+                    '${step.number}',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
           ),
           Text(
             strengthSetLabel(step.displayKg, step.displayReps),
             style: theme.textTheme.bodyMedium?.copyWith(
               fontWeight: status == StepStatus.current ? FontWeight.w600 : null,
               fontFeatures: const [FontFeature.tabularFigures()],
-              decoration: status == StepStatus.done
-                  ? TextDecoration.none
+              color: step.warmup
+                  ? WarmupPalette.foreground(theme.brightness)
                   : null,
             ),
           ),
