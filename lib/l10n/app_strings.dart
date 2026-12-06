@@ -41,6 +41,9 @@ class AppStrings {
 
   String progressionMode(ProgressionMode mode) => text(mode.label);
 
+  String suggestedValue(String value) =>
+      es ? 'Sugerido: $value' : 'Suggested: $value';
+
   /// Short label such as "+1 reps · max 12".
   String volumeSummary(VolumeSettings volume) {
     final what = volume.target == VolumeTarget.reps
@@ -536,6 +539,7 @@ const _es = <String, String>{
   'Enter the top of the rep range.':
       'Indica el tope del rango de repeticiones.',
   'Volume step': 'Paso de volumen',
+  'Adjusted': 'Ajustado',
   'Routine': 'Rutina',
   'Keeps the last weight. You change it by hand.':
       'Mantiene el último peso. Lo cambias tú a mano.',
@@ -702,6 +706,10 @@ const _es = <String, String>{
   'End': 'Terminar',
   'Back to autopilot': 'Volver al piloto automático',
   'Rest over': 'Descanso terminado',
+  'Previous set': 'Serie anterior',
+  'Back to the current set': 'Volver a la serie actual',
+  'Completed': 'Completada',
+  'Not done yet': 'Sin hacer',
   'Drag the exercises left to do them in another order today.':
       'Arrastra los ejercicios que quedan para hacerlos hoy en otro orden.',
   'That was the last set. The workout ends here.':

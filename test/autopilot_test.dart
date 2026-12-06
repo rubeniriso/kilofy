@@ -238,6 +238,62 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets(
+    'done sets can be revisited and fixed without breaking the rest',
+    (tester) async {
+      _usePhone(tester);
+      final database = await _seed(restSeconds: 90);
+      await _pump(tester, database, anchor);
+
+      await _openAutopilot(tester);
+      await tester.tap(find.text('Next'));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('set-squat-0')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.tap(find.text('Skip'));
+      await tester.pump();
+      expect(find.text('Set 2 of 5'), findsOneWidget);
+      await tester.tap(find.text('Next'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 10));
+      expect(find.text('1:20'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('autopilot-prev')));
+      await tester.pump();
+      expect(find.text('Set 1 of 5'), findsOneWidget);
+      expect(find.byKey(const Key('autopilot-review-done')), findsOneWidget);
+      expect(find.text('Rest · 1:20'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('edit-set-squat-0')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, '3');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('20 kg × 3'), findsOneWidget);
+
+      expect(find.textContaining('Rest · 1:'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('autopilot-forward')));
+      await tester.pump();
+      expect(find.text('Rest'), findsOneWidget);
+      expect(find.byKey(const Key('autopilot-back-live')), findsNothing);
+
+      final form = await tester.runAsync(
+        () => GymRepository(database).loadLogForm(anchor),
+      );
+      final squat = form!.exercises.firstWhere(
+        (exercise) => exercise.exercise == Exercise.squat,
+      );
+      expect(squat.strengthSets.first.loggedReps, 3);
+
+      await tester.tap(find.byKey(const Key('autopilot-end')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
+      await tester.pumpAndSettle();
+    },
+  );
+
   testWidgets('rest can be shortened and lengthened', (tester) async {
     _usePhone(tester);
     final database = await _seed(restSeconds: 90);

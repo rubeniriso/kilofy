@@ -180,4 +180,24 @@ void main() {
     expect(squat.plannedSets.where((set) => !set.warmup).length, 6);
     expect(squat.plannedSets.last.weightKg, 60);
   });
+
+  test('an override replaces the suggestion for the next session', () async {
+    final setup = await setUpRoutine();
+    expect((await squatOn(setup.repository, nextMonday)).weightKg, 62.5);
+    await setup.repository.logSession(
+      routineId: setup.routineId,
+      loggedOn: nextMonday,
+      workoutId: setup.workoutId,
+      lifts: [
+        const LoggedLift(
+          exercise: Exercise.squat,
+          weightKg: 70,
+          reps: [5, 5, 5, 5, 5],
+          targetReps: 5,
+        ),
+      ],
+    );
+    final squat = await squatOn(setup.repository, DateTime(2026, 11, 16));
+    expect(squat.weightKg, 72.5);
+  });
 }
