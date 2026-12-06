@@ -451,6 +451,8 @@ void main() {
     await tester.tap(find.text('Autopilot'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const Key('autopilot-start')));
+    await tester.pump();
     expect(find.text('Set 1 of 5'), findsOneWidget);
     expect(find.text('Next'), findsOneWidget);
     await tester.tap(find.text('Next'));

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gym_app/autopilot/autopilot_controller.dart';
+import 'package:gym_app/autopilot/autopilot_summary.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/l10n/app_strings.dart';
@@ -18,6 +19,7 @@ class AutopilotScreen extends ConsumerStatefulWidget {
 
 class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
   TodayView? _unavailable;
+  LogFormData? _preview;
   var _empty = false;
   var _loading = true;
 
@@ -40,12 +42,8 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
       return;
     }
     final empty = form != null && AutopilotSession.stepsFor(form).isEmpty;
-    if (form != null && !empty) {
-      ref
-          .read(autopilotProvider.notifier)
-          .begin(form, routineId: widget.routineId);
-    }
     setState(() {
+      _preview = form != null && !empty ? form : null;
       _unavailable = form == null ? home.today : null;
       _empty = empty;
       _loading = false;
@@ -53,6 +51,59 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
   }
 
   AutopilotController get _controller => ref.read(autopilotProvider.notifier);
+
+  void _start() {
+    final form = _preview;
+    if (form == null) {
+      return;
+    }
+    _controller.begin(form, routineId: widget.routineId);
+    setState(() => _preview = null);
+  }
+
+  Widget _overview(LogFormData form) {
+    final theme = Theme.of(context);
+    final s = context.s;
+    final steps = AutopilotSession.stepsFor(form);
+    final exercises = summaryGroups(steps).length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+            children: [
+              Text(
+                s.workoutName(form.workoutName),
+                style: theme.textTheme.headlineSmall,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                s.workoutOverview(exercises, steps.length),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 16),
+              AutopilotSummary(steps: steps),
+            ],
+          ),
+        ),
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+            child: FilledButton.icon(
+              key: const Key('autopilot-start'),
+              onPressed: _start,
+              icon: const Icon(Icons.play_arrow),
+              label: Text(s.text('Start')),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 
   Future<void> _edit(AutopilotStep step) async {
     final edited = await editStrengthSet(
@@ -114,6 +165,10 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
       if (_loading) {
         return const SizedBox.shrink();
       }
+      final preview = _preview;
+      if (preview != null) {
+        return _overview(preview);
+      }
       if (_empty) {
         return Center(
           child: Padding(
@@ -152,6 +207,12 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
                   color: scheme.onSurfaceVariant,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
+              ),
+              IconButton(
+                key: const Key('autopilot-summary'),
+                tooltip: s.text('Summary'),
+                onPressed: () => showAutopilotSummary(context),
+                icon: const Icon(Icons.view_list_outlined),
               ),
               IconButton(
                 key: const Key('autopilot-end'),

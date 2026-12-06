@@ -138,6 +138,55 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('the summary shows before starting and during the workout', (
+    tester,
+  ) async {
+    _usePhone(tester);
+    final database = await _seed(restSeconds: 90);
+    await _pump(tester, database, anchor);
+
+    await tester.tap(find.text('Autopilot'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('3 exercises · 15 sets'), findsOneWidget);
+    expect(find.text('Set 1 of 5'), findsNothing);
+    expect(find.byKey(const Key('autopilot-fab')), findsNothing);
+    expect(
+      find.byKey(const Key('summary-set-squat-0-pending')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const Key('autopilot-start')));
+    await tester.pump();
+    expect(find.text('Set 1 of 5'), findsOneWidget);
+    await tester.tap(find.text('Next'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('set-squat-0')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tap(find.text('Skip'));
+    await tester.pump();
+
+    await tester.tap(find.byKey(const Key('autopilot-summary')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('summary-set-squat-0-done')), findsOneWidget);
+    expect(
+      find.byKey(const Key('summary-set-squat-1-current')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('summary-set-squat-2-pending')),
+      findsOneWidget,
+    );
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('autopilot-end')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('rest can be shortened and lengthened', (tester) async {
     _usePhone(tester);
     final database = await _seed(restSeconds: 90);
@@ -164,6 +213,8 @@ Future<void> _openAutopilot(WidgetTester tester) async {
   await tester.tap(find.text('Autopilot'));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 400));
+  await tester.tap(find.byKey(const Key('autopilot-start')));
+  await tester.pump();
   expect(find.text('Set 1 of 5'), findsOneWidget);
 }
 

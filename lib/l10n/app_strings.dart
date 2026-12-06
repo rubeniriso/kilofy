@@ -202,6 +202,10 @@ class AppStrings {
       ? 'La última vez ${formatKg(kg)} kg · $reps reps'
       : 'Last time ${formatKg(kg)} kg · $reps reps';
 
+  String workoutOverview(int exercises, int sets) => es
+      ? '$exercises ${exercises == 1 ? 'ejercicio' : 'ejercicios'} · $sets ${sets == 1 ? 'serie' : 'series'}'
+      : '$exercises ${exercises == 1 ? 'exercise' : 'exercises'} · $sets ${sets == 1 ? 'set' : 'sets'}';
+
   String restOf(String clock) => es ? 'de $clock' : 'of $clock';
 
   String justDone(String name, int set, int total) => es
@@ -620,7 +624,8 @@ const _es = <String, String>{
   'End': 'Terminar',
   'Back to autopilot': 'Volver al piloto automático',
   'Rest over': 'Descanso terminado',
-  'That was the last set. The workout ends here.': 'Era la última serie. Aquí termina el entrenamiento.',
+  'That was the last set. The workout ends here.':
+      'Era la última serie. Aquí termina el entrenamiento.',
   'Next set': 'Siguiente serie',
   'Finish workout': 'Finalizar entrenamiento',
   'Swap exercise': 'Cambiar ejercicio',
