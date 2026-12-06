@@ -294,6 +294,66 @@ void main() {
     },
   );
 
+  testWidgets('warm-ups can be added when an exercise starts', (tester) async {
+    _usePhone(tester);
+    final database = await _seed(restSeconds: 90);
+    await _pump(tester, database, anchor);
+
+    await _openAutopilot(tester);
+    expect(find.byKey(const Key('autopilot-warmup-badge')), findsNothing);
+    await tester.tap(find.byKey(const Key('autopilot-add-warmup')));
+    await tester.pumpAndSettle();
+    expect(find.text('Add warm-up'), findsWidgets);
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('autopilot-warmup-badge')), findsOneWidget);
+    expect(find.text('Warm-up 1'), findsOneWidget);
+    expect(find.text('10 kg × 5'), findsOneWidget);
+
+    await tester.tap(find.text('Next'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('set-squat-0')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    final card = find.byKey(const Key('autopilot-up-next'));
+    expect(
+      find.descendant(of: card, matching: find.text('Set 1 of 5')),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Skip'));
+    await tester.pump();
+    expect(find.text('Set 1 of 5'), findsOneWidget);
+    expect(find.byKey(const Key('autopilot-add-warmup')), findsOneWidget);
+
+    await tester.tap(find.text('Next'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('set-squat-1')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tap(find.text('Skip'));
+    await tester.pump();
+    expect(find.text('Set 2 of 5'), findsOneWidget);
+    expect(find.byKey(const Key('autopilot-add-warmup')), findsNothing);
+
+    final form = await tester.runAsync(
+      () => GymRepository(database).loadLogForm(anchor),
+    );
+    final squat = form!.exercises.firstWhere(
+      (exercise) => exercise.exercise == Exercise.squat,
+    );
+    expect(squat.strengthSets, hasLength(6));
+    expect(squat.strengthSets[0].warmup, isTrue);
+    expect(squat.strengthSets[0].loggedKg, 10);
+    expect(squat.strengthSets[1].warmup, isFalse);
+    expect(squat.strengthSets[1].loggedKg, 20);
+    expect(squat.strengthSets[2].done, isFalse);
+
+    await tester.tap(find.byKey(const Key('autopilot-end')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('rest can be shortened and lengthened', (tester) async {
     _usePhone(tester);
     final database = await _seed(restSeconds: 90);

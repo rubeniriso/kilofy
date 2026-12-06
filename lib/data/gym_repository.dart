@@ -2975,7 +2975,7 @@ class GymRepository {
     LoggedLift? logged,
   ) {
     final placeholder = exercise.weightKg ?? 0;
-    final planned = exercise.plannedSets.isEmpty
+    var planned = exercise.plannedSets.isEmpty
         ? [
             for (var index = 0; index < exercise.sets; index++)
               PlannedSet(
@@ -2985,6 +2985,26 @@ class GymRepository {
               ),
           ]
         : exercise.plannedSets;
+    // Warm-ups added during the session (autopilot) sit after the planned
+    // warm-ups and before the work sets, as logged.
+    final plannedWarmups = planned.where((set) => set.warmup).length;
+    final extra = logged == null
+        ? 0
+        : (logged.warmupCount - plannedWarmups).clamp(0, logged.reps.length);
+    if (extra > 0) {
+      planned = [
+        ...planned.take(plannedWarmups),
+        for (var index = 0; index < extra; index++)
+          PlannedSet(
+            reps: logged!.reps[plannedWarmups + index],
+            weightKg: logged.setWeights?.elementAtOrNull(
+              plannedWarmups + index,
+            ),
+            warmup: true,
+          ),
+        ...planned.skip(plannedWarmups),
+      ];
+    }
     return [
       for (var index = 0; index < planned.length; index++)
         StrengthSet(

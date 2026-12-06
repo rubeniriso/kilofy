@@ -27,8 +27,16 @@ class AutopilotStep {
   }) : edited = done;
 
   final Exercise exercise;
-  final int setIndex;
+
+  /// Position among the logged sets of the exercise, warm-ups first. Moves
+  /// when warm-ups are added in front of it.
+  int setIndex;
   final int setCount;
+
+  /// 1-based number among the warm-ups or among the work sets of the
+  /// exercise, and how many work sets it has. See [renumberSteps].
+  var number = 1;
+  var workCount = 1;
   final double placeholderKg;
   final int placeholderReps;
   final int restSeconds;
@@ -49,9 +57,6 @@ class AutopilotStep {
 
   double get displayKg => weight ?? placeholderKg;
   int get displayReps => reps ?? placeholderReps;
-
-  /// Position among the warm-ups, or among the working sets, from 1.
-  int get number => warmup ? setIndex + 1 : setIndex - warmupCount + 1;
 
   /// The lifter changed what progression suggested for this set.
   bool get overridden =>
@@ -164,7 +169,24 @@ class AutopilotSession {
         );
       }
     }
+    renumberSteps(steps);
     return steps;
+  }
+}
+
+/// Numbers warm-ups and work sets of each exercise apart, so the lifter
+/// sees "Warm-up 1" and then "Set 1 of 5".
+void renumberSteps(List<AutopilotStep> steps) {
+  final warmups = <String, int>{};
+  final work = <String, int>{};
+  for (final step in steps) {
+    final key = step.exercise.storageKey;
+    final counter = step.warmup ? warmups : work;
+    step.number = (counter[key] ?? 0) + 1;
+    counter[key] = step.number;
+  }
+  for (final step in steps) {
+    step.workCount = work[step.exercise.storageKey] ?? 0;
   }
 }
 
@@ -346,6 +368,69 @@ class AutopilotController extends Notifier<AutopilotSession?> {
     } else {
       session.phase = AutopilotPhase.finished;
     }
+    _emit();
+  }
+
+  /// Whether warm-ups can still go in front of the current exercise: no
+  /// work set of it is done yet.
+  bool get canAddWarmup {
+    final session = state;
+    if (session == null || session.phase != AutopilotPhase.perform) {
+      return false;
+    }
+    final key = session.current.exercise.storageKey;
+    return !session.steps.any(
+      (step) => step.exercise.storageKey == key && !step.warmup && step.done,
+    );
+  }
+
+  /// Puts a warm-up set in front of the work sets of the current exercise,
+  /// after any warm-ups it already has. It is logged as a warm-up, so it does
+  /// not count for progression.
+  void addWarmup(double weightKg, int reps) {
+    final session = state;
+    if (session == null || !canAddWarmup) {
+      return;
+    }
+    final steps = session.steps;
+    final key = session.current.exercise.storageKey;
+    var at = session.index;
+    while (at < steps.length &&
+        steps[at].exercise.storageKey == key &&
+        steps[at].warmup) {
+      at++;
+    }
+    final before = at < steps.length && steps[at].exercise.storageKey == key
+        ? steps[at]
+        : steps[at - 1];
+    final setIndex = before.warmup ? before.setIndex + 1 : before.setIndex;
+    for (final step in steps) {
+      if (step.exercise.storageKey == key && step.setIndex >= setIndex) {
+        step.setIndex += 1;
+      }
+    }
+    steps.insert(
+      at,
+      AutopilotStep(
+        exercise: before.exercise,
+        setIndex: setIndex,
+        setCount: before.setCount,
+        placeholderKg: weightKg,
+        placeholderReps: reps,
+        restSeconds: before.warmup
+            ? before.restSeconds
+            : steps
+                  .firstWhere(
+                    (step) => step.exercise.storageKey == key && !step.warmup,
+                  )
+                  .restSeconds,
+        targetReps: before.targetReps,
+        warmup: true,
+        done: false,
+      ),
+    );
+    renumberSteps(steps);
+    session.error = null;
     _emit();
   }
 
