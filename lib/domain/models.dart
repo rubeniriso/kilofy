@@ -226,6 +226,7 @@ class RoutineDetails {
     this.restSeconds = defaultRestSeconds,
     this.exerciseRestSeconds = defaultExerciseRestSeconds,
     this.progressionMode = ProgressionMode.linearWeight,
+    this.volume = const VolumeSettings(),
     required this.days,
     required this.workouts,
     required this.startWeightsKg,
@@ -248,6 +249,9 @@ class RoutineDetails {
 
   /// How lifts move forward. Independent of [kind].
   final ProgressionMode progressionMode;
+
+  /// Used when [progressionMode] is linear volume.
+  final VolumeSettings volume;
   final List<WeekdayRow> days;
   final List<WorkoutSummary> workouts;
   final Map<Exercise, double> startWeightsKg;
@@ -288,6 +292,7 @@ class WorkoutExerciseDetails {
     this.targetSpeedKmh,
     this.restSeconds,
     this.increment,
+    this.volumeStep,
     this.intervals = const [],
     this.customSets = const [],
   });
@@ -321,6 +326,9 @@ class WorkoutExerciseDetails {
 
   /// Null uses the routine increment.
   final WeightIncrement? increment;
+
+  /// Null uses the routine volume step.
+  final int? volumeStep;
   final List<LoggedInterval> intervals;
 
   bool get hasCustomSets => customSets.isNotEmpty;
@@ -374,16 +382,23 @@ class PrescribedExercise {
     this.previousKg,
     this.previousReps,
     this.plannedSets = const [],
-  });
+    int? planReps,
+  }) : planReps = planReps ?? reps;
 
   final Exercise exercise;
 
   /// Working sets. Warm-ups are not counted.
   final int sets;
+
+  /// Reps to do this session. Progression may move them off the plan.
   final int reps;
   final int? repsMax;
 
   /// Weight of the last working set for today, after progression.
+
+  /// Reps written in the workout. Logs are keyed by these, so a 4-rep and an
+  /// 8-rep stream of one lift stay apart even when progression adds reps.
+  final int planReps;
   final double? weightKg;
 
   /// Every strength set for today, warm-ups first, with today's weights.

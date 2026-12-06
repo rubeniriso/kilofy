@@ -95,4 +95,89 @@ void main() {
     final details = await setup.repository.routineDetails(copy);
     expect(details.progressionMode, ProgressionMode.none);
   });
+
+  test('linear volume adds reps and keeps the log stream', () async {
+    final setup = await setUpRoutine();
+    await setup.repository.setProgressionMode(
+      setup.routineId,
+      ProgressionMode.linearVolume,
+    );
+    await setup.repository.setVolumeSettings(
+      setup.routineId,
+      const VolumeSettings(maxReps: 7),
+    );
+    var squat = await squatOn(setup.repository, nextMonday);
+    expect(squat.weightKg, 60);
+    expect(squat.reps, 6);
+    expect(squat.planReps, 5);
+
+    await setup.repository.logSession(
+      routineId: setup.routineId,
+      loggedOn: nextMonday,
+      workoutId: setup.workoutId,
+      lifts: [
+        const LoggedLift(
+          exercise: Exercise.squat,
+          weightKg: 60,
+          reps: [6, 6, 6, 6, 6],
+          targetReps: 5,
+        ),
+      ],
+    );
+    final third = DateTime(2026, 11, 16);
+    squat = await squatOn(setup.repository, third);
+    expect(squat.reps, 7);
+
+    final form = await setup.repository.loadLogForm(third);
+    expect(form!.exercises.single.targetReps, 5);
+    expect(form.exercises.single.strengthSets.first.placeholderReps, 7);
+  });
+
+  test('an exercise can override the volume step', () async {
+    final setup = await setUpRoutine();
+    await setup.repository.setProgressionMode(
+      setup.routineId,
+      ProgressionMode.linearVolume,
+    );
+    final workout = await setup.repository.workoutDetails(setup.workoutId);
+    final id = workout.exercises.single.id;
+    await setup.repository.setExerciseVolumeStep(id, 3);
+    expect(
+      (await setup.repository.workoutDetails(setup.workoutId))
+          .exercises
+          .single
+          .volumeStep,
+      3,
+    );
+    expect((await squatOn(setup.repository, nextMonday)).reps, 8);
+    await setup.repository.setExerciseVolumeStep(id, null);
+    expect((await squatOn(setup.repository, nextMonday)).reps, 6);
+  });
+
+  test('volume moves per-set targets and keeps warm-ups', () async {
+    final setup = await setUpRoutine();
+    final workout = await setup.repository.workoutDetails(setup.workoutId);
+    await setup.repository.setExerciseSets(
+      id: workout.exercises.single.id,
+      sets: const [
+        PlannedSet(reps: 5, weightKg: 20, warmup: true),
+        PlannedSet(reps: 5, weightKg: 60),
+        PlannedSet(reps: 5, weightKg: 60),
+      ],
+    );
+    await setup.repository.setProgressionMode(
+      setup.routineId,
+      ProgressionMode.linearVolume,
+    );
+    await setup.repository.setVolumeSettings(
+      setup.routineId,
+      const VolumeSettings(target: VolumeTarget.sets),
+    );
+    final squat = await squatOn(setup.repository, nextMonday);
+    // Five sets of five were logged, so one more set is added.
+    expect(squat.sets, 6);
+    expect(squat.plannedSets.where((set) => set.warmup).length, 1);
+    expect(squat.plannedSets.where((set) => !set.warmup).length, 6);
+    expect(squat.plannedSets.last.weightKg, 60);
+  });
 }

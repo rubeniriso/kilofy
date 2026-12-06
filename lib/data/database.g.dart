@@ -137,6 +137,41 @@ class $RoutinesTable extends Routines with TableInfo<$RoutinesTable, Routine> {
     requiredDuringInsert: false,
     defaultValue: const Constant('linear_weight'),
   );
+  static const VerificationMeta _volumeTargetMeta = const VerificationMeta(
+    'volumeTarget',
+  );
+  @override
+  late final GeneratedColumn<String> volumeTarget = GeneratedColumn<String>(
+    'volume_target',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('reps'),
+  );
+  static const VerificationMeta _volumeStepMeta = const VerificationMeta(
+    'volumeStep',
+  );
+  @override
+  late final GeneratedColumn<int> volumeStep = GeneratedColumn<int>(
+    'volume_step',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _volumeMaxRepsMeta = const VerificationMeta(
+    'volumeMaxReps',
+  );
+  @override
+  late final GeneratedColumn<int> volumeMaxReps = GeneratedColumn<int>(
+    'volume_max_reps',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -150,6 +185,9 @@ class $RoutinesTable extends Routines with TableInfo<$RoutinesTable, Routine> {
     restSeconds,
     exerciseRestSeconds,
     progressionMode,
+    volumeTarget,
+    volumeStep,
+    volumeMaxReps,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -249,6 +287,30 @@ class $RoutinesTable extends Routines with TableInfo<$RoutinesTable, Routine> {
         ),
       );
     }
+    if (data.containsKey('volume_target')) {
+      context.handle(
+        _volumeTargetMeta,
+        volumeTarget.isAcceptableOrUnknown(
+          data['volume_target']!,
+          _volumeTargetMeta,
+        ),
+      );
+    }
+    if (data.containsKey('volume_step')) {
+      context.handle(
+        _volumeStepMeta,
+        volumeStep.isAcceptableOrUnknown(data['volume_step']!, _volumeStepMeta),
+      );
+    }
+    if (data.containsKey('volume_max_reps')) {
+      context.handle(
+        _volumeMaxRepsMeta,
+        volumeMaxReps.isAcceptableOrUnknown(
+          data['volume_max_reps']!,
+          _volumeMaxRepsMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -302,6 +364,18 @@ class $RoutinesTable extends Routines with TableInfo<$RoutinesTable, Routine> {
         DriftSqlType.string,
         data['${effectivePrefix}progression_mode'],
       )!,
+      volumeTarget: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}volume_target'],
+      )!,
+      volumeStep: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}volume_step'],
+      )!,
+      volumeMaxReps: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}volume_max_reps'],
+      ),
     );
   }
 
@@ -338,6 +412,11 @@ class Routine extends DataClass implements Insertable<Routine> {
 
   /// How lifts move forward. See `ProgressionMode`. Separate from [kind].
   final String progressionMode;
+
+  /// Linear volume: `reps` or `sets`, how many to add, and the rep-range top.
+  final String volumeTarget;
+  final int volumeStep;
+  final int? volumeMaxReps;
   const Routine({
     required this.id,
     required this.name,
@@ -350,6 +429,9 @@ class Routine extends DataClass implements Insertable<Routine> {
     required this.restSeconds,
     required this.exerciseRestSeconds,
     required this.progressionMode,
+    required this.volumeTarget,
+    required this.volumeStep,
+    this.volumeMaxReps,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -367,6 +449,11 @@ class Routine extends DataClass implements Insertable<Routine> {
     map['rest_seconds'] = Variable<int>(restSeconds);
     map['exercise_rest_seconds'] = Variable<int>(exerciseRestSeconds);
     map['progression_mode'] = Variable<String>(progressionMode);
+    map['volume_target'] = Variable<String>(volumeTarget);
+    map['volume_step'] = Variable<int>(volumeStep);
+    if (!nullToAbsent || volumeMaxReps != null) {
+      map['volume_max_reps'] = Variable<int>(volumeMaxReps);
+    }
     return map;
   }
 
@@ -385,6 +472,11 @@ class Routine extends DataClass implements Insertable<Routine> {
       restSeconds: Value(restSeconds),
       exerciseRestSeconds: Value(exerciseRestSeconds),
       progressionMode: Value(progressionMode),
+      volumeTarget: Value(volumeTarget),
+      volumeStep: Value(volumeStep),
+      volumeMaxReps: volumeMaxReps == null && nullToAbsent
+          ? const Value.absent()
+          : Value(volumeMaxReps),
     );
   }
 
@@ -407,6 +499,9 @@ class Routine extends DataClass implements Insertable<Routine> {
         json['exerciseRestSeconds'],
       ),
       progressionMode: serializer.fromJson<String>(json['progressionMode']),
+      volumeTarget: serializer.fromJson<String>(json['volumeTarget']),
+      volumeStep: serializer.fromJson<int>(json['volumeStep']),
+      volumeMaxReps: serializer.fromJson<int?>(json['volumeMaxReps']),
     );
   }
   @override
@@ -424,6 +519,9 @@ class Routine extends DataClass implements Insertable<Routine> {
       'restSeconds': serializer.toJson<int>(restSeconds),
       'exerciseRestSeconds': serializer.toJson<int>(exerciseRestSeconds),
       'progressionMode': serializer.toJson<String>(progressionMode),
+      'volumeTarget': serializer.toJson<String>(volumeTarget),
+      'volumeStep': serializer.toJson<int>(volumeStep),
+      'volumeMaxReps': serializer.toJson<int?>(volumeMaxReps),
     };
   }
 
@@ -439,6 +537,9 @@ class Routine extends DataClass implements Insertable<Routine> {
     int? restSeconds,
     int? exerciseRestSeconds,
     String? progressionMode,
+    String? volumeTarget,
+    int? volumeStep,
+    Value<int?> volumeMaxReps = const Value.absent(),
   }) => Routine(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -451,6 +552,11 @@ class Routine extends DataClass implements Insertable<Routine> {
     restSeconds: restSeconds ?? this.restSeconds,
     exerciseRestSeconds: exerciseRestSeconds ?? this.exerciseRestSeconds,
     progressionMode: progressionMode ?? this.progressionMode,
+    volumeTarget: volumeTarget ?? this.volumeTarget,
+    volumeStep: volumeStep ?? this.volumeStep,
+    volumeMaxReps: volumeMaxReps.present
+        ? volumeMaxReps.value
+        : this.volumeMaxReps,
   );
   Routine copyWithCompanion(RoutinesCompanion data) {
     return Routine(
@@ -479,6 +585,15 @@ class Routine extends DataClass implements Insertable<Routine> {
       progressionMode: data.progressionMode.present
           ? data.progressionMode.value
           : this.progressionMode,
+      volumeTarget: data.volumeTarget.present
+          ? data.volumeTarget.value
+          : this.volumeTarget,
+      volumeStep: data.volumeStep.present
+          ? data.volumeStep.value
+          : this.volumeStep,
+      volumeMaxReps: data.volumeMaxReps.present
+          ? data.volumeMaxReps.value
+          : this.volumeMaxReps,
     );
   }
 
@@ -495,7 +610,10 @@ class Routine extends DataClass implements Insertable<Routine> {
           ..write('incrementUnit: $incrementUnit, ')
           ..write('restSeconds: $restSeconds, ')
           ..write('exerciseRestSeconds: $exerciseRestSeconds, ')
-          ..write('progressionMode: $progressionMode')
+          ..write('progressionMode: $progressionMode, ')
+          ..write('volumeTarget: $volumeTarget, ')
+          ..write('volumeStep: $volumeStep, ')
+          ..write('volumeMaxReps: $volumeMaxReps')
           ..write(')'))
         .toString();
   }
@@ -513,6 +631,9 @@ class Routine extends DataClass implements Insertable<Routine> {
     restSeconds,
     exerciseRestSeconds,
     progressionMode,
+    volumeTarget,
+    volumeStep,
+    volumeMaxReps,
   );
   @override
   bool operator ==(Object other) =>
@@ -528,7 +649,10 @@ class Routine extends DataClass implements Insertable<Routine> {
           other.incrementUnit == this.incrementUnit &&
           other.restSeconds == this.restSeconds &&
           other.exerciseRestSeconds == this.exerciseRestSeconds &&
-          other.progressionMode == this.progressionMode);
+          other.progressionMode == this.progressionMode &&
+          other.volumeTarget == this.volumeTarget &&
+          other.volumeStep == this.volumeStep &&
+          other.volumeMaxReps == this.volumeMaxReps);
 }
 
 class RoutinesCompanion extends UpdateCompanion<Routine> {
@@ -543,6 +667,9 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
   final Value<int> restSeconds;
   final Value<int> exerciseRestSeconds;
   final Value<String> progressionMode;
+  final Value<String> volumeTarget;
+  final Value<int> volumeStep;
+  final Value<int?> volumeMaxReps;
   const RoutinesCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
@@ -555,6 +682,9 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
     this.restSeconds = const Value.absent(),
     this.exerciseRestSeconds = const Value.absent(),
     this.progressionMode = const Value.absent(),
+    this.volumeTarget = const Value.absent(),
+    this.volumeStep = const Value.absent(),
+    this.volumeMaxReps = const Value.absent(),
   });
   RoutinesCompanion.insert({
     this.id = const Value.absent(),
@@ -568,6 +698,9 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
     this.restSeconds = const Value.absent(),
     this.exerciseRestSeconds = const Value.absent(),
     this.progressionMode = const Value.absent(),
+    this.volumeTarget = const Value.absent(),
+    this.volumeStep = const Value.absent(),
+    this.volumeMaxReps = const Value.absent(),
   }) : name = Value(name);
   static Insertable<Routine> custom({
     Expression<int>? id,
@@ -581,6 +714,9 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
     Expression<int>? restSeconds,
     Expression<int>? exerciseRestSeconds,
     Expression<String>? progressionMode,
+    Expression<String>? volumeTarget,
+    Expression<int>? volumeStep,
+    Expression<int>? volumeMaxReps,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -595,6 +731,9 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
       if (exerciseRestSeconds != null)
         'exercise_rest_seconds': exerciseRestSeconds,
       if (progressionMode != null) 'progression_mode': progressionMode,
+      if (volumeTarget != null) 'volume_target': volumeTarget,
+      if (volumeStep != null) 'volume_step': volumeStep,
+      if (volumeMaxReps != null) 'volume_max_reps': volumeMaxReps,
     });
   }
 
@@ -610,6 +749,9 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
     Value<int>? restSeconds,
     Value<int>? exerciseRestSeconds,
     Value<String>? progressionMode,
+    Value<String>? volumeTarget,
+    Value<int>? volumeStep,
+    Value<int?>? volumeMaxReps,
   }) {
     return RoutinesCompanion(
       id: id ?? this.id,
@@ -623,6 +765,9 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
       restSeconds: restSeconds ?? this.restSeconds,
       exerciseRestSeconds: exerciseRestSeconds ?? this.exerciseRestSeconds,
       progressionMode: progressionMode ?? this.progressionMode,
+      volumeTarget: volumeTarget ?? this.volumeTarget,
+      volumeStep: volumeStep ?? this.volumeStep,
+      volumeMaxReps: volumeMaxReps ?? this.volumeMaxReps,
     );
   }
 
@@ -662,6 +807,15 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
     if (progressionMode.present) {
       map['progression_mode'] = Variable<String>(progressionMode.value);
     }
+    if (volumeTarget.present) {
+      map['volume_target'] = Variable<String>(volumeTarget.value);
+    }
+    if (volumeStep.present) {
+      map['volume_step'] = Variable<int>(volumeStep.value);
+    }
+    if (volumeMaxReps.present) {
+      map['volume_max_reps'] = Variable<int>(volumeMaxReps.value);
+    }
     return map;
   }
 
@@ -678,7 +832,10 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
           ..write('incrementUnit: $incrementUnit, ')
           ..write('restSeconds: $restSeconds, ')
           ..write('exerciseRestSeconds: $exerciseRestSeconds, ')
-          ..write('progressionMode: $progressionMode')
+          ..write('progressionMode: $progressionMode, ')
+          ..write('volumeTarget: $volumeTarget, ')
+          ..write('volumeStep: $volumeStep, ')
+          ..write('volumeMaxReps: $volumeMaxReps')
           ..write(')'))
         .toString();
   }
@@ -1471,6 +1628,17 @@ class $WorkoutExercisesTable extends WorkoutExercises
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _volumeStepMeta = const VerificationMeta(
+    'volumeStep',
+  );
+  @override
+  late final GeneratedColumn<int> volumeStep = GeneratedColumn<int>(
+    'volume_step',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1486,6 +1654,7 @@ class $WorkoutExercisesTable extends WorkoutExercises
     restSeconds,
     incrementAmount,
     incrementUnit,
+    volumeStep,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1594,6 +1763,12 @@ class $WorkoutExercisesTable extends WorkoutExercises
         ),
       );
     }
+    if (data.containsKey('volume_step')) {
+      context.handle(
+        _volumeStepMeta,
+        volumeStep.isAcceptableOrUnknown(data['volume_step']!, _volumeStepMeta),
+      );
+    }
     return context;
   }
 
@@ -1661,6 +1836,10 @@ class $WorkoutExercisesTable extends WorkoutExercises
         DriftSqlType.string,
         data['${effectivePrefix}increment_unit'],
       ),
+      volumeStep: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}volume_step'],
+      ),
     );
   }
 
@@ -1698,6 +1877,9 @@ class WorkoutExercise extends DataClass implements Insertable<WorkoutExercise> {
   /// Overrides the routine increment. Null uses the routine default.
   final double? incrementAmount;
   final String? incrementUnit;
+
+  /// Overrides the routine volume step. Null uses the routine default.
+  final int? volumeStep;
   const WorkoutExercise({
     required this.id,
     required this.workoutId,
@@ -1712,6 +1894,7 @@ class WorkoutExercise extends DataClass implements Insertable<WorkoutExercise> {
     this.restSeconds,
     this.incrementAmount,
     this.incrementUnit,
+    this.volumeStep,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1747,6 +1930,9 @@ class WorkoutExercise extends DataClass implements Insertable<WorkoutExercise> {
     if (!nullToAbsent || incrementUnit != null) {
       map['increment_unit'] = Variable<String>(incrementUnit);
     }
+    if (!nullToAbsent || volumeStep != null) {
+      map['volume_step'] = Variable<int>(volumeStep);
+    }
     return map;
   }
 
@@ -1779,6 +1965,9 @@ class WorkoutExercise extends DataClass implements Insertable<WorkoutExercise> {
       incrementUnit: incrementUnit == null && nullToAbsent
           ? const Value.absent()
           : Value(incrementUnit),
+      volumeStep: volumeStep == null && nullToAbsent
+          ? const Value.absent()
+          : Value(volumeStep),
     );
   }
 
@@ -1801,6 +1990,7 @@ class WorkoutExercise extends DataClass implements Insertable<WorkoutExercise> {
       restSeconds: serializer.fromJson<int?>(json['restSeconds']),
       incrementAmount: serializer.fromJson<double?>(json['incrementAmount']),
       incrementUnit: serializer.fromJson<String?>(json['incrementUnit']),
+      volumeStep: serializer.fromJson<int?>(json['volumeStep']),
     );
   }
   @override
@@ -1820,6 +2010,7 @@ class WorkoutExercise extends DataClass implements Insertable<WorkoutExercise> {
       'restSeconds': serializer.toJson<int?>(restSeconds),
       'incrementAmount': serializer.toJson<double?>(incrementAmount),
       'incrementUnit': serializer.toJson<String?>(incrementUnit),
+      'volumeStep': serializer.toJson<int?>(volumeStep),
     };
   }
 
@@ -1837,6 +2028,7 @@ class WorkoutExercise extends DataClass implements Insertable<WorkoutExercise> {
     Value<int?> restSeconds = const Value.absent(),
     Value<double?> incrementAmount = const Value.absent(),
     Value<String?> incrementUnit = const Value.absent(),
+    Value<int?> volumeStep = const Value.absent(),
   }) => WorkoutExercise(
     id: id ?? this.id,
     workoutId: workoutId ?? this.workoutId,
@@ -1861,6 +2053,7 @@ class WorkoutExercise extends DataClass implements Insertable<WorkoutExercise> {
     incrementUnit: incrementUnit.present
         ? incrementUnit.value
         : this.incrementUnit,
+    volumeStep: volumeStep.present ? volumeStep.value : this.volumeStep,
   );
   WorkoutExercise copyWithCompanion(WorkoutExercisesCompanion data) {
     return WorkoutExercise(
@@ -1889,6 +2082,9 @@ class WorkoutExercise extends DataClass implements Insertable<WorkoutExercise> {
       incrementUnit: data.incrementUnit.present
           ? data.incrementUnit.value
           : this.incrementUnit,
+      volumeStep: data.volumeStep.present
+          ? data.volumeStep.value
+          : this.volumeStep,
     );
   }
 
@@ -1907,7 +2103,8 @@ class WorkoutExercise extends DataClass implements Insertable<WorkoutExercise> {
           ..write('targetSpeedKmh: $targetSpeedKmh, ')
           ..write('restSeconds: $restSeconds, ')
           ..write('incrementAmount: $incrementAmount, ')
-          ..write('incrementUnit: $incrementUnit')
+          ..write('incrementUnit: $incrementUnit, ')
+          ..write('volumeStep: $volumeStep')
           ..write(')'))
         .toString();
   }
@@ -1927,6 +2124,7 @@ class WorkoutExercise extends DataClass implements Insertable<WorkoutExercise> {
     restSeconds,
     incrementAmount,
     incrementUnit,
+    volumeStep,
   );
   @override
   bool operator ==(Object other) =>
@@ -1944,7 +2142,8 @@ class WorkoutExercise extends DataClass implements Insertable<WorkoutExercise> {
           other.targetSpeedKmh == this.targetSpeedKmh &&
           other.restSeconds == this.restSeconds &&
           other.incrementAmount == this.incrementAmount &&
-          other.incrementUnit == this.incrementUnit);
+          other.incrementUnit == this.incrementUnit &&
+          other.volumeStep == this.volumeStep);
 }
 
 class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExercise> {
@@ -1961,6 +2160,7 @@ class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExercise> {
   final Value<int?> restSeconds;
   final Value<double?> incrementAmount;
   final Value<String?> incrementUnit;
+  final Value<int?> volumeStep;
   const WorkoutExercisesCompanion({
     this.id = const Value.absent(),
     this.workoutId = const Value.absent(),
@@ -1975,6 +2175,7 @@ class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExercise> {
     this.restSeconds = const Value.absent(),
     this.incrementAmount = const Value.absent(),
     this.incrementUnit = const Value.absent(),
+    this.volumeStep = const Value.absent(),
   });
   WorkoutExercisesCompanion.insert({
     this.id = const Value.absent(),
@@ -1990,6 +2191,7 @@ class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExercise> {
     this.restSeconds = const Value.absent(),
     this.incrementAmount = const Value.absent(),
     this.incrementUnit = const Value.absent(),
+    this.volumeStep = const Value.absent(),
   }) : workoutId = Value(workoutId),
        position = Value(position),
        sets = Value(sets),
@@ -2009,6 +2211,7 @@ class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExercise> {
     Expression<int>? restSeconds,
     Expression<double>? incrementAmount,
     Expression<String>? incrementUnit,
+    Expression<int>? volumeStep,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -2024,6 +2227,7 @@ class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExercise> {
       if (restSeconds != null) 'rest_seconds': restSeconds,
       if (incrementAmount != null) 'increment_amount': incrementAmount,
       if (incrementUnit != null) 'increment_unit': incrementUnit,
+      if (volumeStep != null) 'volume_step': volumeStep,
     });
   }
 
@@ -2041,6 +2245,7 @@ class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExercise> {
     Value<int?>? restSeconds,
     Value<double?>? incrementAmount,
     Value<String?>? incrementUnit,
+    Value<int?>? volumeStep,
   }) {
     return WorkoutExercisesCompanion(
       id: id ?? this.id,
@@ -2056,6 +2261,7 @@ class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExercise> {
       restSeconds: restSeconds ?? this.restSeconds,
       incrementAmount: incrementAmount ?? this.incrementAmount,
       incrementUnit: incrementUnit ?? this.incrementUnit,
+      volumeStep: volumeStep ?? this.volumeStep,
     );
   }
 
@@ -2103,6 +2309,9 @@ class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExercise> {
     if (incrementUnit.present) {
       map['increment_unit'] = Variable<String>(incrementUnit.value);
     }
+    if (volumeStep.present) {
+      map['volume_step'] = Variable<int>(volumeStep.value);
+    }
     return map;
   }
 
@@ -2121,7 +2330,8 @@ class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExercise> {
           ..write('targetSpeedKmh: $targetSpeedKmh, ')
           ..write('restSeconds: $restSeconds, ')
           ..write('incrementAmount: $incrementAmount, ')
-          ..write('incrementUnit: $incrementUnit')
+          ..write('incrementUnit: $incrementUnit, ')
+          ..write('volumeStep: $volumeStep')
           ..write(')'))
         .toString();
   }
@@ -5960,6 +6170,9 @@ typedef $$RoutinesTableCreateCompanionBuilder = RoutinesCompanion Function({
   Value<int> restSeconds,
   Value<int> exerciseRestSeconds,
   Value<String> progressionMode,
+  Value<String> volumeTarget,
+  Value<int> volumeStep,
+  Value<int?> volumeMaxReps,
 });
 typedef $$RoutinesTableUpdateCompanionBuilder = RoutinesCompanion Function({
   Value<int> id,
@@ -5973,6 +6186,9 @@ typedef $$RoutinesTableUpdateCompanionBuilder = RoutinesCompanion Function({
   Value<int> restSeconds,
   Value<int> exerciseRestSeconds,
   Value<String> progressionMode,
+  Value<String> volumeTarget,
+  Value<int> volumeStep,
+  Value<int?> volumeMaxReps,
 });
 
 final class $$RoutinesTableReferences
@@ -6172,6 +6388,21 @@ class $$RoutinesTableFilterComposer
 
   ColumnFilters<String> get progressionMode => $composableBuilder(
     column: $table.progressionMode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get volumeTarget => $composableBuilder(
+    column: $table.volumeTarget,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get volumeStep => $composableBuilder(
+    column: $table.volumeStep,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get volumeMaxReps => $composableBuilder(
+    column: $table.volumeMaxReps,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -6414,6 +6645,21 @@ class $$RoutinesTableOrderingComposer
     column: $table.progressionMode,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get volumeTarget => $composableBuilder(
+    column: $table.volumeTarget,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get volumeStep => $composableBuilder(
+    column: $table.volumeStep,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get volumeMaxReps => $composableBuilder(
+    column: $table.volumeMaxReps,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$RoutinesTableAnnotationComposer
@@ -6469,6 +6715,21 @@ class $$RoutinesTableAnnotationComposer
 
   GeneratedColumn<String> get progressionMode => $composableBuilder(
     column: $table.progressionMode,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get volumeTarget => $composableBuilder(
+    column: $table.volumeTarget,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get volumeStep => $composableBuilder(
+    column: $table.volumeStep,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get volumeMaxReps => $composableBuilder(
+    column: $table.volumeMaxReps,
     builder: (column) => column,
   );
 
@@ -6695,6 +6956,9 @@ class $$RoutinesTableTableManager
                 Value<int> restSeconds = const Value.absent(),
                 Value<int> exerciseRestSeconds = const Value.absent(),
                 Value<String> progressionMode = const Value.absent(),
+                Value<String> volumeTarget = const Value.absent(),
+                Value<int> volumeStep = const Value.absent(),
+                Value<int?> volumeMaxReps = const Value.absent(),
               }) => RoutinesCompanion(
                 id: id,
                 name: name,
@@ -6707,6 +6971,9 @@ class $$RoutinesTableTableManager
                 restSeconds: restSeconds,
                 exerciseRestSeconds: exerciseRestSeconds,
                 progressionMode: progressionMode,
+                volumeTarget: volumeTarget,
+                volumeStep: volumeStep,
+                volumeMaxReps: volumeMaxReps,
               ),
           createCompanionCallback:
               ({
@@ -6721,6 +6988,9 @@ class $$RoutinesTableTableManager
                 Value<int> restSeconds = const Value.absent(),
                 Value<int> exerciseRestSeconds = const Value.absent(),
                 Value<String> progressionMode = const Value.absent(),
+                Value<String> volumeTarget = const Value.absent(),
+                Value<int> volumeStep = const Value.absent(),
+                Value<int?> volumeMaxReps = const Value.absent(),
               }) => RoutinesCompanion.insert(
                 id: id,
                 name: name,
@@ -6733,6 +7003,9 @@ class $$RoutinesTableTableManager
                 restSeconds: restSeconds,
                 exerciseRestSeconds: exerciseRestSeconds,
                 progressionMode: progressionMode,
+                volumeTarget: volumeTarget,
+                volumeStep: volumeStep,
+                volumeMaxReps: volumeMaxReps,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -8008,6 +8281,7 @@ typedef $$WorkoutExercisesTableCreateCompanionBuilder =
       Value<int?> restSeconds,
       Value<double?> incrementAmount,
       Value<String?> incrementUnit,
+      Value<int?> volumeStep,
     });
 typedef $$WorkoutExercisesTableUpdateCompanionBuilder =
     WorkoutExercisesCompanion Function({
@@ -8024,6 +8298,7 @@ typedef $$WorkoutExercisesTableUpdateCompanionBuilder =
       Value<int?> restSeconds,
       Value<double?> incrementAmount,
       Value<String?> incrementUnit,
+      Value<int?> volumeStep,
     });
 
 final class $$WorkoutExercisesTableReferences
@@ -8172,6 +8447,11 @@ class $$WorkoutExercisesTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<int> get volumeStep => $composableBuilder(
+    column: $table.volumeStep,
+    builder: (column) => ColumnFilters(column),
+  );
+
   $$WorkoutsTableFilterComposer get workoutId {
     final $$WorkoutsTableFilterComposer composer = $composerBuilder(
       composer: this,
@@ -8316,6 +8596,11 @@ class $$WorkoutExercisesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get volumeStep => $composableBuilder(
+    column: $table.volumeStep,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$WorkoutsTableOrderingComposer get workoutId {
     final $$WorkoutsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -8394,6 +8679,11 @@ class $$WorkoutExercisesTableAnnotationComposer
 
   GeneratedColumn<String> get incrementUnit => $composableBuilder(
     column: $table.incrementUnit,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get volumeStep => $composableBuilder(
+    column: $table.volumeStep,
     builder: (column) => column,
   );
 
@@ -8520,6 +8810,7 @@ class $$WorkoutExercisesTableTableManager
                 Value<int?> restSeconds = const Value.absent(),
                 Value<double?> incrementAmount = const Value.absent(),
                 Value<String?> incrementUnit = const Value.absent(),
+                Value<int?> volumeStep = const Value.absent(),
               }) => WorkoutExercisesCompanion(
                 id: id,
                 workoutId: workoutId,
@@ -8534,6 +8825,7 @@ class $$WorkoutExercisesTableTableManager
                 restSeconds: restSeconds,
                 incrementAmount: incrementAmount,
                 incrementUnit: incrementUnit,
+                volumeStep: volumeStep,
               ),
           createCompanionCallback:
               ({
@@ -8550,6 +8842,7 @@ class $$WorkoutExercisesTableTableManager
                 Value<int?> restSeconds = const Value.absent(),
                 Value<double?> incrementAmount = const Value.absent(),
                 Value<String?> incrementUnit = const Value.absent(),
+                Value<int?> volumeStep = const Value.absent(),
               }) => WorkoutExercisesCompanion.insert(
                 id: id,
                 workoutId: workoutId,
@@ -8564,6 +8857,7 @@ class $$WorkoutExercisesTableTableManager
                 restSeconds: restSeconds,
                 incrementAmount: incrementAmount,
                 incrementUnit: incrementUnit,
+                volumeStep: volumeStep,
               ),
           withReferenceMapper: (p0) => p0
               .map(
