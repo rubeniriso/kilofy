@@ -619,6 +619,9 @@ const _es = <String, String>{
   'Sets you logged stay saved.': 'Las series registradas se quedan guardadas.',
   'End': 'Terminar',
   'Back to autopilot': 'Volver al piloto automático',
+  'Rest over': 'Descanso terminado',
+  'Next set': 'Siguiente serie',
+  'Finish workout': 'Finalizar entrenamiento',
   'Swap exercise': 'Cambiar ejercicio',
   'Set done': 'Serie hecha',
   'Tap a set to mark it done. Long-press to edit it.':

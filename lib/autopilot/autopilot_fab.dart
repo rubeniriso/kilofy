@@ -26,6 +26,10 @@ class AutopilotFab extends ConsumerWidget {
         '${s.exerciseName(session.current.exercise)} · '
             '${session.current.setIndex + 1}/${session.current.setCount}',
       ),
+      AutopilotPhase.rest when session.restOver => (
+        Icons.alarm_on,
+        '+${formatRestClock(session.restOvertime, roundUp: false)}',
+      ),
       AutopilotPhase.rest => (
         Icons.timer_outlined,
         formatRestClock(session.restRemaining),
