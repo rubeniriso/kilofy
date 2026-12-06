@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gym_app/autopilot/autopilot_fab.dart';
+import 'package:gym_app/widgets/advanced_mode_tile.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/locale_controller.dart';
 import 'package:gym_app/rest_alerts/rest_alert_providers.dart';
@@ -216,6 +217,8 @@ class AppShell extends StatelessWidget {
                     ),
                     section(copy.text('Rest alerts')),
                     const RestAlertSettingsTiles(),
+                    section(copy.text('Advanced')),
+                    const AdvancedModeTile(),
                   ],
                 ),
               );

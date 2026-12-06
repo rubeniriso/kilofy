@@ -145,6 +145,13 @@ final workoutDetailsProvider = FutureProvider.family<WorkoutDetails, int>((
   return repository.workoutDetails(id);
 });
 
+/// Advanced mode shows RPE entry and RPE progression. Stored on the device.
+final advancedModeProvider = FutureProvider<bool>((ref) async {
+  ref.watch(dataRevisionProvider);
+  final repository = await ref.watch(repositoryProvider.future);
+  return repository.advancedMode();
+});
+
 extension GymMutation on WidgetRef {
   Future<T> mutate<T>(
     Future<T> Function(GymRepository repository) action,

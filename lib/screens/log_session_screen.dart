@@ -355,6 +355,8 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
       context,
       weightKg: draft.displayKg,
       reps: draft.displayReps,
+      rpe: draft.rpe,
+      askRpe: ref.read(advancedModeProvider).value ?? false,
     );
     if (!mounted || edited == null) {
       return;
@@ -362,6 +364,7 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
     setState(() {
       draft.weight = edited.weightKg;
       draft.reps = edited.reps;
+      draft.rpe = edited.rpe;
       draft.edited = true;
       _error = null;
     });
@@ -423,6 +426,7 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
           setIndex: index,
           weightKg: draft.displayKg,
           reps: draft.displayReps,
+          rpe: draft.rpe,
           warmup: draft.warmup,
         ),
       );
@@ -594,6 +598,7 @@ class _SetDraft {
       warmup = set.warmup,
       weight = set.loggedKg,
       reps = set.loggedReps,
+      rpe = set.loggedRpe,
       done = set.done,
       edited = set.done;
 
@@ -602,6 +607,7 @@ class _SetDraft {
   final bool warmup;
   double? weight;
   int? reps;
+  double? rpe;
   bool done;
   bool edited;
 

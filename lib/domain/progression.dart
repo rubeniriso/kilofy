@@ -81,7 +81,10 @@ enum ProgressionMode {
   linearWeight('linear_weight', 'Linear weight'),
 
   /// Adds reps or sets instead of weight. See [LinearVolumeProgression].
-  linearVolume('linear_volume', 'Linear volume');
+  linearVolume('linear_volume', 'Linear volume'),
+
+  /// Moves weight or reps by how hard the last session felt. Advanced mode.
+  rpe('rpe', 'RPE');
 
   const ProgressionMode(this.storageKey, this.label);
 
@@ -98,12 +101,31 @@ enum ProgressionMode {
 
 /// What was logged the previous time this lift was done in this routine.
 class PreviousPerformance {
-  const PreviousPerformance({required this.weightKg, required this.reps});
+  const PreviousPerformance({
+    required this.weightKg,
+    required this.reps,
+    this.rpe = const [],
+  });
 
   final double weightKg;
 
   /// Reps of each logged set, in order.
   final List<int> reps;
+
+  /// RPE of each logged set, when the user entered it.
+  final List<double?> rpe;
+
+  /// Mean of the entered RPE values. Null when none was entered.
+  double? get averageRpe {
+    final values = [
+      for (final value in rpe)
+        if (value != null) value,
+    ];
+    if (values.isEmpty) {
+      return null;
+    }
+    return values.reduce((a, b) => a + b) / values.length;
+  }
 
   int get totalReps => reps.fold(0, (sum, value) => sum + value);
   int get sets => reps.length;
@@ -118,6 +140,7 @@ class ProgressionInput {
     this.previous,
     this.increment = standardIncrement,
     this.volume = const VolumeSettings(),
+    this.rpe = const RpeSettings(),
   });
 
   /// Sets and reps written in the routine.
@@ -133,6 +156,56 @@ class ProgressionInput {
 
   /// Only read by [LinearVolumeProgression].
   final VolumeSettings volume;
+
+  /// Only read by [RpeProgression].
+  final RpeSettings rpe;
+}
+
+/// What RPE progression changes.
+enum RpeAdjust {
+  weight('weight', 'Weight'),
+  volume('volume', 'Reps');
+
+  const RpeAdjust(this.storageKey, this.label);
+
+  final String storageKey;
+  final String label;
+
+  static RpeAdjust fromStorage(String? value) {
+    return RpeAdjust.values.firstWhere(
+      (adjust) => adjust.storageKey == value,
+      orElse: () => RpeAdjust.weight,
+    );
+  }
+}
+
+/// The user's rules for [RpeProgression].
+class RpeSettings {
+  const RpeSettings({
+    this.target = 8,
+    this.adjust = RpeAdjust.weight,
+    this.kgPerPoint = 2.5,
+    this.repsPerPoint = 1,
+  });
+
+  /// RPE the user wants the sets to feel like.
+  final double target;
+  final RpeAdjust adjust;
+
+  /// Kilograms added for each RPE point under [target], and taken off for
+  /// each point over it.
+  final double kgPerPoint;
+
+  /// Reps added or taken off for each RPE point, when [adjust] is volume.
+  final int repsPerPoint;
+}
+
+bool isValidRpe(double? rpe) =>
+    rpe != null && !rpe.isNaN && rpe >= 1 && rpe <= 10;
+
+/// Rounds to the nearest 2.5 kg, the smallest pair of plates.
+double roundToPlates(double kilograms) {
+  return roundKg((kilograms / 2.5).round() * 2.5);
 }
 
 /// What linear volume adds each time.
@@ -301,10 +374,58 @@ double _addIncrement(double weightKg, WeightIncrement increment) {
   });
 }
 
+/// Suggests the next session from the RPE of the previous one.
+///
+/// The average RPE of the logged sets is compared with the target. Each point
+/// under it adds [RpeSettings.kgPerPoint] (or reps), each point over it
+/// takes them off. Weights are rounded to the nearest 2.5 kg. With no RPE
+/// logged, the previous values repeat.
+class RpeProgression extends ProgressionStrategy {
+  const RpeProgression();
+
+  @override
+  Prescription next(ProgressionInput input) {
+    final previous = input.previous;
+    final start = input.startWeightKg;
+    if (previous == null) {
+      return Prescription(
+        weightKg: start == null ? null : roundKg(start),
+        sets: input.plannedSets,
+        reps: input.plannedReps,
+      );
+    }
+    final average = previous.averageRpe;
+    final rules = input.rpe;
+    final gap = average == null ? 0.0 : rules.target - average;
+    switch (rules.adjust) {
+      case RpeAdjust.weight:
+        final next = previous.weightKg + gap * rules.kgPerPoint;
+        return Prescription(
+          weightKg: average == null
+              ? roundKg(previous.weightKg)
+              : roundToPlates(next < 0 ? 0 : next),
+          sets: input.plannedSets,
+          reps: input.plannedReps,
+        );
+      case RpeAdjust.volume:
+        final base = previous.reps.isEmpty
+            ? input.plannedReps
+            : previous.reps.reduce((a, b) => a < b ? a : b);
+        final reps = base + (gap * rules.repsPerPoint).round();
+        return Prescription(
+          weightKg: roundKg(previous.weightKg),
+          sets: input.plannedSets,
+          reps: reps < 1 ? 1 : reps,
+        );
+    }
+  }
+}
+
 ProgressionStrategy progressionStrategy(ProgressionMode mode) {
   return switch (mode) {
     ProgressionMode.none => const ManualProgression(),
     ProgressionMode.linearWeight => const LinearWeightProgression(),
     ProgressionMode.linearVolume => const LinearVolumeProgression(),
+    ProgressionMode.rpe => const RpeProgression(),
   };
 }

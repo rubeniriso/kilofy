@@ -215,4 +215,51 @@ void main() {
       isTrue,
     );
   });
+
+  group('rpe', () {
+    const strategy = RpeProgression();
+    ProgressionInput input(
+      List<double?> rpe, {
+      RpeSettings rules = const RpeSettings(),
+      List<int> reps = const [5, 5, 5],
+    }) {
+      return ProgressionInput(
+        plannedSets: 3,
+        plannedReps: 5,
+        startWeightKg: 40,
+        previous: PreviousPerformance(weightKg: 100, reps: reps, rpe: rpe),
+        rpe: rules,
+      );
+    }
+
+    test('under the target adds weight, over it takes weight off', () {
+      expect(strategy.next(input([7, 7, 7])).weightKg, 102.5);
+      expect(strategy.next(input([6, 6, 6])).weightKg, 105);
+      expect(strategy.next(input([9, 9, 9])).weightKg, 97.5);
+      expect(strategy.next(input([8, 8, 8])).weightKg, 100);
+    });
+
+    test('weights are rounded to the nearest 2.5 kg', () {
+      const rules = RpeSettings(kgPerPoint: 3);
+      expect(strategy.next(input([7, 7, 7], rules: rules)).weightKg, 102.5);
+      expect(strategy.next(input([7.5, 7.5, 7], rules: rules)).weightKg, 102.5);
+      expect(roundToPlates(61.3), 62.5);
+      expect(roundToPlates(61.2), 60);
+    });
+
+    test('volume rules move reps instead of weight', () {
+      const rules = RpeSettings(adjust: RpeAdjust.volume, repsPerPoint: 2);
+      final easy = strategy.next(input([7, 7, 7], rules: rules));
+      expect(easy.reps, 7);
+      expect(easy.weightKg, 100);
+      expect(strategy.next(input([10, 10, 10], rules: rules)).reps, 1);
+    });
+
+    test('with no RPE logged the previous values repeat', () {
+      final next = strategy.next(input([null, null, null]));
+      expect(next.weightKg, 100);
+      expect(next.reps, 5);
+      expect(strategy.next(input([null, 7, null])).weightKg, 102.5);
+    });
+  });
 }

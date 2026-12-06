@@ -274,16 +274,26 @@ class SetPill extends StatelessWidget {
   }
 }
 
-Future<({double weightKg, int reps})?> editStrengthSet(
+typedef EditedSet = ({double weightKg, int reps, double? rpe});
+
+/// Edits one set. With [askRpe] the dialog also takes the set's RPE.
+Future<EditedSet?> editStrengthSet(
   BuildContext context, {
   required double weightKg,
   required int reps,
   String title = 'Edit set',
+  double? rpe,
+  bool askRpe = false,
 }) {
-  return showDialog<({double weightKg, int reps})>(
+  return showDialog<EditedSet>(
     context: context,
-    builder: (context) =>
-        _EditSetDialog(weightKg: weightKg, reps: reps, title: title),
+    builder: (context) => _EditSetDialog(
+      weightKg: weightKg,
+      reps: reps,
+      title: title,
+      rpe: rpe,
+      askRpe: askRpe,
+    ),
   );
 }
 
@@ -292,11 +302,15 @@ class _EditSetDialog extends StatefulWidget {
     required this.weightKg,
     required this.reps,
     required this.title,
+    this.rpe,
+    this.askRpe = false,
   });
 
   final double weightKg;
   final int reps;
   final String title;
+  final double? rpe;
+  final bool askRpe;
 
   @override
   State<_EditSetDialog> createState() => _EditSetDialogState();
@@ -305,6 +319,7 @@ class _EditSetDialog extends StatefulWidget {
 class _EditSetDialogState extends State<_EditSetDialog> {
   late final TextEditingController _weight;
   late final TextEditingController _reps;
+  late final TextEditingController _rpe;
   String? _error;
 
   @override
@@ -312,12 +327,16 @@ class _EditSetDialogState extends State<_EditSetDialog> {
     super.initState();
     _weight = TextEditingController(text: formatKg(widget.weightKg));
     _reps = TextEditingController(text: '${widget.reps}');
+    _rpe = TextEditingController(
+      text: widget.rpe == null ? '' : formatKg(widget.rpe!),
+    );
   }
 
   @override
   void dispose() {
     _weight.dispose();
     _reps.dispose();
+    _rpe.dispose();
     super.dispose();
   }
 
@@ -332,7 +351,17 @@ class _EditSetDialogState extends State<_EditSetDialog> {
       setState(() => _error = 'Enter reps for every set.');
       return;
     }
-    Navigator.pop(context, (weightKg: weight, reps: reps));
+    final rpeText = _rpe.text.trim().replaceAll(',', '.');
+    final rpe = rpeText.isEmpty ? null : double.tryParse(rpeText);
+    if (widget.askRpe && rpeText.isNotEmpty && !isValidRpe(rpe)) {
+      setState(() => _error = 'Enter an RPE from 1 to 10.');
+      return;
+    }
+    Navigator.pop(context, (
+      weightKg: weight,
+      reps: reps,
+      rpe: widget.askRpe ? rpe : widget.rpe,
+    ));
   }
 
   @override
@@ -366,6 +395,24 @@ class _EditSetDialogState extends State<_EditSetDialog> {
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           ),
+          if (widget.askRpe) ...[
+            const SizedBox(height: 12),
+            TextField(
+              key: const Key('edit-set-rpe'),
+              controller: _rpe,
+              decoration: InputDecoration(
+                labelText: 'RPE',
+                helperText: s.text('Optional, 1 to 10'),
+                border: const OutlineInputBorder(),
+              ),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+              ],
+            ),
+          ],
         ],
       ),
       actions: [

@@ -14,6 +14,9 @@ class AppSettings extends Table {
   IntColumn get currentRoutineId =>
       integer().nullable().references(Routines, #id)();
 
+  /// Shows advanced features such as RPE progression.
+  BoolColumn get advancedMode => boolean().withDefault(const Constant(false))();
+
   @override
   Set<Column<Object>> get primaryKey => {id};
 }
@@ -54,6 +57,12 @@ class Routines extends Table {
   TextColumn get volumeTarget => text().withDefault(const Constant('reps'))();
   IntColumn get volumeStep => integer().withDefault(const Constant(1))();
   IntColumn get volumeMaxReps => integer().nullable()();
+
+  /// RPE progression rules. See `RpeSettings`.
+  RealColumn get rpeTarget => real().withDefault(const Constant(8))();
+  TextColumn get rpeAdjust => text().withDefault(const Constant('weight'))();
+  RealColumn get rpeKgPerPoint => real().withDefault(const Constant(2.5))();
+  IntColumn get rpeRepsPerPoint => integer().withDefault(const Constant(1))();
 }
 
 @DataClassName('Workout')
@@ -238,6 +247,9 @@ class SetLogs extends Table {
 
   /// Warm-up sets do not count for progression or volume.
   BoolColumn get isWarmup => boolean().withDefault(const Constant(false))();
+
+  /// How hard the set felt, 1 to 10. Advanced mode only.
+  RealColumn get rpe => real().nullable()();
 }
 
 /// How the user answered a run of skipped workouts.
@@ -287,7 +299,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 13;
+  int get schemaVersion => 14;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -389,6 +401,14 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 13) {
         await migrator.createTable(scheduleAdjustments);
+      }
+      if (from < 14) {
+        await migrator.addColumn(appSettings, appSettings.advancedMode);
+        await migrator.addColumn(routines, routines.rpeTarget);
+        await migrator.addColumn(routines, routines.rpeAdjust);
+        await migrator.addColumn(routines, routines.rpeKgPerPoint);
+        await migrator.addColumn(routines, routines.rpeRepsPerPoint);
+        await migrator.addColumn(setLogs, setLogs.rpe);
       }
     },
     beforeOpen: (details) async {
