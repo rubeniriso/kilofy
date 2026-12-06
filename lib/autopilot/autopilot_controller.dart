@@ -26,7 +26,7 @@ class AutopilotStep {
     this.reps,
   }) : edited = done;
 
-  final Exercise exercise;
+  Exercise exercise;
 
   /// Position among the logged sets of the exercise, warm-ups first. Moves
   /// when warm-ups are added in front of it.
@@ -429,6 +429,54 @@ class AutopilotController extends Notifier<AutopilotSession?> {
         done: false,
       ),
     );
+    renumberSteps(steps);
+    session.error = null;
+    _emit();
+  }
+
+  /// Whether the current exercise can be swapped: the lifter is about to
+  /// do a set of it.
+  bool get canSwap {
+    final session = state;
+    return session != null &&
+        session.phase == AutopilotPhase.perform &&
+        session.viewIndex == null;
+  }
+
+  /// Does [exercise] instead of the current one for the sets of it still to
+  /// do in this session. Done sets and the routine stay as they are.
+  void swapExercise(Exercise exercise) {
+    final session = state;
+    if (session == null || !canSwap) {
+      return;
+    }
+    final steps = session.steps;
+    final from = session.current.exercise;
+    if (from == exercise) {
+      return;
+    }
+    var end = session.index;
+    while (end < steps.length && steps[end].exercise == from) {
+      end++;
+    }
+    final moved = [
+      for (var index = session.index; index < end; index++)
+        if (!steps[index].done) steps[index],
+    ];
+    // The new exercise gets its own log: number its sets after any already
+    // logged for it today, warm-ups first.
+    var next = steps
+        .where((step) => step.exercise == exercise && step.done)
+        .length;
+    for (final step in moved.where((step) => step.warmup)) {
+      step.setIndex = next++;
+    }
+    for (final step in moved.where((step) => !step.warmup)) {
+      step.setIndex = next++;
+    }
+    for (final step in moved) {
+      step.exercise = exercise;
+    }
     renumberSteps(steps);
     session.error = null;
     _emit();

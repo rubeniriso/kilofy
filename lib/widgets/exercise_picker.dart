@@ -8,13 +8,18 @@ Future<Exercise?> showExercisePicker(
   List<Exercise> exercises, {
   String title = 'Add exercise',
   Future<Exercise?> Function(ExerciseDraft draft)? onCreate,
+  MuscleGroup? initialGroup,
 }) {
   return showModalBottomSheet<Exercise>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
-    builder: (context) =>
-        ExercisePicker(exercises: exercises, title: title, onCreate: onCreate),
+    builder: (context) => ExercisePicker(
+      exercises: exercises,
+      title: title,
+      onCreate: onCreate,
+      initialGroup: initialGroup,
+    ),
   );
 }
 
@@ -24,18 +29,22 @@ class ExercisePicker extends StatefulWidget {
     required this.exercises,
     this.title = 'Add exercise',
     this.onCreate,
+    this.initialGroup,
   });
 
   final List<Exercise> exercises;
   final String title;
   final Future<Exercise?> Function(ExerciseDraft draft)? onCreate;
 
+  /// Muscle group selected when the picker opens. The lifter can change it.
+  final MuscleGroup? initialGroup;
+
   @override
   State<ExercisePicker> createState() => _ExercisePickerState();
 }
 
 class _ExercisePickerState extends State<ExercisePicker> {
-  MuscleGroup? _group;
+  late MuscleGroup? _group = widget.initialGroup;
   Equipment? _equipment;
 
   bool _matches(Exercise exercise) {

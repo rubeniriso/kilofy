@@ -330,6 +330,7 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
       context,
       options,
       title: context.s.exerciseName(_currentExercise(seed)),
+      initialGroup: _currentExercise(seed).muscleGroup,
     );
     if (!mounted || picked == null) {
       return;

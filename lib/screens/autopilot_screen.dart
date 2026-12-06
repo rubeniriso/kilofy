@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/providers.dart';
+import 'package:gym_app/domain/exercise.dart';
+import 'package:gym_app/widgets/exercise_picker.dart';
 import 'package:gym_app/theme.dart';
 import 'package:gym_app/widgets/strength_set_row.dart';
 
@@ -131,6 +133,36 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
       return;
     }
     _controller.addWarmup(edited.weightKg, edited.reps);
+  }
+
+  /// Opens the exercise list on the current exercise's muscle group to pick
+  /// another one for the sets left.
+  Future<void> _swap(AutopilotStep step) async {
+    final session = ref.read(autopilotProvider);
+    if (session == null) {
+      return;
+    }
+    final catalog = await ref.read(exerciseCatalogProvider.future);
+    if (!mounted) {
+      return;
+    }
+    final taken = {for (final other in session.steps) other.exercise}
+      ..remove(step.exercise);
+    final options = [
+      for (final exercise in catalog)
+        if (exercise.kind == ExerciseKind.strength && !taken.contains(exercise))
+          exercise,
+    ];
+    final picked = await showExercisePicker(
+      context,
+      options,
+      title: context.s.text('Swap exercise'),
+      initialGroup: step.exercise.muscleGroup,
+    );
+    if (!mounted || picked == null) {
+      return;
+    }
+    _controller.swapExercise(picked);
   }
 
   Future<void> _end() async {
@@ -400,21 +432,31 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
           fontFeatures: const [FontFeature.tabularFigures()],
         ),
       ),
-      if (_controller.canAddWarmup) ...[
-        const SizedBox(height: 28),
-        Align(
-          child: OutlinedButton.icon(
-            key: const Key('autopilot-add-warmup'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: WarmupPalette.border(brightness),
-              side: BorderSide(color: WarmupPalette.border(brightness)),
-            ),
-            onPressed: () => _addWarmup(step),
-            icon: const Icon(Icons.local_fire_department_outlined),
-            label: Text(s.text('Add warm-up')),
+      const SizedBox(height: 28),
+      Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 10,
+        runSpacing: 10,
+        children: [
+          OutlinedButton.icon(
+            key: const Key('autopilot-swap'),
+            onPressed: () => _swap(step),
+            icon: const Icon(Icons.swap_horiz),
+            label: Text(s.text('Swap exercise')),
           ),
-        ),
-      ],
+          if (_controller.canAddWarmup)
+            OutlinedButton.icon(
+              key: const Key('autopilot-add-warmup'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: WarmupPalette.border(brightness),
+                side: BorderSide(color: WarmupPalette.border(brightness)),
+              ),
+              onPressed: () => _addWarmup(step),
+              icon: const Icon(Icons.local_fire_department_outlined),
+              label: Text(s.text('Add warm-up')),
+            ),
+        ],
+      ),
     ];
   }
 
