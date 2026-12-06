@@ -41,6 +41,19 @@ class AppStrings {
 
   String progressionMode(ProgressionMode mode) => text(mode.label);
 
+  /// Short label such as "+1 reps · max 12".
+  String volumeSummary(VolumeSettings volume) {
+    final what = volume.target == VolumeTarget.reps
+        ? (es ? 'reps' : 'reps')
+        : (es ? 'series' : 'sets');
+    final top = volume.maxReps;
+    final base = '+${volume.step} $what';
+    if (top == null || volume.target != VolumeTarget.reps) {
+      return base;
+    }
+    return '$base · ${es ? 'máx.' : 'max'} $top';
+  }
+
   /// Default template names and the generated "Workout" / "Workout 2" labels.
   /// Names the user typed stay as they were saved.
   String workoutName(String name) {
@@ -474,6 +487,18 @@ const _es = <String, String>{
   'Progression': 'Progresión',
   'Manual': 'Manual',
   'Linear weight': 'Lineal de peso',
+  'Linear volume': 'Lineal de volumen',
+  'Adds reps or sets. Weight goes up at the top of the rep range.':
+      'Suma repeticiones o series. El peso sube al llegar al tope del rango.',
+  'Volume progression': 'Progresión de volumen',
+  'Step': 'Paso',
+  'Top of the rep range': 'Tope del rango de repeticiones',
+  'Optional': 'Opcional',
+  'Enter a step.': 'Indica un paso.',
+  'Enter the top of the rep range.':
+      'Indica el tope del rango de repeticiones.',
+  'Volume step': 'Paso de volumen',
+  'Routine': 'Rutina',
   'Keeps the last weight. You change it by hand.':
       'Mantiene el último peso. Lo cambias tú a mano.',
   'Adds the increment after a full session.':

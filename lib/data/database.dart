@@ -49,6 +49,11 @@ class Routines extends Table {
   /// How lifts move forward. See `ProgressionMode`. Separate from [kind].
   TextColumn get progressionMode =>
       text().withDefault(const Constant('linear_weight'))();
+
+  /// Linear volume: `reps` or `sets`, how many to add, and the rep-range top.
+  TextColumn get volumeTarget => text().withDefault(const Constant('reps'))();
+  IntColumn get volumeStep => integer().withDefault(const Constant(1))();
+  IntColumn get volumeMaxReps => integer().nullable()();
 }
 
 @DataClassName('Workout')
@@ -89,6 +94,9 @@ class WorkoutExercises extends Table {
   /// Overrides the routine increment. Null uses the routine default.
   RealColumn get incrementAmount => real().nullable()();
   TextColumn get incrementUnit => text().nullable()();
+
+  /// Overrides the routine volume step. Null uses the routine default.
+  IntColumn get volumeStep => integer().nullable()();
 
   @override
   List<Set<Column<Object>>> get uniqueKeys => [
@@ -262,7 +270,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 12;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -355,6 +363,12 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 11) {
         await migrator.addColumn(routines, routines.progressionMode);
+      }
+      if (from < 12) {
+        await migrator.addColumn(routines, routines.volumeTarget);
+        await migrator.addColumn(routines, routines.volumeStep);
+        await migrator.addColumn(routines, routines.volumeMaxReps);
+        await migrator.addColumn(workoutExercises, workoutExercises.volumeStep);
       }
     },
     beforeOpen: (details) async {

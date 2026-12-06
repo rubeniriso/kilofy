@@ -14,6 +14,7 @@ class TemplateFile {
     this.restSeconds = defaultRestSeconds,
     this.exerciseRestSeconds = defaultExerciseRestSeconds,
     this.progressionMode = ProgressionMode.linearWeight,
+    this.volume = const VolumeSettings(),
     this.anchorMonday,
     this.startWeightsKg = const {},
     this.customExercises = const [],
@@ -29,6 +30,7 @@ class TemplateFile {
   final int restSeconds;
   final int exerciseRestSeconds;
   final ProgressionMode progressionMode;
+  final VolumeSettings volume;
   final String? anchorMonday;
   final Map<Exercise, double> startWeightsKg;
   final List<Exercise> customExercises;
@@ -161,6 +163,11 @@ TemplateFile decodeTemplate(String source) {
     progressionMode: ProgressionMode.fromStorage(
       map['progressionMode'] as String?,
     ),
+    volume: VolumeSettings(
+      target: VolumeTarget.fromStorage(map['volumeTarget'] as String?),
+      step: map['volumeStep'] is int ? map['volumeStep']! as int : 1,
+      maxReps: map['volumeMaxReps'] is int ? map['volumeMaxReps'] as int : null,
+    ),
     anchorMonday: map['anchorMonday'] as String?,
     startWeightsKg: _weights(map['startWeightsKg']),
     customExercises: customExercises,
@@ -200,6 +207,9 @@ Map<String, Object?> _toMap(TemplateFile file) {
     'restSeconds': file.restSeconds,
     'exerciseRestSeconds': file.exerciseRestSeconds,
     'progressionMode': file.progressionMode.storageKey,
+    'volumeTarget': file.volume.target.storageKey,
+    'volumeStep': file.volume.step,
+    'volumeMaxReps': file.volume.maxReps,
     'anchorMonday': file.anchorMonday,
     if (file.customExercises.isNotEmpty)
       'customExercises': [
