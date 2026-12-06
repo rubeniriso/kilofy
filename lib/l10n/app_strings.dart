@@ -620,6 +620,7 @@ const _es = <String, String>{
   'End': 'Terminar',
   'Back to autopilot': 'Volver al piloto automático',
   'Rest over': 'Descanso terminado',
+  'That was the last set. The workout ends here.': 'Era la última serie. Aquí termina el entrenamiento.',
   'Next set': 'Siguiente serie',
   'Finish workout': 'Finalizar entrenamiento',
   'Swap exercise': 'Cambiar ejercicio',

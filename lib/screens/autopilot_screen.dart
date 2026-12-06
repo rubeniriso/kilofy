@@ -204,33 +204,36 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
             ],
           ),
         ),
-        if (phase != AutopilotPhase.rest || session.restOver)
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-              child: switch (phase) {
-                AutopilotPhase.perform => FilledButton(
-                  onPressed: _controller.finishSet,
-                  child: Text(s.text('Next')),
-                ),
-                AutopilotPhase.rest => FilledButton.icon(
-                  key: const Key('autopilot-next-set'),
-                  onPressed: _controller.goToNextSet,
-                  icon: const Icon(Icons.arrow_forward),
-                  label: Text(
-                    s.text(
-                      session.upcoming == null ? 'Finish workout' : 'Next set',
-                    ),
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+            child: switch (phase) {
+              AutopilotPhase.perform => FilledButton(
+                onPressed: _controller.finishSet,
+                child: Text(s.text('Next')),
+              ),
+              AutopilotPhase.rest when !session.restOver => FilledButton.tonal(
+                onPressed: _controller.skipRest,
+                child: Text(s.text('Skip')),
+              ),
+              AutopilotPhase.rest => FilledButton.icon(
+                key: const Key('autopilot-next-set'),
+                onPressed: _controller.goToNextSet,
+                icon: const Icon(Icons.arrow_forward),
+                label: Text(
+                  s.text(
+                    session.upcoming == null ? 'Finish workout' : 'Next set',
                   ),
                 ),
-                AutopilotPhase.finished => FilledButton(
-                  onPressed: _finish,
-                  child: Text(s.text('Done')),
-                ),
-              },
-            ),
+              ),
+              AutopilotPhase.finished => FilledButton(
+                onPressed: _finish,
+                child: Text(s.text('Done')),
+              ),
+            },
           ),
+        ),
       ],
     );
   }
@@ -385,52 +388,112 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
         onToggle: () => _controller.toggleSet(confirming),
       ),
       if (resting) ...[
-        const SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(
-              child: upcoming == null
-                  ? const SizedBox.shrink()
-                  : Padding(
-                      padding: const EdgeInsets.only(left: 4),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+        const SizedBox(height: 20),
+        _UpNextCard(current: confirming, upcoming: upcoming),
+      ],
+    ];
+  }
+}
+
+/// What comes after the rest: the next exercise, set and target, or the
+/// end of the workout.
+class _UpNextCard extends StatelessWidget {
+  const _UpNextCard({required this.current, required this.upcoming});
+
+  final AutopilotStep current;
+  final AutopilotStep? upcoming;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final s = context.s;
+    final next = upcoming;
+    final switching =
+        next != null && next.exercise.storageKey != current.exercise.storageKey;
+    return Container(
+      key: const Key('autopilot-up-next'),
+      padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
+      decoration: BoxDecoration(
+        color: switching
+            ? scheme.secondaryContainer
+            : scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: next == null
+          ? Row(
+              children: [
+                Icon(Icons.flag_outlined, color: scheme.primary),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    s.text('That was the last set. The workout ends here.'),
+                    style: theme.textTheme.bodyLarge,
+                  ),
+                ),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        s.text('Up next'),
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                    if (switching)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
-                            s.text('Up next'),
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
+                          Icon(
+                            Icons.swap_horiz,
+                            size: 18,
+                            color: scheme.onSecondaryContainer,
                           ),
+                          const SizedBox(width: 4),
                           Text(
-                            s.upNext(
-                              s.exerciseName(upcoming.exercise),
-                              upcoming.setIndex + 1,
-                              strengthSetLabel(
-                                upcoming.placeholderKg,
-                                upcoming.placeholderReps,
-                              ),
-                            ),
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w500,
+                            s.text('New exercise'),
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              color: scheme.onSecondaryContainer,
                             ),
                           ),
                         ],
                       ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  s.exerciseName(next.exercise),
+                  style: theme.textTheme.titleLarge,
+                ),
+                const SizedBox(height: 2),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        s.setOf(next.setIndex + 1, next.setCount),
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
                     ),
+                    Text(
+                      strengthSetLabel(next.displayKg, next.displayReps),
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
-            if (!over) ...[
-              const SizedBox(width: 12),
-              FilledButton.tonal(
-                style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
-                onPressed: _controller.skipRest,
-                child: Text(s.text('Skip')),
-              ),
-            ],
-          ],
-        ),
-      ],
-    ];
+    );
   }
 }
 

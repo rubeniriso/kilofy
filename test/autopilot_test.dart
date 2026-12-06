@@ -96,6 +96,48 @@ void main() {
     expect(find.text('Set 2 of 5'), findsOneWidget);
   });
 
+  testWidgets('the rest shows what comes next', (tester) async {
+    _usePhone(tester);
+    final database = await _seed(restSeconds: 90);
+    await _pump(tester, database, anchor);
+
+    await _openAutopilot(tester);
+    await tester.tap(find.text('Next'));
+    await tester.pump();
+    final card = find.byKey(const Key('autopilot-up-next'));
+    expect(
+      find.descendant(of: card, matching: find.text('Squat')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: card, matching: find.text('Set 2 of 5')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: card, matching: find.text('New exercise')),
+      findsNothing,
+    );
+
+    for (var set = 1; set < 5; set++) {
+      await tester.tap(find.text('Skip'));
+      await tester.pump();
+      await tester.tap(find.text('Next'));
+      await tester.pump();
+    }
+    expect(
+      find.descendant(of: card, matching: find.text('New exercise')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: card, matching: find.text('Set 1 of 5')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const Key('autopilot-end')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('rest can be shortened and lengthened', (tester) async {
     _usePhone(tester);
     final database = await _seed(restSeconds: 90);

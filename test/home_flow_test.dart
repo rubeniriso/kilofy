@@ -467,7 +467,6 @@ void main() {
     expect(find.text('Set 1 of 5'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
     expect(find.text('Rest over'), findsOneWidget);
-    expect(find.text('Set 2 of 5'), findsNothing);
     await tester.tap(find.byKey(const Key('autopilot-next-set')));
     await tester.pump();
     expect(find.text('Set 2 of 5'), findsOneWidget);
