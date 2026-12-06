@@ -1,0 +1,461 @@
+import 'dart:async';
+
+import 'package:clock/clock.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gym_app/data/gym_repository.dart';
+import 'package:gym_app/domain/exercise.dart';
+import 'package:gym_app/domain/models.dart';
+import 'package:gym_app/domain/progression.dart';
+import 'package:gym_app/providers.dart';
+
+/// One set the autopilot walks through.
+class AutopilotStep {
+  AutopilotStep({
+    required this.exercise,
+    required this.setIndex,
+    required this.setCount,
+    required this.placeholderKg,
+    required this.placeholderReps,
+    required this.restSeconds,
+    required this.targetReps,
+    required this.done,
+    this.warmup = false,
+    this.warmupCount = 0,
+    this.placeholderRepsMax,
+    this.weight,
+    this.reps,
+  }) : edited = done;
+
+  final Exercise exercise;
+  final int setIndex;
+  final int setCount;
+  final double placeholderKg;
+  final int placeholderReps;
+  final int restSeconds;
+  final int targetReps;
+
+  /// Warm-up sets do not count for progression.
+  final bool warmup;
+
+  /// Warm-ups planned before the working sets of this exercise.
+  final int warmupCount;
+
+  /// Top of the planned rep range. Null is a fixed rep count.
+  final int? placeholderRepsMax;
+  double? weight;
+  int? reps;
+  bool done;
+  bool edited;
+
+  double get displayKg => weight ?? placeholderKg;
+  int get displayReps => reps ?? placeholderReps;
+
+  /// Position among the warm-ups, or among the working sets, from 1.
+  int get number => warmup ? setIndex + 1 : setIndex - warmupCount + 1;
+
+  /// The lifter changed what progression suggested for this set.
+  bool get overridden =>
+      (edited || done) &&
+      isOverride(
+        kg: displayKg,
+        reps: displayReps,
+        suggestedKg: placeholderKg,
+        suggestedReps: placeholderReps,
+      );
+}
+
+enum AutopilotPhase { perform, rest, finished }
+
+/// A workout running in autopilot. It lives in [autopilotProvider], outside
+/// any screen, so the lifter can browse the app and come back to it.
+class AutopilotSession {
+  AutopilotSession({
+    required this.form,
+    required this.routineId,
+    required this.steps,
+  }) : phase = steps.isEmpty ? AutopilotPhase.finished : AutopilotPhase.perform;
+
+  final LogFormData form;
+
+  /// The routine the autopilot was opened for, or null for the current one.
+  final int? routineId;
+  final List<AutopilotStep> steps;
+  var index = 0;
+  AutopilotPhase phase;
+
+  /// Error from the last save, shown under the set.
+  Object? error;
+
+  DateTime? _restStartedAt;
+  var restBudget = Duration.zero;
+
+  /// The route that shows this session.
+  String get path =>
+      routineId == null ? '/autopilot' : '/routines/$routineId/autopilot';
+
+  AutopilotStep get current => steps[index.clamp(0, steps.length - 1)];
+
+  /// A set the lifter went back or forward to, to check or fix it. Null
+  /// when the screen follows the live set. The rest keeps running.
+  int? viewIndex;
+
+  /// The set the live autopilot is on. Past the end once finished.
+  int get liveIndex => phase == AutopilotPhase.finished ? steps.length : index;
+
+  AutopilotStep? get upcoming =>
+      index < steps.length - 1 ? steps[index + 1] : null;
+
+  int get doneCount => steps.where((step) => step.done).length;
+
+  Duration get restElapsed {
+    final started = _restStartedAt;
+    if (started == null) {
+      return Duration.zero;
+    }
+    return clock.now().difference(started);
+  }
+
+  /// Time left in the rest. Negative once the rest has run out.
+  Duration get restRemaining => restBudget - restElapsed;
+
+  /// Whether the rest has run out and the next set is waiting.
+  bool get restOver =>
+      phase == AutopilotPhase.rest && restRemaining <= Duration.zero;
+
+  /// Time past the end of the rest.
+  Duration get restOvertime => restOver ? -restRemaining : Duration.zero;
+
+  /// When the current rest runs out, or null outside a rest.
+  DateTime? get restEndsAt {
+    final started = _restStartedAt;
+    if (started == null || phase != AutopilotPhase.rest) {
+      return null;
+    }
+    return started.add(restBudget);
+  }
+
+  static List<AutopilotStep> stepsFor(LogFormData form) {
+    final steps = <AutopilotStep>[];
+    for (final exercise in form.exercises) {
+      if (exercise.exercise.kind != ExerciseKind.strength) {
+        continue;
+      }
+      for (var index = 0; index < exercise.strengthSets.length; index++) {
+        final set = exercise.strengthSets[index];
+        steps.add(
+          AutopilotStep(
+            exercise: exercise.exercise,
+            setIndex: index,
+            setCount: exercise.sets,
+            placeholderKg: set.placeholderKg,
+            placeholderReps: set.placeholderReps,
+            // After the last set comes the next exercise.
+            restSeconds: index == exercise.strengthSets.length - 1
+                ? exercise.exerciseRestSeconds
+                : exercise.restSeconds,
+            targetReps: exercise.targetReps,
+            warmup: set.warmup,
+            warmupCount: exercise.warmupCount,
+            placeholderRepsMax: set.placeholderRepsMax,
+            done: set.done,
+            weight: set.loggedKg,
+            reps: set.loggedReps,
+          ),
+        );
+      }
+    }
+    return steps;
+  }
+}
+
+class AutopilotController extends Notifier<AutopilotSession?> {
+  Timer? _ticker;
+
+  @override
+  AutopilotSession? build() {
+    ref.onDispose(_stopTicker);
+    return null;
+  }
+
+  /// The session is mutable, so every change notifies.
+  @override
+  bool updateShouldNotify(AutopilotSession? previous, AutopilotSession? next) =>
+      true;
+
+  void _emit() => state = state;
+
+  /// Starts autopilot on [form]. Does nothing while another session runs.
+  void begin(LogFormData form, {int? routineId}) {
+    if (state != null) {
+      return;
+    }
+    final session = AutopilotSession(
+      form: form,
+      routineId: routineId,
+      steps: AutopilotSession.stepsFor(form),
+    );
+    // Sets already logged today are done: pick up at the first open one.
+    final open = session.steps.indexWhere((step) => !step.done);
+    if (open < 0) {
+      session.phase = AutopilotPhase.finished;
+    } else {
+      session.index = open;
+    }
+    state = session;
+  }
+
+  /// Ends the session. Sets already logged stay saved.
+  void end() {
+    _stopTicker();
+    state = null;
+  }
+
+  /// The lifter finished the current set: start the rest.
+  void finishSet() {
+    final session = state;
+    if (session == null || session.phase != AutopilotPhase.perform) {
+      return;
+    }
+    session
+      ..phase = AutopilotPhase.rest
+      ..restBudget = Duration(seconds: session.current.restSeconds)
+      .._restStartedAt = clock.now();
+    _startTicker();
+    _emit();
+  }
+
+  /// Adds [seconds] to the rest. Negative values shorten it.
+  void addRest(int seconds) {
+    final session = state;
+    if (session == null || session.phase != AutopilotPhase.rest) {
+      return;
+    }
+    final next = session.restBudget + Duration(seconds: seconds);
+    session.restBudget = next.isNegative ? Duration.zero : next;
+    _emit();
+  }
+
+  void skipRest() => goToNextSet();
+
+  /// Shows the set at [index] without moving the live autopilot.
+  void viewStep(int index) {
+    final session = state;
+    if (session == null || session.steps.isEmpty) {
+      return;
+    }
+    final target = index.clamp(0, session.steps.length - 1);
+    session
+      ..viewIndex = target == session.liveIndex ? null : target
+      ..error = null;
+    _emit();
+  }
+
+  void viewPrevious() {
+    final session = state;
+    if (session == null) {
+      return;
+    }
+    final from = session.viewIndex ?? session.liveIndex;
+    if (from > 0) {
+      viewStep(from - 1);
+    }
+  }
+
+  void viewNext() {
+    final session = state;
+    final from = session?.viewIndex;
+    if (session == null || from == null) {
+      return;
+    }
+    if (from + 1 >= session.steps.length) {
+      backToLive();
+      return;
+    }
+    viewStep(from + 1);
+  }
+
+  void backToLive() {
+    final session = state;
+    if (session == null) {
+      return;
+    }
+    session.viewIndex = null;
+    _emit();
+  }
+
+  /// Index of the first step that can still be reordered: the start of the
+  /// first exercise after the current one. Steps before it stay put.
+  int get firstMovableStep {
+    final session = state;
+    if (session == null || session.phase == AutopilotPhase.finished) {
+      return session?.steps.length ?? 0;
+    }
+    final steps = session.steps;
+    var index = session.index;
+    final key = steps[index].exercise.storageKey;
+    while (index < steps.length && steps[index].exercise.storageKey == key) {
+      index++;
+    }
+    return index;
+  }
+
+  /// Moves the pending exercise at [from] to [to], counted among the
+  /// exercises after the current one. Only this session changes.
+  void reorderPending(int from, int to) {
+    final session = state;
+    if (session == null) {
+      return;
+    }
+    final start = firstMovableStep;
+    final groups = <List<AutopilotStep>>[];
+    for (final step in session.steps.skip(start)) {
+      final last = groups.lastOrNull;
+      if (last != null &&
+          last.first.exercise.storageKey == step.exercise.storageKey) {
+        last.add(step);
+      } else {
+        groups.add([step]);
+      }
+    }
+    if (from < 0 || from >= groups.length) {
+      return;
+    }
+    final moved = groups.removeAt(from);
+    groups.insert(to.clamp(0, groups.length), moved);
+    session.viewIndex = null;
+    session.steps
+      ..removeRange(start, session.steps.length)
+      ..addAll(groups.expand((group) => group));
+    _emit();
+  }
+
+  void goToNextSet() {
+    final session = state;
+    if (session == null) {
+      return;
+    }
+    _stopTicker();
+    session
+      .._restStartedAt = null
+      ..viewIndex = null
+      ..error = null;
+    if (session.index < session.steps.length - 1) {
+      session
+        ..index += 1
+        ..phase = AutopilotPhase.perform;
+    } else {
+      session.phase = AutopilotPhase.finished;
+    }
+    _emit();
+  }
+
+  /// Changes the weight and reps of [step]. Saves them when the set is done.
+  Future<void> editSet(AutopilotStep step, double weightKg, int reps) async {
+    final session = state;
+    if (session == null) {
+      return;
+    }
+    step
+      ..weight = weightKg
+      ..reps = reps
+      ..edited = true;
+    session.error = null;
+    _emit();
+    if (step.done) {
+      await logSet(step);
+    }
+  }
+
+  /// Marks [step] done or not done.
+  Future<void> toggleSet(AutopilotStep step) async {
+    final session = state;
+    if (session == null) {
+      return;
+    }
+    if (!step.done) {
+      await logSet(step);
+      return;
+    }
+    final form = session.form;
+    await _mutate(
+      (repository) => repository.clearStrengthSet(
+        routineId: form.routineId,
+        loggedOn: form.day,
+        exercise: step.exercise,
+        setIndex: step.setIndex,
+      ),
+    );
+    step.done = false;
+    session.error = null;
+    _emit();
+  }
+
+  /// Saves [step] with the weight and reps it shows.
+  Future<void> logSet(AutopilotStep step) async {
+    final session = state;
+    if (session == null) {
+      return;
+    }
+    final form = session.form;
+    try {
+      await _mutate(
+        (repository) => repository.saveStrengthSet(
+          routineId: form.routineId,
+          loggedOn: form.day,
+          workoutId: form.workoutId,
+          trainingSlotId: form.trainingSlotId,
+          exercise: step.exercise,
+          targetReps: step.targetReps,
+          setIndex: step.setIndex,
+          weightKg: step.displayKg,
+          reps: step.displayReps,
+          warmup: step.warmup,
+        ),
+      );
+    } on ArgumentError catch (error) {
+      session.error = error;
+      _emit();
+      return;
+    }
+    step
+      ..done = true
+      ..weight ??= step.placeholderKg
+      ..reps ??= step.placeholderReps;
+    session.error = null;
+    _emit();
+  }
+
+  Future<void> _mutate(
+    Future<void> Function(GymRepository repository) action,
+  ) async {
+    final repository = await ref.read(repositoryProvider.future);
+    await action(repository);
+    ref.read(dataRevisionProvider.notifier).bump();
+  }
+
+  void _startTicker() {
+    _ticker?.cancel();
+    _ticker = Timer.periodic(const Duration(milliseconds: 250), (_) => _tick());
+  }
+
+  void _stopTicker() {
+    _ticker?.cancel();
+    _ticker = null;
+  }
+
+  void _tick() {
+    final session = state;
+    if (session == null || session.phase != AutopilotPhase.rest) {
+      _stopTicker();
+      return;
+    }
+    // The rest keeps counting past zero: the lifter moves on with
+    // goToNextSet when ready.
+    _emit();
+  }
+}
+
+final autopilotProvider =
+    NotifierProvider<AutopilotController, AutopilotSession?>(
+      AutopilotController.new,
+    );

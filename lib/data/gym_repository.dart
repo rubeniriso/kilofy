@@ -113,6 +113,8 @@ class GymRepository {
     int restSeconds = defaultRestSeconds,
     DateTime? anchorMonday,
     DateTime? patternStart,
+    ProgressionMode progressionMode = ProgressionMode.linearWeight,
+    VolumeSettings volume = const VolumeSettings(),
   }) {
     final cleanName = _requireName(name);
     final String? anchor;
@@ -145,6 +147,10 @@ class GymRepository {
               incrementAmount: Value(step.amount),
               incrementUnit: Value(step.unit.storageKey),
               restSeconds: Value(restSeconds),
+              progressionMode: Value(progressionMode.storageKey),
+              volumeTarget: Value(volume.target.storageKey),
+              volumeStep: Value(volume.step < 1 ? 1 : volume.step),
+              volumeMaxReps: Value(volume.maxReps),
             ),
           );
       if (!pattern) {
@@ -211,6 +217,9 @@ class GymRepository {
         for (final exercise in exerciseRows) {
           await (_db.delete(
             _db.sprintIntervalTargets,
+          )..where((row) => row.workoutExerciseId.equals(exercise.id))).go();
+          await (_db.delete(
+            _db.workoutSetTargets,
           )..where((row) => row.workoutExerciseId.equals(exercise.id))).go();
         }
         await (_db.delete(
@@ -373,6 +382,9 @@ class GymRepository {
         amount: routine.incrementAmount,
       ),
       restSeconds: routine.restSeconds,
+      exerciseRestSeconds: routine.exerciseRestSeconds,
+      progressionMode: ProgressionMode.fromStorage(routine.progressionMode),
+      volume: _volumeOf(routine),
       days: [
         if (!pattern)
           for (final day in days)
@@ -769,13 +781,15 @@ class GymRepository {
               ..where((row) => row.workoutId.equals(id))
               ..orderBy([(row) => OrderingTerm.asc(row.position)]))
             .get();
-    final intervals = await _intervalsByExercise([
-      for (final exercise in exercises) exercise.id,
-    ]);
+    final ids = [for (final exercise in exercises) exercise.id];
+    final intervals = await _intervalsByExercise(ids);
+    final customSets = await _setTargetsByExercise(ids);
     return WorkoutDetails(
       id: workout.id,
       routineId: workout.routineId,
       name: workout.name,
+      setRestSeconds: workout.setRestSeconds,
+      exerciseRestSeconds: workout.exerciseRestSeconds,
       exercises: [
         for (final exercise in exercises)
           WorkoutExerciseDetails(
@@ -783,6 +797,7 @@ class GymRepository {
             exercise: exercise.exercise,
             sets: exercise.sets,
             reps: exercise.reps,
+            repsMax: exercise.repsMax,
             position: exercise.position,
             targetWeightKg: exercise.targetWeightKg,
             targetDurationSeconds: exercise.targetMinutes,
@@ -792,7 +807,9 @@ class GymRepository {
               exercise.incrementAmount,
               exercise.incrementUnit,
             ),
+            volumeStep: exercise.volumeStep,
             intervals: intervals[exercise.id] ?? const [],
+            customSets: customSets[exercise.id] ?? const [],
           ),
       ],
     );
@@ -813,6 +830,7 @@ class GymRepository {
     required Exercise exercise,
     int sets = 5,
     int reps = 5,
+    int? repsMax,
     double? targetWeightKg,
     int? targetDurationSeconds,
     double? targetSpeedKmh,
@@ -829,6 +847,9 @@ class GymRepository {
     }
     _requireCount(sets, 'sets');
     _requireCount(reps, 'reps');
+    final top = exercise.kind == ExerciseKind.strength
+        ? _cleanRepsMax(reps, repsMax)
+        : null;
     if (restSeconds != null && restSeconds < 0) {
       throw ArgumentError('Enter the rest.');
     }
@@ -854,6 +875,7 @@ class GymRepository {
             position: position,
             sets: sets,
             reps: reps,
+            repsMax: Value(top),
             exercise: exercise,
             targetWeightKg: Value(targets.weightKg),
             targetMinutes: Value(targets.seconds),
@@ -895,11 +917,13 @@ class GymRepository {
     required int id,
     required int sets,
     required int reps,
+    int? repsMax,
     double? targetWeightKg,
     int? targetDurationSeconds,
     double? targetSpeedKmh,
     int? restSeconds,
     WeightIncrement? increment,
+    bool saveRepsMax = false,
     bool saveWeight = false,
     bool saveJog = false,
     bool saveRest = false,
@@ -907,12 +931,24 @@ class GymRepository {
   }) async {
     _requireCount(sets, 'sets');
     _requireCount(reps, 'reps');
+    final top = saveRepsMax ? _cleanRepsMax(reps, repsMax) : null;
     if (saveRest && restSeconds != null && restSeconds < 0) {
       throw ArgumentError('Enter the rest.');
     }
     final step = !saveIncrement || increment == null
         ? null
         : _requireIncrement(increment);
+    final before = await (_db.select(
+      _db.workoutExercises,
+    )..where((row) => row.id.equals(id))).getSingleOrNull();
+    if (before == null) {
+      throw ArgumentError('That exercise is gone.');
+    }
+    final volumeChanged =
+        sets != before.sets ||
+        reps != before.reps ||
+        (saveRepsMax && top != before.repsMax) ||
+        (saveWeight && roundKg(targetWeightKg ?? -1) != before.targetWeightKg);
     final updated =
         await (_db.update(
           _db.workoutExercises,
@@ -920,6 +956,7 @@ class GymRepository {
           WorkoutExercisesCompanion(
             sets: Value(sets),
             reps: Value(reps),
+            repsMax: saveRepsMax ? Value(top) : const Value.absent(),
             targetWeightKg: saveWeight
                 ? Value(_requireWeight(targetWeightKg))
                 : const Value.absent(),
@@ -941,11 +978,134 @@ class GymRepository {
     if (updated == 0) {
       throw ArgumentError('That exercise is gone.');
     }
+    if (volumeChanged) {
+      await _resetWorkingSets(id);
+    }
+  }
+
+  /// Plans the sets of a strength exercise one by one, warm-ups first.
+  ///
+  /// The exercise keeps a summary of its working sets: how many, the reps of
+  /// the first, and the weight of the last. Progression moves that last
+  /// weight and shifts every other set by the same amount.
+  Future<void> setExerciseSets({
+    required int id,
+    required List<PlannedSet> sets,
+  }) async {
+    final row = await (_db.select(
+      _db.workoutExercises,
+    )..where((row) => row.id.equals(id))).getSingleOrNull();
+    if (row == null) {
+      throw ArgumentError('That exercise is gone.');
+    }
+    if (row.exercise.kind != ExerciseKind.strength) {
+      throw ArgumentError('That exercise is not a strength set.');
+    }
+    final clean = <PlannedSet>[
+      for (final set in sets.where((set) => set.warmup)) _cleanSet(set),
+      for (final set in sets.where((set) => !set.warmup)) _cleanSet(set),
+    ];
+    final working = [
+      for (final set in clean)
+        if (!set.warmup) set,
+    ];
+    if (working.isEmpty) {
+      throw ArgumentError('Add a working set.');
+    }
+    final first = working.first;
+    final uniform = clean.every(
+      (set) =>
+          !set.warmup &&
+          set.reps == first.reps &&
+          set.repsMax == first.repsMax &&
+          set.weightKg == first.weightKg,
+    );
+    await _db.transaction(() async {
+      await (_db.update(
+        _db.workoutExercises,
+      )..where((row) => row.id.equals(id))).write(
+        WorkoutExercisesCompanion(
+          sets: Value(working.length),
+          reps: Value(first.reps),
+          repsMax: Value(first.repsMax),
+          targetWeightKg: Value(working.last.weightKg ?? row.targetWeightKg),
+        ),
+      );
+      await (_db.delete(
+        _db.workoutSetTargets,
+      )..where((row) => row.workoutExerciseId.equals(id))).go();
+      if (uniform) {
+        return;
+      }
+      for (var index = 0; index < clean.length; index++) {
+        final set = clean[index];
+        await _db
+            .into(_db.workoutSetTargets)
+            .insert(
+              WorkoutSetTargetsCompanion.insert(
+                workoutExerciseId: id,
+                setIndex: index,
+                isWarmup: Value(set.warmup),
+                weightKg: Value(set.weightKg),
+                reps: set.reps,
+                repsMax: Value(set.repsMax),
+              ),
+            );
+      }
+    });
+  }
+
+  /// Rebuilds the working sets of a planned exercise from its summary after
+  /// sets, reps or weight change. Warm-ups stay.
+  Future<void> _resetWorkingSets(int id) async {
+    final custom = (await _setTargetsByExercise([id]))[id];
+    if (custom == null) {
+      return;
+    }
+    final row = await (_db.select(
+      _db.workoutExercises,
+    )..where((row) => row.id.equals(id))).getSingle();
+    final warmups = [
+      for (final set in custom)
+        if (set.warmup) set,
+    ];
+    await (_db.delete(
+      _db.workoutSetTargets,
+    )..where((row) => row.workoutExerciseId.equals(id))).go();
+    if (warmups.isEmpty) {
+      return;
+    }
+    final sets = [
+      ...warmups,
+      for (var index = 0; index < row.sets; index++)
+        PlannedSet(
+          reps: row.reps,
+          repsMax: row.repsMax,
+          weightKg: row.targetWeightKg,
+        ),
+    ];
+    for (var index = 0; index < sets.length; index++) {
+      await _db
+          .into(_db.workoutSetTargets)
+          .insert(
+            WorkoutSetTargetsCompanion.insert(
+              workoutExerciseId: id,
+              setIndex: index,
+              isWarmup: Value(sets[index].warmup),
+              weightKg: Value(sets[index].weightKg),
+              reps: sets[index].reps,
+              repsMax: Value(sets[index].repsMax),
+            ),
+          );
+    }
   }
 
   Future<void> removeExercise(int id) async {
     await (_db.delete(
       _db.sprintIntervalTargets,
+    )..where((row) => row.workoutExerciseId.equals(id))).go();
+    await (_db.delete(
+      _db.workoutSetTargets,
     )..where((row) => row.workoutExerciseId.equals(id))).go();
     await (_db.delete(
       _db.workoutExercises,
@@ -964,6 +1124,42 @@ class GymRepository {
     }
   }
 
+  /// Default rest between one exercise and the next.
+  Future<void> setExerciseRestSeconds(int id, int seconds) async {
+    if (seconds < 0) {
+      throw ArgumentError('Enter the rest.');
+    }
+    final updated =
+        await (_db.update(_db.routines)..where((row) => row.id.equals(id)))
+            .write(RoutinesCompanion(exerciseRestSeconds: Value(seconds)));
+    if (updated == 0) {
+      throw ArgumentError('That routine is gone.');
+    }
+  }
+
+  /// Rests for one workout. Null uses the routine default.
+  Future<void> setWorkoutRests(
+    int workoutId, {
+    required int? setRestSeconds,
+    required int? exerciseRestSeconds,
+  }) async {
+    if ((setRestSeconds ?? 0) < 0 || (exerciseRestSeconds ?? 0) < 0) {
+      throw ArgumentError('Enter the rest.');
+    }
+    final updated =
+        await (_db.update(
+          _db.workouts,
+        )..where((row) => row.id.equals(workoutId))).write(
+          WorkoutsCompanion(
+            setRestSeconds: Value(setRestSeconds),
+            exerciseRestSeconds: Value(exerciseRestSeconds),
+          ),
+        );
+    if (updated == 0) {
+      throw ArgumentError('That workout is gone.');
+    }
+  }
+
   Future<void> setIncrement(int id, WeightIncrement increment) async {
     final step = _requireIncrement(increment);
     final updated =
@@ -976,6 +1172,54 @@ class GymRepository {
             incrementsEnabled: Value(step.amount > 0),
           ),
         );
+    if (updated == 0) {
+      throw ArgumentError('That routine is gone.');
+    }
+  }
+
+  /// Settings of linear volume progression for this routine.
+  Future<void> setVolumeSettings(int id, VolumeSettings settings) async {
+    if (settings.step < 1) {
+      throw ArgumentError('Enter a step.');
+    }
+    final top = settings.maxReps;
+    if (top != null && top < 1) {
+      throw ArgumentError('Enter the top of the rep range.');
+    }
+    final updated =
+        await (_db.update(
+          _db.routines,
+        )..where((row) => row.id.equals(id))).write(
+          RoutinesCompanion(
+            volumeTarget: Value(settings.target.storageKey),
+            volumeStep: Value(settings.step),
+            volumeMaxReps: Value(top),
+          ),
+        );
+    if (updated == 0) {
+      throw ArgumentError('That routine is gone.');
+    }
+  }
+
+  /// Volume step of one exercise. Null goes back to the routine step.
+  Future<void> setExerciseVolumeStep(int workoutExerciseId, int? step) async {
+    if (step != null && step < 1) {
+      throw ArgumentError('Enter a step.');
+    }
+    final updated =
+        await (_db.update(_db.workoutExercises)
+              ..where((row) => row.id.equals(workoutExerciseId)))
+            .write(WorkoutExercisesCompanion(volumeStep: Value(step)));
+    if (updated == 0) {
+      throw ArgumentError('That exercise is gone.');
+    }
+  }
+
+  /// Picks how this routine's lifts move forward. The calendar is untouched.
+  Future<void> setProgressionMode(int id, ProgressionMode mode) async {
+    final updated =
+        await (_db.update(_db.routines)..where((row) => row.id.equals(id)))
+            .write(RoutinesCompanion(progressionMode: Value(mode.storageKey)));
     if (updated == 0) {
       throw ArgumentError('That routine is gone.');
     }
@@ -1080,12 +1324,16 @@ class GymRepository {
       workouts.add(
         TemplateWorkout(
           name: workout.name,
+          setRestSeconds: workout.setRestSeconds,
+          exerciseRestSeconds: workout.exerciseRestSeconds,
           exercises: [
             for (final exercise in workout.exercises)
               TemplateExercise(
                 exercise: exercise.exercise,
                 sets: exercise.sets,
                 reps: exercise.reps,
+                repsMax: exercise.repsMax,
+                customSets: exercise.customSets,
                 targetWeightKg: exercise.targetWeightKg,
                 targetDurationSeconds: exercise.targetDurationSeconds,
                 targetSpeedKmh: exercise.targetSpeedKmh,
@@ -1131,6 +1379,9 @@ class GymRepository {
         kind: details.kind,
         increment: details.increment,
         restSeconds: details.restSeconds,
+        exerciseRestSeconds: details.exerciseRestSeconds,
+        progressionMode: details.progressionMode,
+        volume: details.volume,
         anchorMonday: details.anchorMonday == null
             ? null
             : formatIsoDate(details.anchorMonday!),
@@ -1176,6 +1427,8 @@ class GymRepository {
         kind: file.kind,
         increment: file.increment,
         restSeconds: file.restSeconds,
+        progressionMode: file.progressionMode,
+        volume: file.volume,
         anchorMonday: file.anchorMonday == null
             ? null
             : parseIsoDate(file.anchorMonday!),
@@ -1183,6 +1436,7 @@ class GymRepository {
             ? null
             : parseIsoDate(file.patternStart!),
       );
+      await setExerciseRestSeconds(id, file.exerciseRestSeconds);
       final idsByName = <String, int>{};
       for (final workout in file.workouts) {
         final workoutId = await createWorkout(
@@ -1190,12 +1444,21 @@ class GymRepository {
           name: workout.name,
         );
         idsByName[workout.name] = workoutId;
+        if (workout.setRestSeconds != null ||
+            workout.exerciseRestSeconds != null) {
+          await setWorkoutRests(
+            workoutId,
+            setRestSeconds: workout.setRestSeconds,
+            exerciseRestSeconds: workout.exerciseRestSeconds,
+          );
+        }
         for (final exercise in workout.exercises) {
           await addExercise(
             workoutId: workoutId,
             exercise: exercise.exercise,
             sets: exercise.sets,
             reps: exercise.reps,
+            repsMax: exercise.repsMax,
             targetWeightKg: exercise.targetWeightKg,
             targetDurationSeconds: exercise.targetDurationSeconds,
             targetSpeedKmh: exercise.targetSpeedKmh,
@@ -1210,6 +1473,14 @@ class GymRepository {
                 ),
             ],
           );
+          if (exercise.customSets.isNotEmpty &&
+              exercise.exercise.kind == ExerciseKind.strength) {
+            final added = await workoutDetails(workoutId);
+            await setExerciseSets(
+              id: added.exercises.last.id,
+              sets: exercise.customSets,
+            );
+          }
         }
       }
       for (final day in file.weekdays) {
@@ -1344,6 +1615,7 @@ class GymRepository {
             AND el.exercise = ?
             ${targetReps == null ? '' : 'AND (el.target_reps = ? OR el.target_reps IS NULL)'}
           GROUP BY el.id
+          HAVING COUNT(sl.id) = 0 OR SUM(sl.is_warmup = 0) > 0
           ORDER BY s.logged_on ASC, el.id ASC
           ''',
           variables: [
@@ -1430,29 +1702,64 @@ class GymRepository {
     double? targetWeightKg,
     WeightIncrement? increment,
   }) async {
-    final step = increment ?? await _routineIncrement(routineId);
-    final start = targetWeightKg ?? await _startWeight(routineId, exercise);
-    final previous = await _previousLog(
+    final next = await _prescription(
       routineId: routineId,
       exercise: exercise,
-      beforeIso: formatIsoDate(day),
-      targetReps: targetReps,
+      day: day,
+      sets: 5,
+      reps: targetReps ?? 5,
+      matchReps: targetReps,
+      targetWeightKg: targetWeightKg,
+      increment: increment,
     );
-    return prescribe(
-      previousWeightKg: previous?.weightKg,
-      previousReps: previous?.totalReps,
-      startWeightKg: start,
-      increment: step,
-    );
+    return next.weightKg;
   }
 
-  Future<WeightIncrement> _routineIncrement(int routineId) async {
+  /// Runs the routine's progression strategy for one lift on [day].
+  Future<Prescription> _prescription({
+    required int routineId,
+    required Exercise exercise,
+    required DateTime day,
+    required int sets,
+    required int reps,
+    int? matchReps,
+    double? targetWeightKg,
+    WeightIncrement? increment,
+    ProgressionMode? mode,
+    VolumeSettings? volume,
+    PreviousPerformance? previous,
+    bool previousLoaded = false,
+  }) async {
     final routine = await (_db.select(
       _db.routines,
     )..where((row) => row.id.equals(routineId))).getSingle();
-    return WeightIncrement(
-      unit: IncrementUnit.fromStorage(routine.incrementUnit),
-      amount: routine.incrementAmount,
+    final step =
+        increment ??
+        WeightIncrement(
+          unit: IncrementUnit.fromStorage(routine.incrementUnit),
+          amount: routine.incrementAmount,
+        );
+    final strategy = progressionStrategy(
+      mode ?? ProgressionMode.fromStorage(routine.progressionMode),
+    );
+    final start = targetWeightKg ?? await _startWeight(routineId, exercise);
+    final last = previousLoaded
+        ? previous
+        : await _previousLog(
+            routineId: routineId,
+            exercise: exercise,
+            beforeIso: formatIsoDate(day),
+            targetReps: matchReps,
+          );
+    return strategy.next(
+      ProgressionInput(
+        plannedSets: sets,
+        plannedReps: reps,
+        startWeightKg: start,
+        previous: last,
+        increment: step,
+        volume: volume ?? _volumeOf(routine),
+      ),
     );
   }
 
@@ -1526,6 +1833,7 @@ class GymRepository {
                       exerciseLogId: logId,
                       setIndex: index,
                       reps: lift.reps[index],
+                      isWarmup: Value(index < lift.warmupCount),
                       weightKg: Value(
                         lift.setWeights != null &&
                                 index < lift.setWeights!.length &&
@@ -1580,6 +1888,7 @@ class GymRepository {
     required int setIndex,
     required double weightKg,
     required int reps,
+    bool warmup = false,
   }) {
     if (exercise.kind != ExerciseKind.strength) {
       throw ArgumentError('That exercise is not a strength set.');
@@ -1618,6 +1927,7 @@ class GymRepository {
               setIndex: setIndex,
               reps: reps,
               weightKg: Value(cleanWeight),
+              isWarmup: Value(warmup),
             ),
           );
       await _refreshExerciseWeight(logId);
@@ -1832,7 +2142,11 @@ class GymRepository {
   Future<void> _refreshExerciseWeight(int logId) async {
     final sets =
         await (_db.select(_db.setLogs)
-              ..where((row) => row.exerciseLogId.equals(logId))
+              ..where(
+                (row) =>
+                    row.exerciseLogId.equals(logId) &
+                    row.isWarmup.equals(false),
+              )
               ..orderBy([(row) => OrderingTerm.desc(row.setIndex)]))
             .get();
     if (sets.isEmpty) {
@@ -2118,7 +2432,7 @@ class GymRepository {
       final match = unused.indexWhere(
         (lift) =>
             lift.exercise.kind == exercise.exercise.kind &&
-            (lift.targetReps == null || lift.targetReps == exercise.reps),
+            (lift.targetReps == null || lift.targetReps == exercise.planReps),
       );
       if (match >= 0) {
         assigned[index] = unused.removeAt(match);
@@ -2287,6 +2601,9 @@ class GymRepository {
   }) async {
     final workout = await workoutDetails(workoutId);
     final logged = await _sessionOn(routine.id, formatIsoDate(day));
+    final setRest = workout.setRestSeconds ?? routine.restSeconds;
+    final exerciseRest =
+        workout.exerciseRestSeconds ?? routine.exerciseRestSeconds;
     final exercises = <PrescribedExercise>[];
     for (final exercise in workout.exercises) {
       final strength = exercise.exercise.kind == ExerciseKind.strength;
@@ -2298,26 +2615,52 @@ class GymRepository {
               targetReps: exercise.reps,
             )
           : null;
+      final next = strength
+          ? await _prescription(
+              routineId: routine.id,
+              exercise: exercise.exercise,
+              day: day,
+              sets: exercise.sets,
+              reps: exercise.reps,
+              matchReps: exercise.reps,
+              targetWeightKg: exercise.targetWeightKg,
+              increment: exercise.increment ?? routine.increment,
+              mode: routine.progressionMode,
+              volume: VolumeSettings(
+                target: routine.volume.target,
+                step: exercise.volumeStep ?? routine.volume.step,
+                maxReps: exercise.repsMax ?? routine.volume.maxReps,
+              ),
+              previous: previous,
+              previousLoaded: true,
+            )
+          : null;
       exercises.add(
         PrescribedExercise(
           exercise: exercise.exercise,
-          sets: exercise.sets,
-          reps: exercise.reps,
+          sets: next?.sets ?? exercise.sets,
+          reps: next?.reps ?? exercise.reps,
+          repsMax: exercise.repsMax,
+          planReps: exercise.reps,
           previousKg: previous?.weightKg,
           previousReps: previous?.totalReps,
-          weightKg: strength
-              ? await prescribedWeight(
-                  routineId: routine.id,
-                  exercise: exercise.exercise,
-                  day: day,
-                  targetReps: exercise.reps,
-                  targetWeightKg: exercise.targetWeightKg,
-                  increment: exercise.increment ?? routine.increment,
+          weightKg: next?.weightKg,
+          plannedSets: strength
+              ? _progressSets(
+                  _shiftSets(
+                    exercise.plannedSets,
+                    exercise.targetWeightKg,
+                    next?.weightKg,
+                  ),
+                  planReps: exercise.reps,
+                  reps: next?.reps ?? exercise.reps,
+                  sets: next?.sets ?? exercise.sets,
                 )
-              : null,
+              : const [],
           targetDurationSeconds: exercise.targetDurationSeconds,
           targetSpeedKmh: exercise.targetSpeedKmh,
-          restSeconds: exercise.restSeconds ?? routine.restSeconds,
+          restSeconds: exercise.restSeconds ?? setRest,
+          exerciseRestSeconds: exerciseRest,
           intervals: exercise.intervals,
         ),
       );
@@ -2504,7 +2847,7 @@ class GymRepository {
     )..where((row) => row.id.equals(sessionId))).go();
   }
 
-  Future<({double weightKg, int totalReps})?> _previousLog({
+  Future<PreviousPerformance?> _previousLog({
     required int routineId,
     required Exercise exercise,
     required String beforeIso,
@@ -2513,8 +2856,7 @@ class GymRepository {
     final rows = await _db
         .customSelect(
           '''
-          SELECT el.weight_kg AS weight_kg,
-                 COALESCE(SUM(sl.reps), 0) AS total_reps
+          SELECT el.id AS id, el.weight_kg AS weight_kg
           FROM exercise_logs el
           INNER JOIN sessions s ON s.id = el.session_id
           LEFT JOIN set_logs sl ON sl.exercise_log_id = el.id
@@ -2523,6 +2865,7 @@ class GymRepository {
             AND s.logged_on < ?
             ${targetReps == null ? '' : 'AND (el.target_reps = ? OR el.target_reps IS NULL)'}
           GROUP BY el.id
+          HAVING COUNT(sl.id) = 0 OR SUM(sl.is_warmup = 0) > 0
           ORDER BY s.logged_on DESC, s.id DESC
           LIMIT 1
           ''',
@@ -2537,9 +2880,19 @@ class GymRepository {
     if (rows.isEmpty) {
       return null;
     }
-    return (
+    final logId = _asInt(rows.first.data['id']);
+    final sets =
+        await (_db.select(_db.setLogs)
+              ..where(
+                (row) =>
+                    row.exerciseLogId.equals(logId) &
+                    row.isWarmup.equals(false),
+              )
+              ..orderBy([(row) => OrderingTerm.asc(row.setIndex)]))
+            .get();
+    return PreviousPerformance(
       weightKg: _asDouble(rows.first.data['weight_kg']),
-      totalReps: _asInt(rows.first.data['total_reps']),
+      reps: [for (final set in sets) set.reps],
     );
   }
 
@@ -2572,6 +2925,7 @@ class GymRepository {
           weightKg: roundKg(lift.weightKg),
           reps: List<int>.of(lift.reps),
           setWeights: lift.setWeights,
+          warmupCount: lift.warmupCount.clamp(0, lift.reps.length),
           targetReps: lift.targetReps,
         );
       case ExerciseKind.jogging:
@@ -2636,6 +2990,7 @@ class GymRepository {
           weightKg: weightKg,
           reps: [for (final set in sets) set.reps],
           setWeights: [for (final set in sets) set.weightKg],
+          warmupCount: sets.where((set) => set.isWarmup).length,
           targetReps: targetReps,
         );
       case ExerciseKind.jogging:
@@ -2676,7 +3031,7 @@ class GymRepository {
       exercise: exercise.exercise,
       substitute: substitute,
       sets: exercise.sets,
-      targetReps: exercise.reps,
+      targetReps: exercise.planReps,
       weightKg: kind == ExerciseKind.strength
           ? (logged?.weightKg ?? exercise.weightKg)
           : null,
@@ -2700,9 +3055,38 @@ class GymRepository {
           ? _strengthSets(exercise, logged)
           : const [],
       restSeconds: exercise.restSeconds,
+      exerciseRestSeconds: exercise.exerciseRestSeconds,
+      repsMax: exercise.repsMax,
       previousKg: substitute == null ? exercise.previousKg : null,
       previousReps: substitute == null ? exercise.previousReps : null,
     );
+  }
+
+  Future<Map<int, List<PlannedSet>>> _setTargetsByExercise(
+    List<int> ids,
+  ) async {
+    if (ids.isEmpty) {
+      return const {};
+    }
+    final rows =
+        await (_db.select(_db.workoutSetTargets)
+              ..where((row) => row.workoutExerciseId.isIn(ids))
+              ..orderBy([(row) => OrderingTerm.asc(row.setIndex)]))
+            .get();
+    final grouped = <int, List<PlannedSet>>{};
+    for (final row in rows) {
+      grouped
+          .putIfAbsent(row.workoutExerciseId, () => [])
+          .add(
+            PlannedSet(
+              reps: row.reps,
+              repsMax: row.repsMax,
+              weightKg: row.weightKg,
+              warmup: row.isWarmup,
+            ),
+          );
+    }
+    return grouped;
   }
 
   Future<Map<int, List<LoggedInterval>>> _intervalsByExercise(
@@ -2756,11 +3140,23 @@ class GymRepository {
     LoggedLift? logged,
   ) {
     final placeholder = exercise.weightKg ?? 0;
+    final planned = exercise.plannedSets.isEmpty
+        ? [
+            for (var index = 0; index < exercise.sets; index++)
+              PlannedSet(
+                reps: exercise.reps,
+                repsMax: exercise.repsMax,
+                weightKg: placeholder,
+              ),
+          ]
+        : exercise.plannedSets;
     return [
-      for (var index = 0; index < exercise.sets; index++)
+      for (var index = 0; index < planned.length; index++)
         StrengthSet(
-          placeholderKg: placeholder,
-          placeholderReps: exercise.reps,
+          placeholderKg: planned[index].weightKg ?? placeholder,
+          placeholderReps: planned[index].reps,
+          placeholderRepsMax: planned[index].repsMax,
+          warmup: planned[index].warmup,
           loggedKg: logged != null && index < logged.reps.length
               ? (logged.setWeights != null &&
                         index < logged.setWeights!.length &&
@@ -2828,6 +3224,81 @@ String _requireName(String name) {
   return trimmed;
 }
 
+/// Null when [repsMax] is missing or not above [reps].
+int? _cleanRepsMax(int reps, int? repsMax) {
+  if (repsMax == null || repsMax <= reps) {
+    return null;
+  }
+  return repsMax;
+}
+
+PlannedSet _cleanSet(PlannedSet set) {
+  _requireCount(set.reps, 'reps');
+  final weight = set.weightKg;
+  return PlannedSet(
+    reps: set.reps,
+    repsMax: _cleanRepsMax(set.reps, set.repsMax),
+    weightKg: weight == null ? null : _requireWeight(weight),
+    warmup: set.warmup,
+  );
+}
+
+/// Today's sets: every weight moves by what progression added to the
+/// target, so a pyramid keeps its shape. Warm-ups move too.
+List<PlannedSet> _shiftSets(
+  List<PlannedSet> sets,
+  double? targetKg,
+  double? todayKg,
+) {
+  final shift = targetKg == null || todayKg == null ? 0.0 : todayKg - targetKg;
+  return [
+    for (final set in sets)
+      set.copyWith(
+        weightKg: () {
+          final base = set.weightKg ?? targetKg ?? todayKg;
+          if (base == null) {
+            return null;
+          }
+          final moved = base + shift;
+          return roundKg(moved < 0 ? 0 : moved);
+        },
+      ),
+  ];
+}
+
+/// Moves the working sets to the reps and set count progression chose.
+/// Warm-ups stay as planned. Extra sets copy the last working set.
+List<PlannedSet> _progressSets(
+  List<PlannedSet> planned, {
+  required int planReps,
+  required int reps,
+  required int sets,
+}) {
+  final working = [
+    for (final set in planned)
+      if (!set.warmup) set,
+  ];
+  if (working.isEmpty || (reps == planReps && sets == working.length)) {
+    return planned;
+  }
+  final shift = reps - planReps;
+  final moved = [
+    for (final set in working)
+      set.copyWith(
+        reps: (set.reps + shift) < 1 ? 1 : set.reps + shift,
+        repsMax: () => set.repsMax,
+      ),
+  ];
+  while (moved.length < sets) {
+    moved.add(moved.last);
+  }
+  return [
+    for (final set in planned)
+      if (set.warmup) set,
+    ...moved.take(sets < 1 ? 1 : sets),
+  ];
+}
+
 void _requireCount(int value, String label) {
   if (value < 1) {
     throw ArgumentError('Enter $label.');
@@ -2866,6 +3337,14 @@ double _requireWeight(double? weightKg) {
     throw ArgumentError('Enter a weight.');
   }
   return roundKg(weightKg);
+}
+
+VolumeSettings _volumeOf(Routine routine) {
+  return VolumeSettings(
+    target: VolumeTarget.fromStorage(routine.volumeTarget),
+    step: routine.volumeStep,
+    maxReps: routine.volumeMaxReps,
+  );
 }
 
 WeightIncrement _requireIncrement(WeightIncrement increment) {

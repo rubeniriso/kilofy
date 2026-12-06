@@ -1,0 +1,65 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gym_app/l10n/app_strings.dart';
+import 'package:gym_app/rest_alerts/local_rest_alerts.dart';
+import 'package:gym_app/rest_alerts/rest_alert_settings.dart';
+import 'package:gym_app/rest_alerts/rest_alerts.dart';
+
+final restAlertSettingsProvider = Provider<RestAlertSettings>((ref) {
+  final settings = RestAlertSettings();
+  ref.onDispose(settings.dispose);
+  return settings;
+});
+
+/// Notifications for the rest timer. Tests and the desktop window get a
+/// version that does nothing.
+final restAlertsProvider = Provider<RestAlerts>((ref) => platformRestAlerts());
+
+/// Text for the rest notification. [exercise] is the set that was just done
+/// and [upNext] the line about what comes next, if anything.
+RestCopy restCopy(AppStrings s, {required String exercise, String? upNext}) {
+  return RestCopy(
+    title: '${s.text('Rest')} · $exercise',
+    body: upNext ?? s.text('Last set'),
+    warningTitle: s.text('Rest ends in 5 s'),
+    endTitle: s.text('Rest is over'),
+    subtract: '−$restNotificationStep s',
+    add: '+$restNotificationStep s',
+    skip: s.text('Skip'),
+    timerChannel: s.text('Rest timer'),
+    alertChannel: s.text('Rest alerts'),
+  );
+}
+
+/// Sound and vibration switches for the drawer.
+class RestAlertSettingsTiles extends ConsumerWidget {
+  const RestAlertSettingsTiles({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(restAlertSettingsProvider);
+    final s = context.s;
+    return ListenableBuilder(
+      listenable: settings,
+      builder: (context, _) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SwitchListTile(
+            key: const Key('rest-sound'),
+            secondary: const Icon(Icons.volume_up_outlined),
+            title: Text(s.text('Sound')),
+            value: settings.sound,
+            onChanged: settings.setSound,
+          ),
+          SwitchListTile(
+            key: const Key('rest-vibration'),
+            secondary: const Icon(Icons.vibration),
+            title: Text(s.text('Vibration')),
+            value: settings.vibration,
+            onChanged: settings.setVibration,
+          ),
+        ],
+      ),
+    );
+  }
+}

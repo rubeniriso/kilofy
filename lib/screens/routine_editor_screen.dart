@@ -17,6 +17,7 @@ import 'package:gym_app/widgets/plan_summary.dart';
 import 'package:gym_app/widgets/prescription_lines.dart';
 import 'package:gym_app/widgets/session_actions.dart';
 import 'package:gym_app/widgets/ui.dart';
+import 'package:gym_app/widgets/volume_settings_dialog.dart';
 import 'package:gym_app/widgets/duration_picker.dart';
 import 'package:gym_app/widgets/gym_icons.dart';
 import 'package:gym_app/widgets/increment_picker.dart';
@@ -83,13 +84,24 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
                         ),
                       ],
                     ),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton(
-                        key: const Key('change-type'),
-                        onPressed: () => _changeType(routine),
-                        child: Text(context.s.text('Change type')),
-                      ),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        TextButton(
+                          key: const Key('change-type'),
+                          onPressed: () => _changeType(routine),
+                          child: Text(context.s.text('Change type')),
+                        ),
+                        TextButton.icon(
+                          key: const Key('change-progression'),
+                          onPressed: () => _changeProgression(routine),
+                          icon: const Icon(Icons.trending_up, size: 18),
+                          label: Text(
+                            '${context.s.text('Progression')}: '
+                            '${context.s.progressionMode(routine.progressionMode)}',
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -172,6 +184,20 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
     );
   }
 
+  Future<void> _changeProgression(RoutineDetails routine) async {
+    final picked = await showDialog<ProgressionMode>(
+      context: context,
+      builder: (context) =>
+          _ProgressionDialog(initial: routine.progressionMode),
+    );
+    if (picked == null || picked == routine.progressionMode || !mounted) {
+      return;
+    }
+    await ref.mutate(
+      (repository) => repository.setProgressionMode(routine.id, picked),
+    );
+  }
+
   Future<void> _export(RoutineDetails routine) async {
     final repository = await ref.read(repositoryProvider.future);
     final json = await repository.exportRoutine(routine.id);
@@ -235,6 +261,73 @@ class _ChangeTypeDialogState extends State<_ChangeTypeDialog> {
         TextButton(
           key: const Key('change-type-save'),
           onPressed: () => Navigator.pop(context, _kind),
+          child: Text(s.text('Save')),
+        ),
+      ],
+    );
+  }
+}
+
+String _progressionHint(ProgressionMode mode) {
+  return switch (mode) {
+    ProgressionMode.none => 'Keeps the last weight. You change it by hand.',
+    ProgressionMode.linearWeight => 'Adds the increment after a full session.',
+    ProgressionMode.linearVolume =>
+      'Adds reps or sets. Weight goes up at the top of the rep range.',
+  };
+}
+
+class _ProgressionDialog extends StatefulWidget {
+  const _ProgressionDialog({required this.initial});
+
+  final ProgressionMode initial;
+
+  @override
+  State<_ProgressionDialog> createState() => _ProgressionDialogState();
+}
+
+class _ProgressionDialogState extends State<_ProgressionDialog> {
+  late ProgressionMode _mode;
+
+  @override
+  void initState() {
+    super.initState();
+    _mode = widget.initial;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.s;
+    return AlertDialog(
+      title: Text(s.text('Progression')),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final mode in ProgressionMode.values)
+            ListTile(
+              key: Key('progression-${mode.name}'),
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              visualDensity: VisualDensity.compact,
+              leading: Icon(
+                _mode == mode
+                    ? Icons.radio_button_checked
+                    : Icons.radio_button_off,
+              ),
+              title: Text(s.progressionMode(mode)),
+              subtitle: Text(s.text(_progressionHint(mode))),
+              onTap: () => setState(() => _mode = mode),
+            ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(s.text('Cancel')),
+        ),
+        TextButton(
+          key: const Key('progression-save'),
+          onPressed: () => Navigator.pop(context, _mode),
           child: Text(s.text('Save')),
         ),
       ],
@@ -415,29 +508,86 @@ class _WorkoutsTab extends ConsumerWidget {
   final RoutineDetails routine;
 
   List<Widget> _settings(BuildContext context, WidgetRef ref) {
+    final s = context.s;
+    final muted = Theme.of(context).textTheme.labelSmall
+        ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
+    Widget labelled(String label, Widget child) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: muted),
+        child,
+      ],
+    );
     return [
-      Row(
+      Wrap(
+        spacing: 16,
+        runSpacing: 8,
         children: [
-          IconValueButton(
-            icon: const StopwatchIcon(),
-            value: formatDuration(routine.restSeconds),
-            onPressed: () => _editRest(context, ref),
+          labelled(
+            s.text('Rest between sets'),
+            IconValueButton(
+              key: const Key('routine-set-rest'),
+              icon: const StopwatchIcon(),
+              value: formatDuration(routine.restSeconds),
+              onPressed: () => _editRest(context, ref),
+            ),
           ),
-          const SizedBox(width: 16),
-          IconValueButton(
-            icon: const PlateUpIcon(),
-            value: formatIncrement(routine.increment),
-            onPressed: () => _editIncrement(context, ref),
+          labelled(
+            s.text('Rest between exercises'),
+            IconValueButton(
+              key: const Key('routine-exercise-rest'),
+              icon: const StopwatchIcon(),
+              value: formatDuration(routine.exerciseRestSeconds),
+              onPressed: () => _editRest(context, ref, betweenExercises: true),
+            ),
           ),
+          if (routine.progressionMode != ProgressionMode.none)
+            labelled(
+              s.text('Weight increments'),
+              IconValueButton(
+                icon: const PlateUpIcon(),
+                value: formatIncrement(routine.increment),
+                onPressed: () => _editIncrement(context, ref),
+              ),
+            ),
+          if (routine.progressionMode == ProgressionMode.linearVolume)
+            labelled(
+              s.text('Volume step'),
+              IconValueButton(
+                key: const Key('volume-settings'),
+                icon: const Icon(Icons.stacked_bar_chart, size: 20),
+                value: context.s.volumeSummary(routine.volume),
+                onPressed: () => _editVolume(context, ref),
+              ),
+            ),
         ],
       ),
     ];
   }
 
-  Future<void> _editRest(BuildContext context, WidgetRef ref) async {
+  Future<void> _editVolume(BuildContext context, WidgetRef ref) async {
+    final picked = await showDialog<VolumeSettings>(
+      context: context,
+      builder: (context) => VolumeSettingsDialog(initial: routine.volume),
+    );
+    if (picked == null || !context.mounted) {
+      return;
+    }
+    await ref.mutate(
+      (repository) => repository.setVolumeSettings(routine.id, picked),
+    );
+  }
+
+  Future<void> _editRest(
+    BuildContext context,
+    WidgetRef ref, {
+    bool betweenExercises = false,
+  }) async {
     final picked = await showDurationPicker(
       context,
-      initialSeconds: routine.restSeconds,
+      initialSeconds: betweenExercises
+          ? routine.exerciseRestSeconds
+          : routine.restSeconds,
       maxMinutes: restMaxMinutes,
     );
     final seconds = picked?.seconds;
@@ -448,7 +598,9 @@ class _WorkoutsTab extends ConsumerWidget {
       return;
     }
     await ref.mutate(
-      (repository) => repository.setRestSeconds(routine.id, seconds),
+      (repository) => betweenExercises
+          ? repository.setExerciseRestSeconds(routine.id, seconds)
+          : repository.setRestSeconds(routine.id, seconds),
     );
   }
 

@@ -422,6 +422,7 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
           setIndex: index,
           weightKg: draft.displayKg,
           reps: draft.displayReps,
+          warmup: draft.warmup,
         ),
       );
     } on ArgumentError catch (error) {
@@ -499,8 +500,10 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
                   setIndex: index,
                   kg: drafts[index].displayKg,
                   reps: drafts[index].displayReps,
-                  targetReps: exercise.targetReps,
+                  targetReps: drafts[index].placeholderReps,
+                  warmup: drafts[index].warmup,
                   placeholder: !drafts[index].edited && !drafts[index].done,
+                  overridden: drafts[index].overridden,
                   done: drafts[index].done,
                   onEdit: () => _editSet(form, exercise, index),
                   onToggle: () => _toggleSet(form, exercise, index),
@@ -587,6 +590,7 @@ class _SetDraft {
   _SetDraft.fromSeed(StrengthSet set)
     : placeholderKg = set.placeholderKg,
       placeholderReps = set.placeholderReps,
+      warmup = set.warmup,
       weight = set.loggedKg,
       reps = set.loggedReps,
       done = set.done,
@@ -594,6 +598,7 @@ class _SetDraft {
 
   final double placeholderKg;
   final int placeholderReps;
+  final bool warmup;
   double? weight;
   int? reps;
   bool done;
@@ -601,6 +606,15 @@ class _SetDraft {
 
   double get displayKg => weight ?? placeholderKg;
   int get displayReps => reps ?? placeholderReps;
+
+  bool get overridden =>
+      (edited || done) &&
+      isOverride(
+        kg: displayKg,
+        reps: displayReps,
+        suggestedKg: placeholderKg,
+        suggestedReps: placeholderReps,
+      );
 }
 
 class _ExerciseLogCard extends StatelessWidget {

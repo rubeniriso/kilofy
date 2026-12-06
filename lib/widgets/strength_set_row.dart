@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/l10n/app_strings.dart';
+import 'package:gym_app/theme.dart';
 
 /// The set the lifter just finished, with edit and done controls.
 class StrengthSetRow extends StatelessWidget {
@@ -15,6 +17,7 @@ class StrengthSetRow extends StatelessWidget {
     required this.onEdit,
     required this.onToggle,
     this.caption,
+    this.suggested,
   });
 
   final String exerciseKey;
@@ -27,6 +30,9 @@ class StrengthSetRow extends StatelessWidget {
 
   /// Small line above [label], such as the exercise and set number.
   final String? caption;
+
+  /// What progression suggested, shown when the user changed it.
+  final String? suggested;
 
   @override
   Widget build(BuildContext context) {
@@ -59,6 +65,22 @@ class StrengthSetRow extends StatelessWidget {
                       color: placeholder ? scheme.onSurfaceVariant : null,
                     ),
                   ),
+                  if (suggested != null)
+                    Row(
+                      key: Key('override-$exerciseKey-$setIndex'),
+                      children: [
+                        Icon(Icons.tune, size: 14, color: scheme.tertiary),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            s.suggestedValue(suggested!),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: scheme.tertiary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                 ],
               ),
             ),
@@ -134,9 +156,14 @@ class SetPill extends StatelessWidget {
     required this.done,
     required this.onEdit,
     required this.onToggle,
+    this.warmup = false,
+    this.overridden = false,
   });
 
   final int setIndex;
+
+  /// Warm-ups wear their own colour and are never short.
+  final bool warmup;
   final double kg;
   final int reps;
   final int targetReps;
@@ -145,13 +172,25 @@ class SetPill extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onToggle;
 
+  /// The user changed the suggested weight or reps. A dot marks it.
+  final bool overridden;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
-    final short = done && reps < targetReps;
+    final short = !warmup && done && reps < targetReps;
+    final brightness = theme.brightness;
     final (Color? background, Color foreground) = switch ((done, short)) {
+      _ when warmup && done => (
+        WarmupPalette.border(brightness),
+        dark ? Colors.black : Colors.white,
+      ),
+      _ when warmup => (
+        WarmupPalette.background(brightness),
+        WarmupPalette.foreground(brightness),
+      ),
       (true, true) =>
         dark
             ? (const Color(0xFF5C2A12), const Color(0xFFFFDBCB))
@@ -164,7 +203,10 @@ class SetPill extends StatelessWidget {
     return Semantics(
       button: true,
       checked: done,
-      label: '${s.setNumber(setIndex + 1)}, $label',
+      label:
+          '${s.setNumber(setIndex + 1)}, $label'
+          '${overridden ? ', ${s.text('Adjusted')}' : ''}',
+
       onLongPressHint: s.text('Edit set'),
       excludeSemantics: true,
       child: Material(
@@ -173,7 +215,12 @@ class SetPill extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           side: done
               ? BorderSide.none
-              : BorderSide(color: scheme.outline, width: 1.5),
+              : BorderSide(
+                  color: warmup
+                      ? WarmupPalette.border(brightness)
+                      : scheme.outline,
+                  width: 1.5,
+                ),
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
@@ -181,21 +228,41 @@ class SetPill extends StatelessWidget {
           onLongPress: onEdit,
           child: SizedBox(
             height: 60,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+            child: Stack(
               children: [
-                Text(
-                  '$reps',
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    color: foreground,
-                    fontWeight: done ? FontWeight.w700 : FontWeight.w500,
-                    height: 1.1,
+                if (overridden)
+                  Positioned(
+                    key: Key('override-dot-$setIndex'),
+                    top: 6,
+                    right: 6,
+                    child: Container(
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                        color: done ? foreground : scheme.tertiary,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
                   ),
-                ),
-                Text(
-                  formatKg(kg),
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: foreground.withValues(alpha: 0.85),
+                Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        '$reps',
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          color: foreground,
+                          fontWeight: done ? FontWeight.w700 : FontWeight.w500,
+                          height: 1.1,
+                        ),
+                      ),
+                      Text(
+                        formatKg(kg),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: foreground.withValues(alpha: 0.85),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -305,6 +372,6 @@ class _EditSetDialogState extends State<_EditSetDialog> {
   }
 }
 
-String strengthSetLabel(double weightKg, int reps) {
-  return '${formatKg(weightKg)} kg × $reps';
+String strengthSetLabel(double weightKg, int reps, {int? repsMax}) {
+  return '${formatKg(weightKg)} kg × ${repsLabel(reps, repsMax)}';
 }

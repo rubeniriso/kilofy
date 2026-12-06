@@ -12,6 +12,7 @@ class ExerciseTargets {
   const ExerciseTargets({
     required this.sets,
     required this.reps,
+    this.repsMax,
     this.weightKg,
     this.durationSeconds,
     this.speedKmh,
@@ -22,6 +23,9 @@ class ExerciseTargets {
 
   final int sets;
   final int reps;
+
+  /// Top of a rep range. Null is a fixed rep count.
+  final int? repsMax;
   final double? weightKg;
   final int? durationSeconds;
   final double? speedKmh;
@@ -81,6 +85,7 @@ class _TargetSheet extends StatefulWidget {
 class _TargetSheetState extends State<_TargetSheet> {
   var _sets = 5;
   var _reps = 5;
+  int? _repsMax;
   final _weight = TextEditingController();
   final _speed = TextEditingController();
   int? _rest;
@@ -128,6 +133,7 @@ class _TargetSheetState extends State<_TargetSheet> {
           ExerciseTargets(
             sets: _sets,
             reps: _reps,
+            repsMax: _repsMax,
             weightKg: weight,
             restSeconds: _rest,
             increment: _increment,
@@ -308,9 +314,28 @@ class _TargetSheetState extends State<_TargetSheet> {
             onChanged: (value) => setState(() => _sets = value),
           ),
           _CountRow(
-            label: s.text('Reps'),
+            label: _repsMax == null ? s.text('Reps') : s.text('Min reps'),
             value: _reps,
-            onChanged: (value) => setState(() => _reps = value),
+            onChanged: (value) => setState(() {
+              _reps = value;
+              if (_repsMax != null && _repsMax! <= value) {
+                _repsMax = value + 1;
+              }
+            }),
+          ),
+          if (_repsMax != null)
+            _CountRow(
+              label: s.text('Max reps'),
+              value: _repsMax!,
+              min: _reps + 1,
+              onChanged: (value) => setState(() => _repsMax = value),
+            ),
+          SwitchListTile(
+            key: const Key('target-rep-range'),
+            contentPadding: EdgeInsets.zero,
+            title: Text(s.text('Rep range')),
+            value: _repsMax != null,
+            onChanged: (on) => setState(() => _repsMax = on ? _reps + 4 : null),
           ),
           const SizedBox(height: 8),
           TextField(
@@ -381,10 +406,12 @@ class _CountRow extends StatelessWidget {
     required this.label,
     required this.value,
     required this.onChanged,
+    this.min = 1,
   });
 
   final String label;
   final int value;
+  final int min;
   final ValueChanged<int> onChanged;
 
   @override
@@ -398,7 +425,7 @@ class _CountRow extends StatelessWidget {
         ),
         IconButton(
           tooltip: s.fewer(label),
-          onPressed: value <= 1 ? null : () => onChanged(value - 1),
+          onPressed: value <= min ? null : () => onChanged(value - 1),
           icon: const Icon(Icons.remove),
         ),
         SizedBox(width: 24, child: Text('$value', textAlign: TextAlign.center)),

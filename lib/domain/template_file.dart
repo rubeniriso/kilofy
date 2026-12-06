@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/models.dart';
+import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/domain/routine_kind.dart';
 
 class TemplateFile {
@@ -11,6 +12,9 @@ class TemplateFile {
     required this.increment,
     required this.workouts,
     this.restSeconds = defaultRestSeconds,
+    this.exerciseRestSeconds = defaultExerciseRestSeconds,
+    this.progressionMode = ProgressionMode.linearWeight,
+    this.volume = const VolumeSettings(),
     this.anchorMonday,
     this.startWeightsKg = const {},
     this.customExercises = const [],
@@ -24,6 +28,9 @@ class TemplateFile {
   final RoutineKind kind;
   final WeightIncrement increment;
   final int restSeconds;
+  final int exerciseRestSeconds;
+  final ProgressionMode progressionMode;
+  final VolumeSettings volume;
   final String? anchorMonday;
   final Map<Exercise, double> startWeightsKg;
   final List<Exercise> customExercises;
@@ -63,10 +70,17 @@ class TemplatePatternDay {
 }
 
 class TemplateWorkout {
-  const TemplateWorkout({required this.name, required this.exercises});
+  const TemplateWorkout({
+    required this.name,
+    required this.exercises,
+    this.setRestSeconds,
+    this.exerciseRestSeconds,
+  });
 
   final String name;
   final List<TemplateExercise> exercises;
+  final int? setRestSeconds;
+  final int? exerciseRestSeconds;
 }
 
 class TemplateExercise {
@@ -74,18 +88,24 @@ class TemplateExercise {
     required this.exercise,
     required this.sets,
     required this.reps,
+    this.repsMax,
     this.targetWeightKg,
     this.targetDurationSeconds,
     this.targetSpeedKmh,
     this.restSeconds,
     this.increment,
     this.intervals = const [],
+    this.customSets = const [],
   });
 
   final Exercise exercise;
   final int sets;
   final int reps;
+  final int? repsMax;
   final double? targetWeightKg;
+
+  /// Sets planned one by one, warm-ups first. Empty repeats sets × reps.
+  final List<PlannedSet> customSets;
 
   /// Jogging length in seconds.
   final int? targetDurationSeconds;
@@ -135,6 +155,19 @@ TemplateFile decodeTemplate(String source) {
     restSeconds: map['restSeconds'] is int
         ? map['restSeconds']! as int
         : defaultRestSeconds,
+    exerciseRestSeconds: map['exerciseRestSeconds'] is int
+        ? map['exerciseRestSeconds']! as int
+        : map['restSeconds'] is int
+        ? map['restSeconds']! as int
+        : defaultExerciseRestSeconds,
+    progressionMode: ProgressionMode.fromStorage(
+      map['progressionMode'] as String?,
+    ),
+    volume: VolumeSettings(
+      target: VolumeTarget.fromStorage(map['volumeTarget'] as String?),
+      step: map['volumeStep'] is int ? map['volumeStep']! as int : 1,
+      maxReps: map['volumeMaxReps'] is int ? map['volumeMaxReps'] as int : null,
+    ),
     anchorMonday: map['anchorMonday'] as String?,
     startWeightsKg: _weights(map['startWeightsKg']),
     customExercises: customExercises,
@@ -172,6 +205,11 @@ Map<String, Object?> _toMap(TemplateFile file) {
     'incrementAmount': file.increment.amount,
     'incrementUnit': file.increment.unit.storageKey,
     'restSeconds': file.restSeconds,
+    'exerciseRestSeconds': file.exerciseRestSeconds,
+    'progressionMode': file.progressionMode.storageKey,
+    'volumeTarget': file.volume.target.storageKey,
+    'volumeStep': file.volume.step,
+    'volumeMaxReps': file.volume.maxReps,
     'anchorMonday': file.anchorMonday,
     if (file.customExercises.isNotEmpty)
       'customExercises': [
@@ -212,12 +250,25 @@ Map<String, Object?> _toMap(TemplateFile file) {
       for (final workout in file.workouts)
         {
           'name': workout.name,
+          'setRestSeconds': ?workout.setRestSeconds,
+          'exerciseRestSeconds': ?workout.exerciseRestSeconds,
           'exercises': [
             for (final exercise in workout.exercises)
               {
                 'exercise': exercise.exercise.storageKey,
                 'sets': exercise.sets,
                 'reps': exercise.reps,
+                'repsMax': ?exercise.repsMax,
+                if (exercise.customSets.isNotEmpty)
+                  'customSets': [
+                    for (final set in exercise.customSets)
+                      {
+                        'reps': set.reps,
+                        'repsMax': ?set.repsMax,
+                        'weightKg': ?set.weightKg,
+                        'warmup': set.warmup,
+                      },
+                  ],
                 'targetWeightKg': exercise.targetWeightKg,
                 'targetMinutes': exercise.targetDurationSeconds == null
                     ? null
@@ -314,6 +365,12 @@ TemplateWorkout _workout(Map<String, Object?> workout) {
   final exercises = workout['exercises'];
   return TemplateWorkout(
     name: workout['name'] is String ? workout['name']! as String : 'Workout',
+    setRestSeconds: workout['setRestSeconds'] is int
+        ? workout['setRestSeconds']! as int
+        : null,
+    exerciseRestSeconds: workout['exerciseRestSeconds'] is int
+        ? workout['exerciseRestSeconds']! as int
+        : null,
     exercises: [
       if (exercises is List)
         for (final exercise in exercises)
@@ -363,10 +420,17 @@ int? _joggingSeconds(Map<String, Object?> exercise) {
 
 TemplateExercise _exercise(Map<String, Object?> exercise) {
   final intervals = exercise['intervals'];
+  final customSets = exercise['customSets'];
   return TemplateExercise(
     exercise: Exercise.fromStorage(exercise['exercise'] as String? ?? ''),
     sets: exercise['sets'] is int ? exercise['sets']! as int : 1,
     reps: exercise['reps'] is int ? exercise['reps']! as int : 1,
+    repsMax: exercise['repsMax'] is int ? exercise['repsMax']! as int : null,
+    customSets: [
+      if (customSets is List)
+        for (final set in customSets)
+          if (set is Map) _plannedSet(Map<String, Object?>.from(set)),
+    ],
     targetWeightKg: exercise['targetWeightKg'] is num
         ? (exercise['targetWeightKg'] as num).toDouble()
         : null,
@@ -383,6 +447,17 @@ TemplateExercise _exercise(Map<String, Object?> exercise) {
         for (final interval in intervals)
           if (interval is Map) _interval(Map<String, Object?>.from(interval)),
     ],
+  );
+}
+
+PlannedSet _plannedSet(Map<String, Object?> set) {
+  return PlannedSet(
+    reps: set['reps'] is int ? set['reps']! as int : 1,
+    repsMax: set['repsMax'] is int ? set['repsMax']! as int : null,
+    weightKg: set['weightKg'] is num
+        ? (set['weightKg']! as num).toDouble()
+        : null,
+    warmup: set['warmup'] == true,
   );
 }
 

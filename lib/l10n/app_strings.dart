@@ -39,6 +39,24 @@ class AppStrings {
 
   String routineKind(RoutineKind kind) => text(kind.label);
 
+  String progressionMode(ProgressionMode mode) => text(mode.label);
+
+  String suggestedValue(String value) =>
+      es ? 'Sugerido: $value' : 'Suggested: $value';
+
+  /// Short label such as "+1 reps · max 12".
+  String volumeSummary(VolumeSettings volume) {
+    final what = volume.target == VolumeTarget.reps
+        ? (es ? 'reps' : 'reps')
+        : (es ? 'series' : 'sets');
+    final top = volume.maxReps;
+    final base = '+${volume.step} $what';
+    if (top == null || volume.target != VolumeTarget.reps) {
+      return base;
+    }
+    return '$base · ${es ? 'máx.' : 'max'} $top';
+  }
+
   /// Default template names and the generated "Workout" / "Workout 2" labels.
   /// Names the user typed stay as they were saved.
   String workoutName(String name) {
@@ -187,6 +205,30 @@ class AppStrings {
 
   String setNumber(int number) => es ? 'Serie $number' : 'Set $number';
 
+  /// `Set 2 of 5`, or `Warm-up 1` for a warm-up.
+  String plannedSetOf({
+    required bool warmup,
+    required int number,
+    required int total,
+  }) => warmup ? warmupNumber(number) : setOf(number, total);
+
+  String warmupNumber(int number) =>
+      es ? 'Calentamiento $number' : 'Warm-up $number';
+
+  /// One letter for a warm-up badge.
+  String get warmupLetter => es ? 'C' : 'W';
+
+  String warmupCount(int count) => es
+      ? '$count ${count == 1 ? 'calentamiento' : 'calentamientos'}'
+      : '$count ${count == 1 ? 'warm-up' : 'warm-ups'}';
+
+  String repsText(int reps, int? repsMax) {
+    final label = repsLabel(reps, repsMax);
+    return es ? '$label reps' : '$label reps';
+  }
+
+  String restAfter(String clock) => es ? 'Descanso $clock' : 'Rest $clock';
+
   String setsDone(int done, int total) =>
       es ? '$done / $total series' : '$done / $total sets';
 
@@ -216,6 +258,10 @@ class AppStrings {
   String lastTime(double kg, int reps) => es
       ? 'La última vez ${formatKg(kg)} kg · $reps reps'
       : 'Last time ${formatKg(kg)} kg · $reps reps';
+
+  String workoutOverview(int exercises, int sets) => es
+      ? '$exercises ${exercises == 1 ? 'ejercicio' : 'ejercicios'} · $sets ${sets == 1 ? 'serie' : 'series'}'
+      : '$exercises ${exercises == 1 ? 'exercise' : 'exercises'} · $sets ${sets == 1 ? 'set' : 'sets'}';
 
   String restOf(String clock) => es ? 'de $clock' : 'of $clock';
 
@@ -425,6 +471,20 @@ const _es = <String, String>{
   'Shift the plan': 'Desplazar la rutina',
   'Skip them': 'Saltarlos',
   'Shift moves the rest of the plan forward so today picks up the first missed workout. Skip keeps the calendar as it is. Weights follow your last logged session either way.': 'Desplazar mueve el resto de la rutina hacia delante para que hoy toque el primer entrenamiento saltado. Saltar mantiene el calendario igual. En ambos casos los pesos siguen tu última sesión registrada.',
+  'Rest between sets': 'Descanso entre series',
+  'Rest between exercises': 'Descanso entre ejercicios',
+  'Add set': 'Añadir serie',
+  'Add warm-up': 'Añadir calentamiento',
+  'Remove set': 'Quitar serie',
+  'Rep range': 'Rango de repeticiones',
+  'Min reps': 'Reps mínimas',
+  'Max reps': 'Reps máximas',
+  'Warm-up set': 'Serie de calentamiento',
+  'Add a working set.': 'Añade una serie efectiva.',
+  'Max reps must be above min reps.':
+      'Las reps máximas deben superar a las mínimas.',
+  'Show sets': 'Ver series',
+  'Hide sets': 'Ocultar series',
   'Home': 'Inicio',
   'Exercises': 'Ejercicios',
   'Routines': 'Rutinas',
@@ -434,6 +494,12 @@ const _es = <String, String>{
   'Light': 'Claro',
   'Dark': 'Oscuro',
   'Language': 'Idioma',
+  'Rest alerts': 'Avisos de descanso',
+  'Rest timer': 'Temporizador de descanso',
+  'Rest ends in 5 s': 'El descanso acaba en 5 s',
+  'Rest is over': 'Se acabó el descanso',
+  'Sound': 'Sonido',
+  'Vibration': 'Vibración',
   'English': 'Inglés',
   'Spanish': 'Español',
   'Log session': 'Registrar sesión',
@@ -477,6 +543,26 @@ const _es = <String, String>{
   'Share': 'Compartir',
   'Make dynamic': 'Hacer dinámica',
   'Change type': 'Cambiar tipo',
+  'Progression': 'Progresión',
+  'Manual': 'Manual',
+  'Linear weight': 'Lineal de peso',
+  'Linear volume': 'Lineal de volumen',
+  'Adds reps or sets. Weight goes up at the top of the rep range.':
+      'Suma repeticiones o series. El peso sube al llegar al tope del rango.',
+  'Volume progression': 'Progresión de volumen',
+  'Step': 'Paso',
+  'Top of the rep range': 'Tope del rango de repeticiones',
+  'Optional': 'Opcional',
+  'Enter a step.': 'Indica un paso.',
+  'Enter the top of the rep range.':
+      'Indica el tope del rango de repeticiones.',
+  'Volume step': 'Paso de volumen',
+  'Adjusted': 'Ajustado',
+  'Routine': 'Rutina',
+  'Keeps the last weight. You change it by hand.':
+      'Mantiene el último peso. Lo cambias tú a mano.',
+  'Adds the increment after a full session.':
+      'Suma el incremento tras una sesión completa.',
   'Charts': 'Gráficas',
   'Calendar': 'Calendario',
   'Summary': 'Resumen',
@@ -632,6 +718,22 @@ const _es = <String, String>{
   'Current': 'Actual',
   'Make current': 'Hacer actual',
   'Up next': 'A continuación',
+  'End workout': 'Terminar entrenamiento',
+  'End workout?': '¿Terminar el entrenamiento?',
+  'Sets you logged stay saved.': 'Las series registradas se quedan guardadas.',
+  'End': 'Terminar',
+  'Back to autopilot': 'Volver al piloto automático',
+  'Rest over': 'Descanso terminado',
+  'Previous set': 'Serie anterior',
+  'Back to the current set': 'Volver a la serie actual',
+  'Completed': 'Completada',
+  'Not done yet': 'Sin hacer',
+  'Drag the exercises left to do them in another order today.':
+      'Arrastra los ejercicios que quedan para hacerlos hoy en otro orden.',
+  'That was the last set. The workout ends here.':
+      'Era la última serie. Aquí termina el entrenamiento.',
+  'Next set': 'Siguiente serie',
+  'Finish workout': 'Finalizar entrenamiento',
   'Swap exercise': 'Cambiar ejercicio',
   'Set done': 'Serie hecha',
   'Tap a set to mark it done. Long-press to edit it.':

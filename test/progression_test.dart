@@ -68,4 +68,151 @@ void main() {
       60,
     );
   });
+
+  group('strategies', () {
+    const previous = PreviousPerformance(weightKg: 60, reps: [5, 5, 5, 5, 5]);
+    const input = ProgressionInput(
+      plannedSets: 5,
+      plannedReps: 5,
+      startWeightKg: 40,
+      previous: previous,
+    );
+
+    test('every mode has its own strategy', () {
+      expect(
+        progressionStrategy(ProgressionMode.none),
+        isA<ManualProgression>(),
+      );
+      expect(
+        progressionStrategy(ProgressionMode.linearWeight),
+        isA<LinearWeightProgression>(),
+      );
+    });
+
+    test('manual repeats the last weight and keeps the plan', () {
+      final next = const ManualProgression().next(input);
+      expect(next.weightKg, 60);
+      expect(next.sets, 5);
+      expect(next.reps, 5);
+      expect(
+        const ManualProgression()
+            .next(
+              const ProgressionInput(
+                plannedSets: 3,
+                plannedReps: 8,
+                startWeightKg: 40,
+              ),
+            )
+            .weightKg,
+        40,
+      );
+    });
+
+    test('linear weight is the original rule', () {
+      expect(const LinearWeightProgression().next(input).weightKg, 62.5);
+      expect(
+        const LinearWeightProgression()
+            .next(
+              const ProgressionInput(
+                plannedSets: 5,
+                plannedReps: 5,
+                startWeightKg: 40,
+                previous: PreviousPerformance(
+                  weightKg: 60,
+                  reps: [5, 5, 5, 5, 4],
+                ),
+              ),
+            )
+            .weightKg,
+        60,
+      );
+    });
+
+    test('unknown storage keys fall back to linear weight', () {
+      expect(ProgressionMode.fromStorage(null), ProgressionMode.linearWeight);
+      expect(ProgressionMode.fromStorage('none'), ProgressionMode.none);
+    });
+  });
+
+  group('linear volume', () {
+    const strategy = LinearVolumeProgression();
+    ProgressionInput input(
+      List<int> reps, {
+      VolumeSettings volume = const VolumeSettings(),
+      int sets = 3,
+      int planned = 8,
+    }) {
+      return ProgressionInput(
+        plannedSets: sets,
+        plannedReps: planned,
+        startWeightKg: 40,
+        previous: PreviousPerformance(weightKg: 50, reps: reps),
+        volume: volume,
+      );
+    }
+
+    test('adds the step to the weakest set and keeps the weight', () {
+      final next = strategy.next(input([8, 8, 8]));
+      expect(next.reps, 9);
+      expect(next.sets, 3);
+      expect(next.weightKg, 50);
+      expect(
+        strategy
+            .next(input([9, 9, 9], volume: const VolumeSettings(step: 2)))
+            .reps,
+        11,
+      );
+    });
+
+    test('a missed set repeats what was achieved, never under the plan', () {
+      expect(strategy.next(input([10, 10, 9])).reps, 10);
+      expect(strategy.next(input([7, 6, 6])).reps, 8);
+    });
+
+    test('past the top of the range adds weight and restarts the reps', () {
+      const range = VolumeSettings(maxReps: 12);
+      expect(strategy.next(input([11, 11, 11], volume: range)).reps, 12);
+      final next = strategy.next(input([12, 12, 12], volume: range));
+      expect(next.weightKg, 52.5);
+      expect(next.reps, 8);
+    });
+
+    test('sets mode adds sets after every set reached the plan', () {
+      const sets = VolumeSettings(target: VolumeTarget.sets);
+      final next = strategy.next(input([8, 8, 8], volume: sets));
+      expect(next.sets, 4);
+      expect(next.reps, 8);
+      expect(next.weightKg, 50);
+      expect(strategy.next(input([8, 8, 8, 8], volume: sets)).sets, 5);
+      expect(strategy.next(input([8, 8, 7], volume: sets)).sets, 3);
+    });
+
+    test('with no history it uses the plan and the start weight', () {
+      final next = strategy.next(
+        const ProgressionInput(
+          plannedSets: 3,
+          plannedReps: 8,
+          startWeightKg: 40,
+        ),
+      );
+      expect(next.weightKg, 40);
+      expect(next.reps, 8);
+      expect(next.sets, 3);
+    });
+  });
+
+  test('an entered set is an override only when it differs', () {
+    expect(
+      isOverride(kg: 60, reps: 5, suggestedKg: 60, suggestedReps: 5),
+      isFalse,
+    );
+    expect(
+      isOverride(kg: 62.5, reps: 5, suggestedKg: 60, suggestedReps: 5),
+      isTrue,
+    );
+    expect(
+      isOverride(kg: 60, reps: 6, suggestedKg: 60, suggestedReps: 5),
+      isTrue,
+    );
+  });
 }

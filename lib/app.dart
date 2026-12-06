@@ -6,6 +6,9 @@ import 'package:gym_app/data/database.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/locale_controller.dart';
 import 'package:gym_app/providers.dart';
+import 'package:gym_app/rest_alerts/rest_alert_providers.dart';
+import 'package:gym_app/rest_alerts/rest_alerts.dart';
+import 'package:gym_app/rest_alerts/rest_alerts_binder.dart';
 import 'package:gym_app/router.dart';
 import 'package:gym_app/theme.dart';
 import 'package:gym_app/theme_mode_controller.dart';
@@ -17,12 +20,16 @@ class GymApp extends StatelessWidget {
     this.locale,
     this.database,
     this.clock,
+    this.restAlerts,
   });
 
   final ThemeModeController? themeMode;
   final LocaleController? locale;
   final AppDatabase? database;
   final DateTime Function()? clock;
+
+  /// Notifications for the rest timer. Tests pass a fake.
+  final RestAlerts? restAlerts;
 
   @override
   Widget build(BuildContext context) {
@@ -33,6 +40,8 @@ class GymApp extends StatelessWidget {
         if (locale != null) localeControllerProvider.overrideWithValue(locale!),
         if (database != null) databaseProvider.overrideWith((ref) => database!),
         if (clock != null) clockProvider.overrideWithValue(clock!),
+        if (restAlerts != null)
+          restAlertsProvider.overrideWithValue(restAlerts!),
       ],
       child: const GymScaffold(),
     );
@@ -105,7 +114,9 @@ class _GymScaffoldState extends ConsumerState<GymScaffold>
               strings: AppStrings(Localizations.localeOf(context)),
               child: Directionality(
                 textDirection: TextDirection.ltr,
-                child: child ?? const SizedBox.shrink(),
+                child: RestAlertsBinder(
+                  child: child ?? const SizedBox.shrink(),
+                ),
               ),
             );
           },

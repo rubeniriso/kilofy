@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gym_app/autopilot/autopilot_controller.dart';
+import 'package:gym_app/autopilot/autopilot_summary.dart';
 import 'package:go_router/go_router.dart';
-import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/providers.dart';
@@ -17,69 +17,20 @@ class AutopilotScreen extends ConsumerStatefulWidget {
   ConsumerState<AutopilotScreen> createState() => _AutopilotScreenState();
 }
 
-class _Step {
-  _Step({
-    required this.exercise,
-    required this.setIndex,
-    required this.setCount,
-    required this.placeholderKg,
-    required this.placeholderReps,
-    required this.restSeconds,
-    required this.targetReps,
-    required this.done,
-    this.weight,
-    this.reps,
-  }) : edited = done;
-
-  final Exercise exercise;
-  final int setIndex;
-  final int setCount;
-  final double placeholderKg;
-  final int placeholderReps;
-  final int restSeconds;
-  final int targetReps;
-  double? weight;
-  int? reps;
-  bool done;
-  bool edited;
-
-  double get displayKg => weight ?? placeholderKg;
-  int get displayReps => reps ?? placeholderReps;
-}
-
-enum _Phase { perform, rest, finished }
-
-class _AutopilotScreenState extends ConsumerState<AutopilotScreen>
-    with SingleTickerProviderStateMixin {
-  LogFormData? _form;
+class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
   TodayView? _unavailable;
+  LogFormData? _preview;
+  var _empty = false;
   var _loading = true;
-  final _steps = <_Step>[];
-  var _index = 0;
-  var _phase = _Phase.perform;
-  String? _error;
-  late final Ticker _ticker;
-  var _elapsed = Duration.zero;
-  var _budget = Duration.zero;
 
   @override
   void initState() {
     super.initState();
-    _ticker = createTicker((elapsed) {
-      if (!mounted || _phase != _Phase.rest) {
-        return;
-      }
-      if (elapsed >= _budget) {
-        _ticker.stop();
-        setState(() {
-          _elapsed = _budget;
-          _goToNextSet();
-        });
-        return;
-      }
-      setState(() => _elapsed = elapsed);
-    });
-    _load();
+    if (ref.read(autopilotProvider) != null) {
+      _loading = false;
+    } else {
+      _load();
+    }
   }
 
   Future<void> _load() async {
@@ -90,77 +41,71 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen>
     if (!mounted) {
       return;
     }
-    final steps = <_Step>[];
-    if (form != null) {
-      for (final exercise in form.exercises) {
-        if (exercise.exercise.kind != ExerciseKind.strength) {
-          continue;
-        }
-        for (var index = 0; index < exercise.strengthSets.length; index++) {
-          final set = exercise.strengthSets[index];
-          steps.add(
-            _Step(
-              exercise: exercise.exercise,
-              setIndex: index,
-              setCount: exercise.sets,
-              placeholderKg: set.placeholderKg,
-              placeholderReps: set.placeholderReps,
-              restSeconds: exercise.restSeconds,
-              targetReps: exercise.targetReps,
-              done: set.done,
-              weight: set.loggedKg,
-              reps: set.loggedReps,
-            ),
-          );
-        }
-      }
-    }
+    final empty = form != null && AutopilotSession.stepsFor(form).isEmpty;
     setState(() {
-      _form = form;
+      _preview = form != null && !empty ? form : null;
       _unavailable = form == null ? home.today : null;
-      _steps.addAll(steps);
+      _empty = empty;
       _loading = false;
-      if (steps.isEmpty && form != null) {
-        _phase = _Phase.finished;
-      }
     });
   }
 
-  @override
-  void dispose() {
-    _ticker.dispose();
-    super.dispose();
-  }
+  AutopilotController get _controller => ref.read(autopilotProvider.notifier);
 
-  void _next() {
-    final step = _steps[_index];
-    _elapsed = Duration.zero;
-    _budget = Duration(seconds: step.restSeconds);
-    setState(() => _phase = _Phase.rest);
-    _ticker.stop();
-    _ticker.start();
-  }
-
-  void _addRest(int seconds) {
-    setState(() => _budget += Duration(seconds: seconds));
-  }
-
-  void _skipRest() {
-    _ticker.stop();
-    setState(_goToNextSet);
-  }
-
-  void _goToNextSet() {
-    if (_index < _steps.length - 1) {
-      _index += 1;
-      _phase = _Phase.perform;
-      _error = null;
-    } else {
-      _phase = _Phase.finished;
+  void _start() {
+    final form = _preview;
+    if (form == null) {
+      return;
     }
+    _controller.begin(form, routineId: widget.routineId);
+    setState(() => _preview = null);
   }
 
-  Future<void> _edit(LogFormData form, _Step step) async {
+  Widget _overview(LogFormData form) {
+    final theme = Theme.of(context);
+    final s = context.s;
+    final steps = AutopilotSession.stepsFor(form);
+    final exercises = summaryGroups(steps).length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+            children: [
+              Text(
+                s.workoutName(form.workoutName),
+                style: theme.textTheme.headlineSmall,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                s.workoutOverview(exercises, steps.length),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 16),
+              AutopilotSummary(steps: steps),
+            ],
+          ),
+        ),
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+            child: FilledButton.icon(
+              key: const Key('autopilot-start'),
+              onPressed: _start,
+              icon: const Icon(Icons.play_arrow),
+              label: Text(s.text('Start')),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _edit(AutopilotStep step) async {
     final edited = await editStrengthSet(
       context,
       weightKg: step.displayKg,
@@ -169,142 +114,160 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen>
     if (!mounted || edited == null) {
       return;
     }
-    setState(() {
-      step.weight = edited.weightKg;
-      step.reps = edited.reps;
-      step.edited = true;
-      _error = null;
-    });
-    if (step.done) {
-      await _persist(form, step);
-    }
+    await _controller.editSet(step, edited.weightKg, edited.reps);
   }
 
-  Future<void> _toggle(LogFormData form, _Step step) async {
-    if (step.done) {
-      await ref.mutate(
-        (repository) => repository.clearStrengthSet(
-          routineId: form.routineId,
-          loggedOn: form.day,
-          exercise: step.exercise,
-          setIndex: step.setIndex,
-        ),
-      );
-      if (!mounted) {
-        return;
-      }
-      setState(() {
-        step.done = false;
-        _error = null;
-      });
+  Future<void> _end() async {
+    final s = context.s;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(s.text('End workout?')),
+        content: Text(s.text('Sets you logged stay saved.')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(s.text('Cancel')),
+          ),
+          TextButton(
+            key: const Key('autopilot-end-confirm'),
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(s.text('End')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) {
       return;
     }
-    await _persist(form, step);
+    _controller.end();
+    _leave();
   }
 
-  Future<void> _persist(LogFormData form, _Step step) async {
-    try {
-      await ref.mutate(
-        (repository) => repository.saveStrengthSet(
-          routineId: form.routineId,
-          loggedOn: form.day,
-          workoutId: form.workoutId,
-          trainingSlotId: form.trainingSlotId,
-          exercise: step.exercise,
-          targetReps: step.targetReps,
-          setIndex: step.setIndex,
-          weightKg: step.displayKg,
-          reps: step.displayReps,
-        ),
-      );
-    } on ArgumentError catch (error) {
-      if (!mounted) {
-        return;
-      }
-      setState(() => _error = context.s.errorMessage(error));
-      return;
+  void _finish() {
+    _controller.end();
+    _leave();
+  }
+
+  void _leave() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/');
     }
-    if (!mounted) {
-      return;
-    }
-    setState(() {
-      step.done = true;
-      step.weight ??= step.placeholderKg;
-      step.reps ??= step.placeholderReps;
-      _error = null;
-    });
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) {
-      return const SizedBox.shrink();
-    }
-    final form = _form;
+    final session = ref.watch(autopilotProvider);
     final s = context.s;
-    if (form == null) {
-      return Center(child: Text(s.todayMessage(_unavailable)));
-    }
-    if (_steps.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(
-            s.text(
-              'Autopilot is for strength sets. Intervals stay on the log.',
+    if (session == null) {
+      if (_loading) {
+        return const SizedBox.shrink();
+      }
+      final preview = _preview;
+      if (preview != null) {
+        return _overview(preview);
+      }
+      if (_empty) {
+        return Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              s.text(
+                'Autopilot is for strength sets. Intervals stay on the log.',
+              ),
+              textAlign: TextAlign.center,
             ),
-            textAlign: TextAlign.center,
           ),
-        ),
-      );
+        );
+      }
+      return Center(child: Text(s.todayMessage(_unavailable)));
     }
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final current = _steps[_index.clamp(0, _steps.length - 1)];
-    final done = _steps.where((step) => step.done).length;
+    final steps = session.steps;
+    final phase = session.phase;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+          padding: const EdgeInsets.fromLTRB(20, 4, 8, 0),
           child: Row(
             children: [
               Expanded(
                 child: Text(
-                  s.workoutName(form.workoutName),
+                  s.workoutName(session.form.workoutName),
                   style: theme.textTheme.titleMedium,
                 ),
               ),
               Text(
-                '$done/${_steps.length}',
+                '${session.doneCount}/${steps.length}',
                 style: theme.textTheme.labelLarge?.copyWith(
                   color: scheme.onSurfaceVariant,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
+              IconButton(
+                key: const Key('autopilot-summary'),
+                tooltip: s.text('Summary'),
+                onPressed: () => showAutopilotSummary(context),
+                icon: const Icon(Icons.view_list_outlined),
+              ),
+              IconButton(
+                key: const Key('autopilot-end'),
+                tooltip: s.text('End workout'),
+                onPressed: _end,
+                icon: const Icon(Icons.close),
+              ),
             ],
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 0),
           child: Row(
             children: [
-              for (var index = 0; index < _steps.length; index++) ...[
+              IconButton(
+                key: const Key('autopilot-prev'),
+                tooltip: s.text('Previous set'),
+                onPressed: (session.viewIndex ?? session.liveIndex) > 0
+                    ? _controller.viewPrevious
+                    : null,
+                icon: const Icon(Icons.chevron_left),
+              ),
+              for (var index = 0; index < steps.length; index++) ...[
                 if (index > 0) const SizedBox(width: 3),
                 Expanded(
-                  child: Container(
-                    height: 4,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(2),
-                      color: _steps[index].done
-                          ? scheme.primary
-                          : index == _index && _phase == _Phase.perform
-                          ? scheme.primary.withValues(alpha: 0.4)
-                          : scheme.surfaceContainerHighest,
+                  child: GestureDetector(
+                    key: Key('autopilot-progress-$index'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _controller.viewStep(index),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Container(
+                        height: index == session.viewIndex ? 8 : 4,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(2),
+                          color: steps[index].done
+                              ? scheme.primary
+                              : index == session.index &&
+                                    phase == AutopilotPhase.perform
+                              ? scheme.primary.withValues(alpha: 0.4)
+                              : scheme.surfaceContainerHighest,
+                        ),
+                      ),
                     ),
                   ),
                 ),
               ],
+              IconButton(
+                key: const Key('autopilot-forward'),
+                tooltip: s.text('Next set'),
+                onPressed: session.viewIndex == null
+                    ? null
+                    : _controller.viewNext,
+                icon: const Icon(Icons.chevron_right),
+              ),
             ],
           ),
         ),
@@ -312,35 +275,63 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen>
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
             children: [
-              if (_phase == _Phase.perform)
-                ..._perform(current)
+              if (session.viewIndex != null)
+                ..._review(session, session.steps[session.viewIndex!])
+              else if (phase == AutopilotPhase.perform)
+                ..._perform(session.current)
               else
-                ..._confirm(form),
-              if (_error != null) ...[
+                ..._confirm(session),
+              if (session.error != null) ...[
                 const SizedBox(height: 12),
-                Text(s.text(_error!), style: TextStyle(color: scheme.error)),
+                Text(
+                  s.errorMessage(session.error!),
+                  style: TextStyle(color: scheme.error),
+                ),
               ],
             ],
           ),
         ),
-        if (_phase == _Phase.perform || _phase == _Phase.finished)
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-              child: _phase == _Phase.perform
-                  ? FilledButton(onPressed: _next, child: Text(s.text('Next')))
-                  : FilledButton(
-                      onPressed: () => context.pop(),
-                      child: Text(s.text('Done')),
-                    ),
-            ),
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+            child: switch (phase) {
+              _ when session.viewIndex != null => FilledButton.tonalIcon(
+                key: const Key('autopilot-back-live'),
+                onPressed: _controller.backToLive,
+                icon: const Icon(Icons.my_location),
+                label: Text(s.text('Back to the current set')),
+              ),
+              AutopilotPhase.perform => FilledButton(
+                onPressed: _controller.finishSet,
+                child: Text(s.text('Next')),
+              ),
+              AutopilotPhase.rest when !session.restOver => FilledButton.tonal(
+                onPressed: _controller.skipRest,
+                child: Text(s.text('Skip')),
+              ),
+              AutopilotPhase.rest => FilledButton.icon(
+                key: const Key('autopilot-next-set'),
+                onPressed: _controller.goToNextSet,
+                icon: const Icon(Icons.arrow_forward),
+                label: Text(
+                  s.text(
+                    session.upcoming == null ? 'Finish workout' : 'Next set',
+                  ),
+                ),
+              ),
+              AutopilotPhase.finished => FilledButton(
+                onPressed: _finish,
+                child: Text(s.text('Done')),
+              ),
+            },
           ),
+        ),
       ],
     );
   }
 
-  List<Widget> _perform(_Step step) {
+  List<Widget> _perform(AutopilotStep step) {
     final theme = Theme.of(context);
     final s = context.s;
     return [
@@ -352,7 +343,11 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen>
       ),
       const SizedBox(height: 8),
       Text(
-        s.setOf(step.setIndex + 1, step.setCount),
+        s.plannedSetOf(
+          warmup: step.warmup,
+          number: step.number,
+          total: step.setCount,
+        ),
         textAlign: TextAlign.center,
         style: theme.textTheme.titleLarge?.copyWith(
           color: theme.colorScheme.primary,
@@ -360,7 +355,11 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen>
       ),
       const SizedBox(height: 32),
       Text(
-        strengthSetLabel(step.placeholderKg, step.placeholderReps),
+        strengthSetLabel(
+          step.displayKg,
+          step.displayReps,
+          repsMax: step.edited ? null : step.placeholderRepsMax,
+        ),
         textAlign: TextAlign.center,
         style: theme.textTheme.displaySmall?.copyWith(
           fontWeight: FontWeight.w500,
@@ -370,22 +369,85 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen>
     ];
   }
 
-  List<Widget> _confirm(LogFormData form) {
+  /// A set the lifter moved to with the arrows: done sets can be fixed,
+  /// later ones adjusted before they come up.
+  List<Widget> _review(AutopilotSession session, AutopilotStep step) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final s = context.s;
-    final confirming = _steps[_index.clamp(0, _steps.length - 1)];
-    final upcoming = _phase == _Phase.rest && _index < _steps.length - 1
-        ? _steps[_index + 1]
-        : null;
-    final remaining = _budget - _elapsed;
+    final resting = session.phase == AutopilotPhase.rest;
     return [
-      if (_phase == _Phase.rest) ...[
+      if (resting)
+        Align(
+          child: Chip(
+            key: const Key('autopilot-review-rest'),
+            avatar: Icon(
+              session.restOver ? Icons.alarm_on : Icons.timer_outlined,
+              size: 18,
+            ),
+            label: Text(
+              session.restOver
+                  ? '${s.text('Rest over')} · +${formatRestClock(session.restOvertime, roundUp: false)}'
+                  : '${s.text('Rest')} · ${formatRestClock(session.restRemaining)}',
+            ),
+          ),
+        ),
+      const SizedBox(height: 24),
+      Text(
+        s.exerciseName(step.exercise),
+        textAlign: TextAlign.center,
+        style: theme.textTheme.headlineSmall,
+      ),
+      const SizedBox(height: 6),
+      Text(
+        s.setOf(step.setIndex + 1, step.setCount),
+        textAlign: TextAlign.center,
+        style: theme.textTheme.titleMedium?.copyWith(color: scheme.primary),
+      ),
+      const SizedBox(height: 12),
+      Align(
+        child: step.done
+            ? Chip(
+                key: const Key('autopilot-review-done'),
+                avatar: Icon(Icons.check_circle, color: scheme.primary),
+                label: Text(s.text('Completed')),
+              )
+            : Chip(
+                key: const Key('autopilot-review-pending'),
+                avatar: Icon(Icons.circle_outlined, color: scheme.outline),
+                label: Text(s.text('Not done yet')),
+              ),
+      ),
+      const SizedBox(height: 20),
+      StrengthSetRow(
+        exerciseKey: step.exercise.storageKey,
+        setIndex: step.setIndex,
+        label: strengthSetLabel(step.displayKg, step.displayReps),
+        placeholder: !step.edited && !step.done,
+        done: step.done,
+        onEdit: () => _edit(step),
+        onToggle: () => _controller.toggleSet(step),
+      ),
+    ];
+  }
+
+  List<Widget> _confirm(AutopilotSession session) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final s = context.s;
+    final resting = session.phase == AutopilotPhase.rest;
+    final confirming = session.current;
+    final upcoming = resting ? session.upcoming : null;
+    final budget = session.restBudget;
+    final remaining = session.restRemaining;
+    final over = session.restOver;
+    return [
+      if (resting) ...[
         Text(
-          s.text('Rest'),
+          s.text(over ? 'Rest over' : 'Rest'),
           textAlign: TextAlign.center,
           style: theme.textTheme.titleMedium?.copyWith(
-            color: scheme.primary,
+            color: over ? scheme.tertiary : scheme.primary,
             letterSpacing: 1.2,
           ),
         ),
@@ -398,26 +460,30 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen>
               fit: StackFit.expand,
               children: [
                 CircularProgressIndicator(
-                  value: _budget.inMilliseconds == 0
+                  value: over || budget.inMilliseconds == 0
                       ? 0
-                      : (remaining.inMilliseconds / _budget.inMilliseconds)
+                      : (remaining.inMilliseconds / budget.inMilliseconds)
                             .clamp(0.0, 1.0),
                   strokeWidth: 12,
                   strokeCap: StrokeCap.round,
+                  color: over ? scheme.tertiary : null,
                   backgroundColor: scheme.surfaceContainerHighest,
                 ),
                 Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
-                      _clock(remaining),
+                      over
+                          ? '+${formatRestClock(session.restOvertime, roundUp: false)}'
+                          : formatRestClock(remaining),
+                      key: const Key('autopilot-rest-clock'),
                       style: theme.textTheme.displayMedium?.copyWith(
                         fontWeight: FontWeight.w500,
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                     Text(
-                      s.restOf(_clock(_budget)),
+                      s.restOf(formatRestClock(budget)),
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
@@ -429,19 +495,23 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen>
           ),
         ),
         const SizedBox(height: 24),
-        Row(
-          children: [
-            for (final extra in const [5, 10, 30]) ...[
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () => _addRest(extra),
-                  child: Text('+$extra'),
+        for (final sign in const [-1, 1]) ...[
+          if (sign == 1) const SizedBox(height: 10),
+          Row(
+            children: [
+              for (final extra in const [5, 10, 30]) ...[
+                Expanded(
+                  child: OutlinedButton(
+                    key: Key('rest-${sign < 0 ? 'minus' : 'plus'}-$extra'),
+                    onPressed: () => _controller.addRest(sign * extra),
+                    child: Text(sign < 0 ? '−$extra' : '+$extra'),
+                  ),
                 ),
-              ),
-              if (extra != 30) const SizedBox(width: 10),
+                if (extra != 30) const SizedBox(width: 10),
+              ],
             ],
-          ],
-        ),
+          ),
+        ],
         const SizedBox(height: 28),
       ] else ...[
         Text(
@@ -462,7 +532,11 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen>
               ),
             ),
             Text(
-              s.setOf(confirming.setIndex + 1, confirming.setCount),
+              s.plannedSetOf(
+                warmup: confirming.warmup,
+                number: confirming.number,
+                total: confirming.setCount,
+              ),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: scheme.onSurfaceVariant,
               ),
@@ -476,61 +550,136 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen>
         setIndex: confirming.setIndex,
         label: strengthSetLabel(confirming.displayKg, confirming.displayReps),
         placeholder: !confirming.edited && !confirming.done,
+        suggested: confirming.overridden
+            ? strengthSetLabel(
+                confirming.placeholderKg,
+                confirming.placeholderReps,
+              )
+            : null,
         done: confirming.done,
-        onEdit: () => _edit(form, confirming),
-        onToggle: () => _toggle(form, confirming),
+        onEdit: () => _edit(confirming),
+        onToggle: () => _controller.toggleSet(confirming),
       ),
-      if (_phase == _Phase.rest) ...[
-        const SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(
-              child: upcoming == null
-                  ? const SizedBox.shrink()
-                  : Padding(
-                      padding: const EdgeInsets.only(left: 4),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+      if (resting) ...[
+        const SizedBox(height: 20),
+        _UpNextCard(current: confirming, upcoming: upcoming),
+      ],
+    ];
+  }
+}
+
+/// What comes after the rest: the next exercise, set and target, or the
+/// end of the workout.
+class _UpNextCard extends StatelessWidget {
+  const _UpNextCard({required this.current, required this.upcoming});
+
+  final AutopilotStep current;
+  final AutopilotStep? upcoming;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final s = context.s;
+    final next = upcoming;
+    final switching =
+        next != null && next.exercise.storageKey != current.exercise.storageKey;
+    return Container(
+      key: const Key('autopilot-up-next'),
+      padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
+      decoration: BoxDecoration(
+        color: switching
+            ? scheme.secondaryContainer
+            : scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: next == null
+          ? Row(
+              children: [
+                Icon(Icons.flag_outlined, color: scheme.primary),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    s.text('That was the last set. The workout ends here.'),
+                    style: theme.textTheme.bodyLarge,
+                  ),
+                ),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        s.text('Up next'),
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                    if (switching)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
-                            s.text('Up next'),
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
+                          Icon(
+                            Icons.swap_horiz,
+                            size: 18,
+                            color: scheme.onSecondaryContainer,
                           ),
+                          const SizedBox(width: 4),
                           Text(
-                            s.upNext(
-                              s.exerciseName(upcoming.exercise),
-                              upcoming.setIndex + 1,
-                              strengthSetLabel(
-                                upcoming.placeholderKg,
-                                upcoming.placeholderReps,
-                              ),
-                            ),
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w500,
+                            s.text('New exercise'),
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              color: scheme.onSecondaryContainer,
                             ),
                           ),
                         ],
                       ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  s.exerciseName(next.exercise),
+                  style: theme.textTheme.titleLarge,
+                ),
+                const SizedBox(height: 2),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        s.plannedSetOf(
+                          warmup: next.warmup,
+                          number: next.number,
+                          total: next.setCount,
+                        ),
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
                     ),
+                    Text(
+                      strengthSetLabel(next.displayKg, next.displayReps),
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
-            const SizedBox(width: 12),
-            FilledButton.tonal(
-              style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
-              onPressed: _skipRest,
-              child: Text(s.text('Skip')),
-            ),
-          ],
-        ),
-      ],
-    ];
+    );
   }
+}
 
-  String _clock(Duration remaining) {
-    final seconds = remaining.isNegative ? 0 : remaining.inSeconds;
-    final minutes = seconds ~/ 60;
-    final rest = (seconds % 60).toString().padLeft(2, '0');
-    return '$minutes:$rest';
-  }
+/// [remaining] as `m:ss`, rounded up unless [roundUp] is false. Zero once
+/// negative.
+String formatRestClock(Duration remaining, {bool roundUp = true}) {
+  final millis = remaining.isNegative ? 0 : remaining.inMilliseconds;
+  final seconds = roundUp ? (millis + 999) ~/ 1000 : millis ~/ 1000;
+  final minutes = seconds ~/ 60;
+  final rest = (seconds % 60).toString().padLeft(2, '0');
+  return '$minutes:$rest';
 }

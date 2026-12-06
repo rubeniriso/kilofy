@@ -1,10 +1,69 @@
 import 'package:gym_app/domain/exercise.dart';
+import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/domain/routine_kind.dart';
 import 'package:gym_app/domain/schedule.dart';
 import 'package:gym_app/domain/skipped.dart';
 
 /// Rest between strength sets when an exercise does not override it.
 const defaultRestSeconds = 90;
+
+/// Rest after the last set of an exercise, before the next exercise.
+const defaultExerciseRestSeconds = 120;
+
+/// `8` for a fixed count, `8–12` for a range.
+String repsLabel(int reps, int? repsMax) {
+  if (repsMax == null || repsMax <= reps) {
+    return '$reps';
+  }
+  return '$reps–$repsMax';
+}
+
+/// One planned strength set. Warm-ups come before the working sets and do
+/// not count for progression or volume.
+class PlannedSet {
+  const PlannedSet({
+    required this.reps,
+    this.repsMax,
+    this.weightKg,
+    this.warmup = false,
+  });
+
+  /// Bottom of the rep range, or the fixed rep count.
+  final int reps;
+
+  /// Top of the rep range. Null is a fixed rep count.
+  final int? repsMax;
+  final double? weightKg;
+  final bool warmup;
+
+  int get topReps => repsMax != null && repsMax! > reps ? repsMax! : reps;
+  bool get isRange => repsMax != null && repsMax! > reps;
+
+  PlannedSet copyWith({
+    int? reps,
+    int? Function()? repsMax,
+    double? Function()? weightKg,
+    bool? warmup,
+  }) {
+    return PlannedSet(
+      reps: reps ?? this.reps,
+      repsMax: repsMax == null ? this.repsMax : repsMax(),
+      weightKg: weightKg == null ? this.weightKg : weightKg(),
+      warmup: warmup ?? this.warmup,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is PlannedSet &&
+      other.reps == reps &&
+      other.repsMax == repsMax &&
+      other.weightKg == weightKg &&
+      other.warmup == warmup;
+
+  @override
+  int get hashCode => Object.hash(reps, repsMax, weightKg, warmup);
+}
 
 /// Added after a finished session when an exercise does not override it.
 const standardIncrement = WeightIncrement(
@@ -166,6 +225,9 @@ class RoutineDetails {
     required this.kind,
     this.increment = standardIncrement,
     this.restSeconds = defaultRestSeconds,
+    this.exerciseRestSeconds = defaultExerciseRestSeconds,
+    this.progressionMode = ProgressionMode.linearWeight,
+    this.volume = const VolumeSettings(),
     required this.days,
     required this.workouts,
     required this.startWeightsKg,
@@ -180,7 +242,18 @@ class RoutineDetails {
   final DateTime? anchorMonday;
   final RoutineKind kind;
   final WeightIncrement increment;
+
+  /// Rest between sets of one exercise.
   final int restSeconds;
+
+  /// Rest between one exercise and the next.
+  final int exerciseRestSeconds;
+
+  /// How lifts move forward. Independent of [kind].
+  final ProgressionMode progressionMode;
+
+  /// Used when [progressionMode] is linear volume.
+  final VolumeSettings volume;
   final List<WeekdayRow> days;
   final List<WorkoutSummary> workouts;
   final Map<Exercise, double> startWeightsKg;
@@ -221,20 +294,36 @@ class WorkoutExerciseDetails {
     required this.sets,
     required this.reps,
     required this.position,
+    this.repsMax,
     this.targetWeightKg,
     this.targetDurationSeconds,
     this.targetSpeedKmh,
     this.restSeconds,
     this.increment,
+    this.volumeStep,
     this.intervals = const [],
+    this.customSets = const [],
   });
 
   final int id;
   final Exercise exercise;
+
+  /// Working sets. Warm-ups are not counted.
   final int sets;
+
+  /// Reps of the working sets, or the bottom of their range.
   final int reps;
+
+  /// Top of the rep range. Null is a fixed rep count.
+  final int? repsMax;
   final int position;
+
+  /// Weight of the last working set. Progression moves it.
   final double? targetWeightKg;
+
+  /// Sets planned one by one. Empty repeats [sets] × [reps] at
+  /// [targetWeightKg] with no warm-ups.
+  final List<PlannedSet> customSets;
 
   /// Jogging length in seconds.
   final int? targetDurationSeconds;
@@ -245,7 +334,25 @@ class WorkoutExerciseDetails {
 
   /// Null uses the routine increment.
   final WeightIncrement? increment;
+
+  /// Null uses the routine volume step.
+  final int? volumeStep;
   final List<LoggedInterval> intervals;
+
+  bool get hasCustomSets => customSets.isNotEmpty;
+
+  /// Every strength set in order, warm-ups first.
+  List<PlannedSet> get plannedSets {
+    if (customSets.isNotEmpty) {
+      return customSets;
+    }
+    return [
+      for (var index = 0; index < sets; index++)
+        PlannedSet(reps: reps, repsMax: repsMax, weightKg: targetWeightKg),
+    ];
+  }
+
+  int get warmupCount => customSets.where((set) => set.warmup).length;
 }
 
 class WorkoutDetails {
@@ -254,12 +361,18 @@ class WorkoutDetails {
     required this.routineId,
     required this.name,
     required this.exercises,
+    this.setRestSeconds,
+    this.exerciseRestSeconds,
   });
 
   final int id;
   final int routineId;
   final String name;
   final List<WorkoutExerciseDetails> exercises;
+
+  /// Override the routine rests. Null uses the routine.
+  final int? setRestSeconds;
+  final int? exerciseRestSeconds;
 }
 
 class PrescribedExercise {
@@ -268,18 +381,37 @@ class PrescribedExercise {
     required this.sets,
     required this.reps,
     required this.weightKg,
+    this.repsMax,
     this.targetDurationSeconds,
     this.targetSpeedKmh,
     this.restSeconds = defaultRestSeconds,
+    this.exerciseRestSeconds = defaultExerciseRestSeconds,
     this.intervals = const [],
     this.previousKg,
     this.previousReps,
-  });
+    this.plannedSets = const [],
+    int? planReps,
+  }) : planReps = planReps ?? reps;
 
   final Exercise exercise;
+
+  /// Working sets. Warm-ups are not counted.
   final int sets;
+
+  /// Reps to do this session. Progression may move them off the plan.
   final int reps;
+  final int? repsMax;
+
+  /// Weight of the last working set for today, after progression.
+
+  /// Reps written in the workout. Logs are keyed by these, so a 4-rep and an
+  /// 8-rep stream of one lift stay apart even when progression adds reps.
+  final int planReps;
   final double? weightKg;
+
+  /// Every strength set for today, warm-ups first, with today's weights.
+  /// Empty for cardio.
+  final List<PlannedSet> plannedSets;
 
   /// Weight and rep total of the previous logged session of this lift.
   /// Null when there is none or the exercise is cardio.
@@ -292,7 +424,12 @@ class PrescribedExercise {
 
   /// Rest after a set of this exercise. Already resolved from the routine.
   final int restSeconds;
+
+  /// Rest after the last set, before the next exercise. Already resolved.
+  final int exerciseRestSeconds;
   final List<LoggedInterval> intervals;
+
+  int get warmupCount => plannedSets.where((set) => set.warmup).length;
 }
 
 class ProgressPoint {
@@ -452,14 +589,22 @@ class LoggedLift {
     required this.reps,
     this.targetReps,
     this.setWeights,
+    this.warmupCount = 0,
     this.speedKmh,
     this.durationSeconds,
     this.intervals = const [],
   });
 
   final Exercise exercise;
+
+  /// Weight of the last working set.
   final double weightKg;
+
+  /// Reps of every set, warm-ups first.
   final List<int> reps;
+
+  /// How many of the first [reps] are warm-ups.
+  final int warmupCount;
 
   /// One weight per set. Null entries fall back to [weightKg].
   final List<double?>? setWeights;
@@ -485,6 +630,8 @@ class LogExerciseSeed {
     this.completed,
     this.strengthSets = const [],
     this.restSeconds = defaultRestSeconds,
+    this.exerciseRestSeconds = defaultExerciseRestSeconds,
+    this.repsMax,
     this.previousKg,
     this.previousReps,
   });
@@ -497,8 +644,13 @@ class LogExerciseSeed {
 
   /// Logged in place of [exercise] for this session only.
   final Exercise? substitute;
+
+  /// Working sets. Warm-ups are not counted.
   final int sets;
   final int targetReps;
+
+  /// Top of the rep range. Null is a fixed rep count.
+  final int? repsMax;
   final double? weightKg;
   final List<int> reps;
   final double? speedKmh;
@@ -510,21 +662,32 @@ class LogExerciseSeed {
   /// A sprint already logged today. Null until the timer has been run.
   final List<LoggedInterval>? completed;
 
-  /// Planned strength sets. Empty for cardio.
+  /// Planned strength sets, warm-ups first. Empty for cardio.
   final List<StrengthSet> strengthSets;
   final int restSeconds;
+
+  /// Rest after the last set, before the next exercise.
+  final int exerciseRestSeconds;
+
+  int get warmupCount => strengthSets.where((set) => set.warmup).length;
 }
 
 class StrengthSet {
   const StrengthSet({
     required this.placeholderKg,
     required this.placeholderReps,
+    this.placeholderRepsMax,
+    this.warmup = false,
     this.loggedKg,
     this.loggedReps,
   });
 
   final double placeholderKg;
   final int placeholderReps;
+
+  /// Top of the planned rep range. Null is a fixed rep count.
+  final int? placeholderRepsMax;
+  final bool warmup;
   final double? loggedKg;
   final int? loggedReps;
 

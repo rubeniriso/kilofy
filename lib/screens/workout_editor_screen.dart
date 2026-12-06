@@ -10,6 +10,7 @@ import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/domain/sprint.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/providers.dart';
+import 'package:gym_app/theme.dart';
 import 'package:gym_app/widgets/database_view.dart';
 import 'package:gym_app/widgets/duration_picker.dart';
 import 'package:gym_app/widgets/exercise_creator.dart';
@@ -17,6 +18,7 @@ import 'package:gym_app/widgets/exercise_picker.dart';
 import 'package:gym_app/widgets/exercise_target_sheet.dart';
 import 'package:gym_app/widgets/gym_icons.dart';
 import 'package:gym_app/widgets/increment_picker.dart';
+import 'package:gym_app/widgets/planned_set_editor.dart';
 
 class WorkoutEditorScreen extends ConsumerStatefulWidget {
   const WorkoutEditorScreen({super.key, required this.workoutId});
@@ -75,6 +77,17 @@ class _WorkoutEditorScreenState extends ConsumerState<WorkoutEditorScreen> {
       value: details,
       builder: (context, workout) {
         _ensureName(workout.name);
+        final routine = ref
+            .watch(routineDetailsProvider(workout.routineId))
+            .value;
+        final routineSetRest = routine?.restSeconds ?? defaultRestSeconds;
+        final routineExerciseRest =
+            routine?.exerciseRestSeconds ?? defaultExerciseRestSeconds;
+        final setRest = workout.setRestSeconds ?? routineSetRest;
+        final exerciseRest = workout.exerciseRestSeconds ?? routineExerciseRest;
+        final volume = routine?.progressionMode == ProgressionMode.linearVolume
+            ? routine!.volume
+            : null;
         final used = {
           for (final exercise in workout.exercises) exercise.exercise,
         };
@@ -101,6 +114,22 @@ class _WorkoutEditorScreenState extends ConsumerState<WorkoutEditorScreen> {
                 onSubmitted: (_) => _saveName(),
               ),
               const SizedBox(height: 16),
+              _RestDefaults(
+                setRestSeconds: workout.setRestSeconds,
+                exerciseRestSeconds: workout.exerciseRestSeconds,
+                routineSetRestSeconds: routineSetRest,
+                routineExerciseRestSeconds: routineExerciseRest,
+                onChanged: (setSeconds, exerciseSeconds) {
+                  ref.mutate(
+                    (repository) => repository.setWorkoutRests(
+                      workout.id,
+                      setRestSeconds: setSeconds,
+                      exerciseRestSeconds: exerciseSeconds,
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 16),
               if (workout.exercises.isEmpty)
                 Text(
                   context.s.text('Add an exercise.'),
@@ -108,36 +137,47 @@ class _WorkoutEditorScreenState extends ConsumerState<WorkoutEditorScreen> {
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
-              for (final exercise in workout.exercises)
-                _ExerciseRow(
-                  key: ValueKey(exercise.id),
-                  exercise: exercise,
-                  onVolume: (sets, reps) {
-                    ref.mutate(
-                      (repository) => repository.updateExercise(
-                        id: exercise.id,
-                        sets: sets,
-                        reps: reps,
-                      ),
-                    );
-                  },
-                  onWeight: (weight) {
-                    ref.mutate(
-                      (repository) => repository.updateExercise(
-                        id: exercise.id,
-                        sets: exercise.sets,
-                        reps: exercise.reps,
-                        targetWeightKg: weight,
-                        saveWeight: true,
-                      ),
-                    );
+              for (
+                var index = 0;
+                index < workout.exercises.length;
+                index++
+              ) ...[
+                if (index > 0)
+                  _RestDivider(
+                    key: Key('exercise-rest-$index'),
+                    seconds: exerciseRest,
+                    label: context.s.text('Rest between exercises'),
+                  ),
+                _ExerciseCapsule(
+                  key: ValueKey(workout.exercises[index].id),
+                  number: index + 1,
+                  exercise: workout.exercises[index],
+                  setRestSeconds:
+                      workout.exercises[index].restSeconds ?? setRest,
+                  onSets: (sets) async {
+                    try {
+                      await ref.mutate(
+                        (repository) => repository.setExerciseSets(
+                          id: workout.exercises[index].id,
+                          sets: sets,
+                        ),
+                      );
+                    } on ArgumentError catch (error) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(context.s.errorMessage(error)),
+                          ),
+                        );
+                      }
+                    }
                   },
                   onRest: (seconds) {
                     ref.mutate(
                       (repository) => repository.updateExercise(
-                        id: exercise.id,
-                        sets: exercise.sets,
-                        reps: exercise.reps,
+                        id: workout.exercises[index].id,
+                        sets: workout.exercises[index].sets,
+                        reps: workout.exercises[index].reps,
                         restSeconds: seconds,
                         saveRest: true,
                       ),
@@ -146,9 +186,9 @@ class _WorkoutEditorScreenState extends ConsumerState<WorkoutEditorScreen> {
                   onIncrement: (increment) {
                     ref.mutate(
                       (repository) => repository.updateExercise(
-                        id: exercise.id,
-                        sets: exercise.sets,
-                        reps: exercise.reps,
+                        id: workout.exercises[index].id,
+                        sets: workout.exercises[index].sets,
+                        reps: workout.exercises[index].reps,
                         increment: increment,
                         saveIncrement: true,
                       ),
@@ -157,9 +197,9 @@ class _WorkoutEditorScreenState extends ConsumerState<WorkoutEditorScreen> {
                   onJog: (durationSeconds, speed) {
                     ref.mutate(
                       (repository) => repository.updateExercise(
-                        id: exercise.id,
-                        sets: exercise.sets,
-                        reps: exercise.reps,
+                        id: workout.exercises[index].id,
+                        sets: workout.exercises[index].sets,
+                        reps: workout.exercises[index].reps,
                         targetDurationSeconds: durationSeconds,
                         targetSpeedKmh: speed,
                         saveJog: true,
@@ -169,17 +209,29 @@ class _WorkoutEditorScreenState extends ConsumerState<WorkoutEditorScreen> {
                   onIntervals: (intervals) {
                     ref.mutate(
                       (repository) => repository.replaceSprintIntervals(
-                        id: exercise.id,
+                        id: workout.exercises[index].id,
                         intervals: intervals,
                       ),
                     );
                   },
                   onRemove: () {
                     ref.mutate(
-                      (repository) => repository.removeExercise(exercise.id),
+                      (repository) => repository.removeExercise(
+                        workout.exercises[index].id,
+                      ),
+                    );
+                  },
+                  routineVolumeStep: volume?.step,
+                  onVolumeStep: (step) {
+                    ref.mutate(
+                      (repository) => repository.setExerciseVolumeStep(
+                        workout.exercises[index].id,
+                        step,
+                      ),
                     );
                   },
                 ),
+              ],
               const SizedBox(height: 8),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -261,6 +313,7 @@ class _WorkoutEditorScreenState extends ConsumerState<WorkoutEditorScreen> {
         exercise: picked,
         sets: targets.sets,
         reps: targets.reps,
+        repsMax: targets.repsMax,
         targetWeightKg: targets.weightKg,
         targetDurationSeconds: targets.durationSeconds,
         targetSpeedKmh: targets.speedKmh,
@@ -272,86 +325,75 @@ class _WorkoutEditorScreenState extends ConsumerState<WorkoutEditorScreen> {
   }
 }
 
-class _ExerciseRow extends StatefulWidget {
-  const _ExerciseRow({
+class _ExerciseCapsule extends StatefulWidget {
+  const _ExerciseCapsule({
     super.key,
+    required this.number,
     required this.exercise,
-    required this.onVolume,
-    required this.onWeight,
+    required this.setRestSeconds,
+    required this.onSets,
     required this.onRest,
     required this.onIncrement,
     required this.onJog,
     required this.onIntervals,
     required this.onRemove,
+    this.routineVolumeStep,
+    required this.onVolumeStep,
   });
 
+  final int number;
   final WorkoutExerciseDetails exercise;
-  final void Function(int sets, int reps) onVolume;
-  final ValueChanged<double> onWeight;
+
+  /// Rest between sets of this exercise, already resolved.
+  final int setRestSeconds;
+  final ValueChanged<List<PlannedSet>> onSets;
   final ValueChanged<int?> onRest;
   final ValueChanged<WeightIncrement?> onIncrement;
   final void Function(int durationSeconds, double speed) onJog;
   final ValueChanged<List<LoggedInterval>> onIntervals;
   final VoidCallback onRemove;
 
+  /// Routine volume step. Null when the routine does not progress volume.
+  final int? routineVolumeStep;
+  final ValueChanged<int?> onVolumeStep;
+
   @override
-  State<_ExerciseRow> createState() => _ExerciseRowState();
+  State<_ExerciseCapsule> createState() => _ExerciseCapsuleState();
 }
 
-class _ExerciseRowState extends State<_ExerciseRow> {
-  late final TextEditingController _weight;
+class _ExerciseCapsuleState extends State<_ExerciseCapsule> {
   late final TextEditingController _speed;
   var _duration = 0;
-  var _editing = false;
+  var _expanded = false;
   String? _error;
 
   @override
   void initState() {
     super.initState();
-    _weight = TextEditingController(text: _kg(widget.exercise.targetWeightKg));
     _duration = widget.exercise.targetDurationSeconds ?? 0;
     _speed = TextEditingController(text: _kg(widget.exercise.targetSpeedKmh));
   }
 
   @override
-  void didUpdateWidget(covariant _ExerciseRow oldWidget) {
+  void didUpdateWidget(covariant _ExerciseCapsule oldWidget) {
     super.didUpdateWidget(oldWidget);
-    _sync(_weight, _kg(widget.exercise.targetWeightKg));
-    _sync(_speed, _kg(widget.exercise.targetSpeedKmh));
+    final next = _kg(widget.exercise.targetSpeedKmh);
+    if (_speed.text != next) {
+      _speed.text = next;
+    }
     if (widget.exercise.targetDurationSeconds !=
         oldWidget.exercise.targetDurationSeconds) {
       _duration = widget.exercise.targetDurationSeconds ?? 0;
     }
   }
 
-  void _sync(TextEditingController controller, String next) {
-    if (controller.text != next) {
-      controller.text = next;
-    }
-  }
-
   @override
   void dispose() {
-    _weight.dispose();
     _speed.dispose();
     super.dispose();
   }
 
-  bool _saveWeight() {
-    final weight = tryParseKg(_weight.text);
-    if (weight == null) {
-      setState(() => _error = 'Enter a weight.');
-      return false;
-    }
-    setState(() => _error = null);
-    if (weight != widget.exercise.targetWeightKg) {
-      widget.onWeight(weight);
-    }
-    return true;
-  }
-
   void _saveRest(int? seconds) {
-    setState(() => _error = null);
     if (seconds == widget.exercise.restSeconds) {
       return;
     }
@@ -389,167 +431,521 @@ class _ExerciseRowState extends State<_ExerciseRow> {
     return true;
   }
 
-  void _toggleEdit() {
-    if (!_editing) {
-      setState(() {
-        _error = null;
-        _editing = true;
-      });
+  void _toggle() {
+    if (_expanded &&
+        widget.exercise.exercise.kind == ExerciseKind.jogging &&
+        !_saveJog()) {
       return;
     }
-    final saved = switch (widget.exercise.exercise.kind) {
-      ExerciseKind.strength => _saveWeight(),
-      ExerciseKind.jogging => _saveJog(),
-      ExerciseKind.sprinting => true,
-    };
-    if (!saved) {
+    setState(() {
+      _expanded = !_expanded;
+      _error = null;
+    });
+  }
+
+  Future<void> _editSet(int index) async {
+    final sets = [...widget.exercise.plannedSets];
+    final edited = await editPlannedSet(context, sets[index]);
+    if (edited == null || edited == sets[index]) {
       return;
     }
-    setState(() => _editing = false);
+    sets[index] = edited;
+    widget.onSets(sets);
+  }
+
+  void _removeSet(int index) {
+    final sets = [...widget.exercise.plannedSets]..removeAt(index);
+    widget.onSets(sets);
+  }
+
+  void _addSet() {
+    final sets = widget.exercise.plannedSets;
+    final last = sets.lastWhere((set) => !set.warmup);
+    widget.onSets([...sets, last]);
+  }
+
+  void _addWarmup() {
+    final sets = widget.exercise.plannedSets;
+    final first = sets.firstWhere((set) => !set.warmup);
+    final half = (first.weightKg ?? 0) / 2;
+    final warmup = PlannedSet(
+      reps: first.reps,
+      weightKg: (half / 2.5).round() * 2.5,
+      warmup: true,
+    );
+    // New warm-ups go first: the lightest set opens the exercise.
+    widget.onSets([warmup, ...sets]);
   }
 
   @override
   Widget build(BuildContext context) {
     final exercise = widget.exercise;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final s = context.s;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
+    return Card(
+      key: Key('exercise-capsule-${exercise.exercise.storageKey}'),
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        side: BorderSide(
+          color: _expanded ? scheme.primary : scheme.outlineVariant,
+          width: _expanded ? 1.5 : 1,
+        ),
+      ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  s.exerciseName(exercise.exercise),
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
-              if (_editing)
-                IconButton(
-                  tooltip: s.text('Remove exercise'),
-                  onPressed: widget.onRemove,
-                  icon: const Icon(Icons.delete_outline),
-                ),
-              TextButton(
-                onPressed: _toggleEdit,
-                child: Text(_editing ? s.text('Done') : s.text('Edit')),
-              ),
-            ],
-          ),
-          if (!_editing)
-            _ExerciseSummary(exercise: exercise)
-          else
-            switch (exercise.exercise.kind) {
-              ExerciseKind.jogging => Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+          InkWell(
+            onTap: _toggle,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
+              child: Row(
                 children: [
-                  DurationField(
-                    label: s.text('Duration'),
-                    seconds: _duration == 0 ? null : _duration,
-                    maxMinutes: jogMaxMinutes,
-                    onChanged: (seconds) {
-                      setState(() => _duration = seconds ?? 0);
-                      _saveJog();
-                    },
-                  ),
-                  const SizedBox(height: 8),
-                  _TargetField(
-                    controller: _speed,
-                    label: s.text('Speed (km/h)'),
-                    decimal: true,
-                    onSubmitted: () {
-                      _saveJog();
-                    },
-                  ),
-                ],
-              ),
-              ExerciseKind.sprinting => Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (exercise.intervals.isEmpty)
-                    Text(
-                      s.text('Add the warm-up and each interval.'),
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                    )
-                  else
-                    for (
-                      var index = 0;
-                      index < exercise.intervals.length;
-                      index++
-                    )
-                      Text(s.sprintLine(exercise.intervals[index], index)),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton(
-                      onPressed: () => _editIntervals(context),
-                      child: Text(
-                        exercise.intervals.isEmpty
-                            ? s.text('Add intervals')
-                            : s.text('Edit intervals'),
+                  CircleAvatar(
+                    radius: 16,
+                    backgroundColor: scheme.primaryContainer,
+                    foregroundColor: scheme.onPrimaryContainer,
+                    child: Text(
+                      '${widget.number}',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: scheme.onPrimaryContainer,
                       ),
                     ),
                   ),
-                ],
-              ),
-              ExerciseKind.strength => Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _Stepper(
-                    label: s.text('Sets'),
-                    value: exercise.sets,
-                    onChanged: (sets) => widget.onVolume(sets, exercise.reps),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          s.exerciseName(exercise.exercise),
+                          style: theme.textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 2),
+                        _ExerciseSummary(exercise: exercise),
+                      ],
+                    ),
                   ),
-                  _Stepper(
-                    label: s.text('Reps'),
-                    value: exercise.reps,
-                    onChanged: (reps) => widget.onVolume(exercise.sets, reps),
-                  ),
-                  const SizedBox(height: 8),
-                  _TargetField(
-                    controller: _weight,
-                    label: s.text('Weight (kg)'),
-                    decimal: true,
-                    onSubmitted: () {
-                      _saveWeight();
-                    },
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      DurationField(
-                        label: s.text('Rest'),
-                        seconds: exercise.restSeconds,
-                        maxMinutes: restMaxMinutes,
-                        clearable: true,
-                        compact: true,
-                        icon: const StopwatchIcon(),
-                        onChanged: _saveRest,
-                      ),
-                      const SizedBox(width: 16),
-                      IncrementField(
-                        label: s.text('Weight increments'),
-                        increment: exercise.increment,
-                        clearable: true,
-                        compact: true,
-                        onChanged: widget.onIncrement,
-                      ),
-                    ],
+                  Icon(
+                    _expanded ? Icons.expand_less : Icons.expand_more,
+                    semanticLabel: _expanded
+                        ? s.text('Hide sets')
+                        : s.text('Show sets'),
                   ),
                 ],
               ),
-            },
-          if (_error != null)
+            ),
+          ),
+          if (_expanded) ...[
+            const Divider(height: 1),
             Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                s.text(_error!),
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+              child: switch (exercise.exercise.kind) {
+                ExerciseKind.strength => _strengthBody(context),
+                ExerciseKind.jogging => _jogBody(context),
+                ExerciseKind.sprinting => _sprintBody(context),
+              },
+            ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                child: Text(
+                  s.text(_error!),
+                  style: TextStyle(color: scheme.error),
+                ),
+              ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                child: TextButton.icon(
+                  onPressed: widget.onRemove,
+                  icon: const Icon(Icons.delete_outline),
+                  label: Text(s.text('Remove exercise')),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _strengthBody(BuildContext context) {
+    final s = context.s;
+    final exercise = widget.exercise;
+    final sets = exercise.plannedSets;
+    final workingCount = sets.where((set) => !set.warmup).length;
+    var working = 0;
+    var warmups = 0;
+    final rows = <Widget>[];
+    for (var index = 0; index < sets.length; index++) {
+      final set = sets[index];
+      if (index > 0) {
+        rows.add(
+          _RestDivider(
+            seconds: widget.setRestSeconds,
+            label: s.text('Rest between sets'),
+            dense: true,
+          ),
+        );
+      }
+      final label = set.warmup ? s.warmupLetter : '${++working}';
+      if (set.warmup) {
+        warmups++;
+      }
+      rows.add(
+        _PlannedSetRow(
+          key: Key('planned-set-${exercise.exercise.storageKey}-$index'),
+          set: set,
+          badge: label,
+          semanticsLabel: set.warmup
+              ? s.warmupNumber(warmups)
+              : s.setNumber(working),
+          onEdit: () => _editSet(index),
+          onRemove: !set.warmup && workingCount <= 1
+              ? null
+              : () => _removeSet(index),
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ...rows,
+        const SizedBox(height: 4),
+        Wrap(
+          spacing: 8,
+          children: [
+            TextButton.icon(
+              key: Key('add-set-${exercise.exercise.storageKey}'),
+              onPressed: _addSet,
+              icon: const Icon(Icons.add),
+              label: Text(s.text('Add set')),
+            ),
+            TextButton.icon(
+              key: Key('add-warmup-${exercise.exercise.storageKey}'),
+              onPressed: _addWarmup,
+              icon: const Icon(Icons.local_fire_department_outlined),
+              label: Text(s.text('Add warm-up')),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Wrap(
+          spacing: 16,
+          runSpacing: 8,
+          children: [
+            DurationField(
+              label: s.text('Rest'),
+              seconds: exercise.restSeconds,
+              maxMinutes: restMaxMinutes,
+              clearable: true,
+              compact: true,
+              icon: const StopwatchIcon(),
+              onChanged: _saveRest,
+            ),
+            IncrementField(
+              label: s.text('Weight increments'),
+              increment: exercise.increment,
+              clearable: true,
+              compact: true,
+              onChanged: widget.onIncrement,
+            ),
+          ],
+        ),
+        if (widget.routineVolumeStep != null)
+          Row(
+            children: [
+              Expanded(
+                child: _Stepper(
+                  label: s.text('Volume step'),
+                  value: exercise.volumeStep ?? widget.routineVolumeStep!,
+                  onChanged: widget.onVolumeStep,
+                ),
+              ),
+              if (exercise.volumeStep != null)
+                TextButton(
+                  onPressed: () => widget.onVolumeStep(null),
+                  child: Text(s.text('Routine')),
+                ),
+            ],
+          ),
+      ],
+    );
+  }
+
+  Widget _jogBody(BuildContext context) {
+    final s = context.s;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        DurationField(
+          label: s.text('Duration'),
+          seconds: _duration == 0 ? null : _duration,
+          maxMinutes: jogMaxMinutes,
+          onChanged: (seconds) {
+            setState(() => _duration = seconds ?? 0);
+            _saveJog();
+          },
+        ),
+        const SizedBox(height: 8),
+        _TargetField(
+          controller: _speed,
+          label: s.text('Speed (km/h)'),
+          decimal: true,
+          onSubmitted: () {
+            _saveJog();
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _sprintBody(BuildContext context) {
+    final s = context.s;
+    final exercise = widget.exercise;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: TextButton(
+        onPressed: () => _editIntervals(context),
+        child: Text(
+          exercise.intervals.isEmpty
+              ? s.text('Add intervals')
+              : s.text('Edit intervals'),
+        ),
+      ),
+    );
+  }
+}
+
+/// One planned set inside a capsule. Warm-ups wear the warm-up colour.
+class _PlannedSetRow extends StatelessWidget {
+  const _PlannedSetRow({
+    super.key,
+    required this.set,
+    required this.badge,
+    required this.semanticsLabel,
+    required this.onEdit,
+    required this.onRemove,
+  });
+
+  final PlannedSet set;
+  final String badge;
+  final String semanticsLabel;
+  final VoidCallback onEdit;
+  final VoidCallback? onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final brightness = theme.brightness;
+    final s = context.s;
+    final weight = set.weightKg == null ? '–' : '${formatKg(set.weightKg!)} kg';
+    final reps = s.repsText(set.reps, set.repsMax);
+    return Material(
+      color: set.warmup
+          ? WarmupPalette.background(brightness)
+          : scheme.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+        side: set.warmup
+            ? BorderSide(color: WarmupPalette.border(brightness))
+            : BorderSide.none,
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.tile),
+        onTap: onEdit,
+        child: Semantics(
+          label: '$semanticsLabel, $weight, $reps',
+          button: true,
+          excludeSemantics: true,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 4, 0, 4),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 28,
+                  child: Text(
+                    badge,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: set.warmup
+                          ? WarmupPalette.foreground(brightness)
+                          : scheme.primary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    weight,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      color: set.warmup
+                          ? WarmupPalette.foreground(brightness)
+                          : null,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Text(
+                    reps,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      color: set.warmup
+                          ? WarmupPalette.foreground(brightness)
+                          : null,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: s.text('Remove set'),
+                  onPressed: onRemove,
+                  icon: const Icon(Icons.close, size: 18),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A rest shown where it happens: between sets or between exercises.
+class _RestDivider extends StatelessWidget {
+  const _RestDivider({
+    super.key,
+    required this.seconds,
+    required this.label,
+    this.dense = false,
+  });
+
+  final int seconds;
+  final String label;
+  final bool dense;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    return Semantics(
+      label: '$label ${formatDuration(seconds)}',
+      excludeSemantics: true,
+      child: Padding(
+        padding: EdgeInsets.symmetric(vertical: dense ? 2 : 10),
+        child: Row(
+          children: [
+            Expanded(child: Divider(color: theme.colorScheme.outlineVariant)),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.timer_outlined,
+                    size: dense ? 14 : 16,
+                    color: muted,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    formatDuration(seconds),
+                    style:
+                        (dense
+                                ? theme.textTheme.labelSmall
+                                : theme.textTheme.labelMedium)
+                            ?.copyWith(color: muted),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(child: Divider(color: theme.colorScheme.outlineVariant)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Default rests of this workout. Empty uses the routine default.
+class _RestDefaults extends StatelessWidget {
+  const _RestDefaults({
+    required this.setRestSeconds,
+    required this.exerciseRestSeconds,
+    required this.routineSetRestSeconds,
+    required this.routineExerciseRestSeconds,
+    required this.onChanged,
+  });
+
+  final int? setRestSeconds;
+  final int? exerciseRestSeconds;
+  final int routineSetRestSeconds;
+  final int routineExerciseRestSeconds;
+  final void Function(int? setSeconds, int? exerciseSeconds) onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.s;
+    final theme = Theme.of(context);
+    Widget field({
+      required Key key,
+      required String label,
+      required int? value,
+      required int fallback,
+      required ValueChanged<int?> onChanged,
+    }) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: theme.textTheme.labelLarge),
+          const SizedBox(height: 4),
+          DurationField(
+            key: key,
+            label: label,
+            seconds: value ?? fallback,
+            maxMinutes: restMaxMinutes,
+            clearable: true,
+            compact: true,
+            icon: const StopwatchIcon(),
+            onChanged: onChanged,
+          ),
+          if (value == null)
+            Text(
+              s.text('Routine default'),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
         ],
+      );
+    }
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Wrap(
+          spacing: 24,
+          runSpacing: 12,
+          children: [
+            field(
+              key: const Key('workout-set-rest'),
+              label: s.text('Rest between sets'),
+              value: setRestSeconds,
+              fallback: routineSetRestSeconds,
+              onChanged: (seconds) => onChanged(seconds, exerciseRestSeconds),
+            ),
+            field(
+              key: const Key('workout-exercise-rest'),
+              label: s.text('Rest between exercises'),
+              value: exerciseRestSeconds,
+              fallback: routineExerciseRestSeconds,
+              onChanged: (seconds) => onChanged(setRestSeconds, seconds),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -595,22 +991,36 @@ class _ExerciseSummary extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(_strengthSummary(exercise), style: muted),
-          if (exercise.restSeconds != null || exercise.increment != null)
+          if (exercise.warmupCount > 0 ||
+              exercise.restSeconds != null ||
+              exercise.increment != null)
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: Row(
+              child: Wrap(
+                spacing: 16,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  if (exercise.restSeconds != null) ...[
-                    const StopwatchIcon(),
-                    const SizedBox(width: 8),
-                    Text(formatDuration(exercise.restSeconds!)),
-                    const SizedBox(width: 16),
-                  ],
-                  if (exercise.increment != null) ...[
-                    const PlateUpIcon(),
-                    const SizedBox(width: 8),
-                    Text(formatIncrement(exercise.increment!)),
-                  ],
+                  if (exercise.warmupCount > 0)
+                    _WarmupChip(label: s.warmupCount(exercise.warmupCount)),
+                  if (exercise.restSeconds != null)
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const StopwatchIcon(),
+                        const SizedBox(width: 8),
+                        Text(formatDuration(exercise.restSeconds!)),
+                      ],
+                    ),
+                  if (exercise.increment != null)
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const PlateUpIcon(),
+                        const SizedBox(width: 8),
+                        Text(formatIncrement(exercise.increment!)),
+                      ],
+                    ),
                 ],
               ),
             ),
@@ -620,13 +1030,57 @@ class _ExerciseSummary extends StatelessWidget {
   }
 }
 
+class _WarmupChip extends StatelessWidget {
+  const _WarmupChip({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: WarmupPalette.background(brightness),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        child: Text(
+          label,
+          style: Theme.of(context).textTheme.labelMedium
+              ?.copyWith(color: WarmupPalette.foreground(brightness)),
+        ),
+      ),
+    );
+  }
+}
+
+/// `5 × 5 · 60 kg` for identical sets. Sets planned one by one list their
+/// reps and the weight span of the working sets.
 String _strengthSummary(WorkoutExerciseDetails exercise) {
-  final volume = '${exercise.sets} × ${exercise.reps}';
-  final weight = exercise.targetWeightKg;
-  if (weight == null) {
+  final working = [
+    for (final set in exercise.plannedSets)
+      if (!set.warmup) set,
+  ];
+  if (working.isEmpty) {
+    return '';
+  }
+  final labels = {for (final set in working) repsLabel(set.reps, set.repsMax)};
+  final reps = labels.length == 1
+      ? labels.single
+      : [for (final set in working) repsLabel(set.reps, set.repsMax)].join('/');
+  final volume = '${working.length} × $reps';
+  final weights = [
+    for (final set in working)
+      if (set.weightKg != null) set.weightKg!,
+  ];
+  if (weights.isEmpty) {
     return volume;
   }
-  return '$volume · ${formatKg(weight)} kg';
+  final low = weights.reduce((a, b) => a < b ? a : b);
+  final high = weights.reduce((a, b) => a > b ? a : b);
+  final kg = low == high ? formatKg(low) : '${formatKg(low)}–${formatKg(high)}';
+  return '$volume · $kg kg';
 }
 
 class _TargetField extends StatelessWidget {
