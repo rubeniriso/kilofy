@@ -39,6 +39,8 @@ class AppStrings {
 
   String routineKind(RoutineKind kind) => text(kind.label);
 
+  String progressionMode(ProgressionMode mode) => text(mode.label);
+
   /// Default template names and the generated "Workout" / "Workout 2" labels.
   /// Names the user typed stay as they were saved.
   String workoutName(String name) {
@@ -459,6 +461,13 @@ const _es = <String, String>{
   'Share': 'Compartir',
   'Make dynamic': 'Hacer dinámica',
   'Change type': 'Cambiar tipo',
+  'Progression': 'Progresión',
+  'Manual': 'Manual',
+  'Linear weight': 'Lineal de peso',
+  'Keeps the last weight. You change it by hand.':
+      'Mantiene el último peso. Lo cambias tú a mano.',
+  'Adds the increment after a full session.':
+      'Suma el incremento tras una sesión completa.',
   'Charts': 'Gráficas',
   'Calendar': 'Calendario',
   'Summary': 'Resumen',
@@ -620,7 +629,8 @@ const _es = <String, String>{
   'End': 'Terminar',
   'Back to autopilot': 'Volver al piloto automático',
   'Rest over': 'Descanso terminado',
-  'That was the last set. The workout ends here.': 'Era la última serie. Aquí termina el entrenamiento.',
+  'That was the last set. The workout ends here.':
+      'Era la última serie. Aquí termina el entrenamiento.',
   'Next set': 'Siguiente serie',
   'Finish workout': 'Finalizar entrenamiento',
   'Swap exercise': 'Cambiar ejercicio',

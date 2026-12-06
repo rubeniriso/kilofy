@@ -125,6 +125,18 @@ class $RoutinesTable extends Routines with TableInfo<$RoutinesTable, Routine> {
     requiredDuringInsert: false,
     defaultValue: const Constant(120),
   );
+  static const VerificationMeta _progressionModeMeta = const VerificationMeta(
+    'progressionMode',
+  );
+  @override
+  late final GeneratedColumn<String> progressionMode = GeneratedColumn<String>(
+    'progression_mode',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('linear_weight'),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -137,6 +149,7 @@ class $RoutinesTable extends Routines with TableInfo<$RoutinesTable, Routine> {
     incrementUnit,
     restSeconds,
     exerciseRestSeconds,
+    progressionMode,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -227,6 +240,15 @@ class $RoutinesTable extends Routines with TableInfo<$RoutinesTable, Routine> {
         ),
       );
     }
+    if (data.containsKey('progression_mode')) {
+      context.handle(
+        _progressionModeMeta,
+        progressionMode.isAcceptableOrUnknown(
+          data['progression_mode']!,
+          _progressionModeMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -276,6 +298,10 @@ class $RoutinesTable extends Routines with TableInfo<$RoutinesTable, Routine> {
         DriftSqlType.int,
         data['${effectivePrefix}exercise_rest_seconds'],
       )!,
+      progressionMode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}progression_mode'],
+      )!,
     );
   }
 
@@ -309,6 +335,9 @@ class Routine extends DataClass implements Insertable<Routine> {
 
   /// Default rest after the last set of an exercise, before the next one.
   final int exerciseRestSeconds;
+
+  /// How lifts move forward. See `ProgressionMode`. Separate from [kind].
+  final String progressionMode;
   const Routine({
     required this.id,
     required this.name,
@@ -320,6 +349,7 @@ class Routine extends DataClass implements Insertable<Routine> {
     required this.incrementUnit,
     required this.restSeconds,
     required this.exerciseRestSeconds,
+    required this.progressionMode,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -336,6 +366,7 @@ class Routine extends DataClass implements Insertable<Routine> {
     map['increment_unit'] = Variable<String>(incrementUnit);
     map['rest_seconds'] = Variable<int>(restSeconds);
     map['exercise_rest_seconds'] = Variable<int>(exerciseRestSeconds);
+    map['progression_mode'] = Variable<String>(progressionMode);
     return map;
   }
 
@@ -353,6 +384,7 @@ class Routine extends DataClass implements Insertable<Routine> {
       incrementUnit: Value(incrementUnit),
       restSeconds: Value(restSeconds),
       exerciseRestSeconds: Value(exerciseRestSeconds),
+      progressionMode: Value(progressionMode),
     );
   }
 
@@ -374,6 +406,7 @@ class Routine extends DataClass implements Insertable<Routine> {
       exerciseRestSeconds: serializer.fromJson<int>(
         json['exerciseRestSeconds'],
       ),
+      progressionMode: serializer.fromJson<String>(json['progressionMode']),
     );
   }
   @override
@@ -390,6 +423,7 @@ class Routine extends DataClass implements Insertable<Routine> {
       'incrementUnit': serializer.toJson<String>(incrementUnit),
       'restSeconds': serializer.toJson<int>(restSeconds),
       'exerciseRestSeconds': serializer.toJson<int>(exerciseRestSeconds),
+      'progressionMode': serializer.toJson<String>(progressionMode),
     };
   }
 
@@ -404,6 +438,7 @@ class Routine extends DataClass implements Insertable<Routine> {
     String? incrementUnit,
     int? restSeconds,
     int? exerciseRestSeconds,
+    String? progressionMode,
   }) => Routine(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -415,6 +450,7 @@ class Routine extends DataClass implements Insertable<Routine> {
     incrementUnit: incrementUnit ?? this.incrementUnit,
     restSeconds: restSeconds ?? this.restSeconds,
     exerciseRestSeconds: exerciseRestSeconds ?? this.exerciseRestSeconds,
+    progressionMode: progressionMode ?? this.progressionMode,
   );
   Routine copyWithCompanion(RoutinesCompanion data) {
     return Routine(
@@ -440,6 +476,9 @@ class Routine extends DataClass implements Insertable<Routine> {
       exerciseRestSeconds: data.exerciseRestSeconds.present
           ? data.exerciseRestSeconds.value
           : this.exerciseRestSeconds,
+      progressionMode: data.progressionMode.present
+          ? data.progressionMode.value
+          : this.progressionMode,
     );
   }
 
@@ -455,7 +494,8 @@ class Routine extends DataClass implements Insertable<Routine> {
           ..write('incrementAmount: $incrementAmount, ')
           ..write('incrementUnit: $incrementUnit, ')
           ..write('restSeconds: $restSeconds, ')
-          ..write('exerciseRestSeconds: $exerciseRestSeconds')
+          ..write('exerciseRestSeconds: $exerciseRestSeconds, ')
+          ..write('progressionMode: $progressionMode')
           ..write(')'))
         .toString();
   }
@@ -472,6 +512,7 @@ class Routine extends DataClass implements Insertable<Routine> {
     incrementUnit,
     restSeconds,
     exerciseRestSeconds,
+    progressionMode,
   );
   @override
   bool operator ==(Object other) =>
@@ -486,7 +527,8 @@ class Routine extends DataClass implements Insertable<Routine> {
           other.incrementAmount == this.incrementAmount &&
           other.incrementUnit == this.incrementUnit &&
           other.restSeconds == this.restSeconds &&
-          other.exerciseRestSeconds == this.exerciseRestSeconds);
+          other.exerciseRestSeconds == this.exerciseRestSeconds &&
+          other.progressionMode == this.progressionMode);
 }
 
 class RoutinesCompanion extends UpdateCompanion<Routine> {
@@ -500,6 +542,7 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
   final Value<String> incrementUnit;
   final Value<int> restSeconds;
   final Value<int> exerciseRestSeconds;
+  final Value<String> progressionMode;
   const RoutinesCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
@@ -511,6 +554,7 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
     this.incrementUnit = const Value.absent(),
     this.restSeconds = const Value.absent(),
     this.exerciseRestSeconds = const Value.absent(),
+    this.progressionMode = const Value.absent(),
   });
   RoutinesCompanion.insert({
     this.id = const Value.absent(),
@@ -523,6 +567,7 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
     this.incrementUnit = const Value.absent(),
     this.restSeconds = const Value.absent(),
     this.exerciseRestSeconds = const Value.absent(),
+    this.progressionMode = const Value.absent(),
   }) : name = Value(name);
   static Insertable<Routine> custom({
     Expression<int>? id,
@@ -535,6 +580,7 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
     Expression<String>? incrementUnit,
     Expression<int>? restSeconds,
     Expression<int>? exerciseRestSeconds,
+    Expression<String>? progressionMode,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -548,6 +594,7 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
       if (restSeconds != null) 'rest_seconds': restSeconds,
       if (exerciseRestSeconds != null)
         'exercise_rest_seconds': exerciseRestSeconds,
+      if (progressionMode != null) 'progression_mode': progressionMode,
     });
   }
 
@@ -562,6 +609,7 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
     Value<String>? incrementUnit,
     Value<int>? restSeconds,
     Value<int>? exerciseRestSeconds,
+    Value<String>? progressionMode,
   }) {
     return RoutinesCompanion(
       id: id ?? this.id,
@@ -574,6 +622,7 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
       incrementUnit: incrementUnit ?? this.incrementUnit,
       restSeconds: restSeconds ?? this.restSeconds,
       exerciseRestSeconds: exerciseRestSeconds ?? this.exerciseRestSeconds,
+      progressionMode: progressionMode ?? this.progressionMode,
     );
   }
 
@@ -610,6 +659,9 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
     if (exerciseRestSeconds.present) {
       map['exercise_rest_seconds'] = Variable<int>(exerciseRestSeconds.value);
     }
+    if (progressionMode.present) {
+      map['progression_mode'] = Variable<String>(progressionMode.value);
+    }
     return map;
   }
 
@@ -625,7 +677,8 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
           ..write('incrementAmount: $incrementAmount, ')
           ..write('incrementUnit: $incrementUnit, ')
           ..write('restSeconds: $restSeconds, ')
-          ..write('exerciseRestSeconds: $exerciseRestSeconds')
+          ..write('exerciseRestSeconds: $exerciseRestSeconds, ')
+          ..write('progressionMode: $progressionMode')
           ..write(')'))
         .toString();
   }
@@ -5906,6 +5959,7 @@ typedef $$RoutinesTableCreateCompanionBuilder = RoutinesCompanion Function({
   Value<String> incrementUnit,
   Value<int> restSeconds,
   Value<int> exerciseRestSeconds,
+  Value<String> progressionMode,
 });
 typedef $$RoutinesTableUpdateCompanionBuilder = RoutinesCompanion Function({
   Value<int> id,
@@ -5918,6 +5972,7 @@ typedef $$RoutinesTableUpdateCompanionBuilder = RoutinesCompanion Function({
   Value<String> incrementUnit,
   Value<int> restSeconds,
   Value<int> exerciseRestSeconds,
+  Value<String> progressionMode,
 });
 
 final class $$RoutinesTableReferences
@@ -6112,6 +6167,11 @@ class $$RoutinesTableFilterComposer
 
   ColumnFilters<int> get exerciseRestSeconds => $composableBuilder(
     column: $table.exerciseRestSeconds,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get progressionMode => $composableBuilder(
+    column: $table.progressionMode,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -6349,6 +6409,11 @@ class $$RoutinesTableOrderingComposer
     column: $table.exerciseRestSeconds,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get progressionMode => $composableBuilder(
+    column: $table.progressionMode,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$RoutinesTableAnnotationComposer
@@ -6399,6 +6464,11 @@ class $$RoutinesTableAnnotationComposer
 
   GeneratedColumn<int> get exerciseRestSeconds => $composableBuilder(
     column: $table.exerciseRestSeconds,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get progressionMode => $composableBuilder(
+    column: $table.progressionMode,
     builder: (column) => column,
   );
 
@@ -6624,6 +6694,7 @@ class $$RoutinesTableTableManager
                 Value<String> incrementUnit = const Value.absent(),
                 Value<int> restSeconds = const Value.absent(),
                 Value<int> exerciseRestSeconds = const Value.absent(),
+                Value<String> progressionMode = const Value.absent(),
               }) => RoutinesCompanion(
                 id: id,
                 name: name,
@@ -6635,6 +6706,7 @@ class $$RoutinesTableTableManager
                 incrementUnit: incrementUnit,
                 restSeconds: restSeconds,
                 exerciseRestSeconds: exerciseRestSeconds,
+                progressionMode: progressionMode,
               ),
           createCompanionCallback:
               ({
@@ -6648,6 +6720,7 @@ class $$RoutinesTableTableManager
                 Value<String> incrementUnit = const Value.absent(),
                 Value<int> restSeconds = const Value.absent(),
                 Value<int> exerciseRestSeconds = const Value.absent(),
+                Value<String> progressionMode = const Value.absent(),
               }) => RoutinesCompanion.insert(
                 id: id,
                 name: name,
@@ -6659,6 +6732,7 @@ class $$RoutinesTableTableManager
                 incrementUnit: incrementUnit,
                 restSeconds: restSeconds,
                 exerciseRestSeconds: exerciseRestSeconds,
+                progressionMode: progressionMode,
               ),
           withReferenceMapper: (p0) => p0
               .map(

@@ -45,6 +45,10 @@ class Routines extends Table {
   /// Default rest after the last set of an exercise, before the next one.
   IntColumn get exerciseRestSeconds =>
       integer().withDefault(const Constant(120))();
+
+  /// How lifts move forward. See `ProgressionMode`. Separate from [kind].
+  TextColumn get progressionMode =>
+      text().withDefault(const Constant('linear_weight'))();
 }
 
 @DataClassName('Workout')
@@ -258,7 +262,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -348,6 +352,9 @@ class AppDatabase extends _$AppDatabase {
         await customStatement(
           'UPDATE routines SET exercise_rest_seconds = rest_seconds',
         );
+      }
+      if (from < 11) {
+        await migrator.addColumn(routines, routines.progressionMode);
       }
     },
     beforeOpen: (details) async {

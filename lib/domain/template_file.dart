@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/models.dart';
+import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/domain/routine_kind.dart';
 
 class TemplateFile {
@@ -12,6 +13,7 @@ class TemplateFile {
     required this.workouts,
     this.restSeconds = defaultRestSeconds,
     this.exerciseRestSeconds = defaultExerciseRestSeconds,
+    this.progressionMode = ProgressionMode.linearWeight,
     this.anchorMonday,
     this.startWeightsKg = const {},
     this.customExercises = const [],
@@ -26,6 +28,7 @@ class TemplateFile {
   final WeightIncrement increment;
   final int restSeconds;
   final int exerciseRestSeconds;
+  final ProgressionMode progressionMode;
   final String? anchorMonday;
   final Map<Exercise, double> startWeightsKg;
   final List<Exercise> customExercises;
@@ -155,6 +158,9 @@ TemplateFile decodeTemplate(String source) {
         : map['restSeconds'] is int
         ? map['restSeconds']! as int
         : defaultExerciseRestSeconds,
+    progressionMode: ProgressionMode.fromStorage(
+      map['progressionMode'] as String?,
+    ),
     anchorMonday: map['anchorMonday'] as String?,
     startWeightsKg: _weights(map['startWeightsKg']),
     customExercises: customExercises,
@@ -193,6 +199,7 @@ Map<String, Object?> _toMap(TemplateFile file) {
     'incrementUnit': file.increment.unit.storageKey,
     'restSeconds': file.restSeconds,
     'exerciseRestSeconds': file.exerciseRestSeconds,
+    'progressionMode': file.progressionMode.storageKey,
     'anchorMonday': file.anchorMonday,
     if (file.customExercises.isNotEmpty)
       'customExercises': [

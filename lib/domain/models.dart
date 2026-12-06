@@ -1,4 +1,5 @@
 import 'package:gym_app/domain/exercise.dart';
+import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/domain/routine_kind.dart';
 import 'package:gym_app/domain/schedule.dart';
 
@@ -224,6 +225,7 @@ class RoutineDetails {
     this.increment = standardIncrement,
     this.restSeconds = defaultRestSeconds,
     this.exerciseRestSeconds = defaultExerciseRestSeconds,
+    this.progressionMode = ProgressionMode.linearWeight,
     required this.days,
     required this.workouts,
     required this.startWeightsKg,
@@ -243,6 +245,9 @@ class RoutineDetails {
 
   /// Rest between one exercise and the next.
   final int exerciseRestSeconds;
+
+  /// How lifts move forward. Independent of [kind].
+  final ProgressionMode progressionMode;
   final List<WeekdayRow> days;
   final List<WorkoutSummary> workouts;
   final Map<Exercise, double> startWeightsKg;

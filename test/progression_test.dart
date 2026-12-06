@@ -68,4 +68,69 @@ void main() {
       60,
     );
   });
+
+  group('strategies', () {
+    const previous = PreviousPerformance(weightKg: 60, reps: [5, 5, 5, 5, 5]);
+    const input = ProgressionInput(
+      plannedSets: 5,
+      plannedReps: 5,
+      startWeightKg: 40,
+      previous: previous,
+    );
+
+    test('every mode has its own strategy', () {
+      expect(
+        progressionStrategy(ProgressionMode.none),
+        isA<ManualProgression>(),
+      );
+      expect(
+        progressionStrategy(ProgressionMode.linearWeight),
+        isA<LinearWeightProgression>(),
+      );
+    });
+
+    test('manual repeats the last weight and keeps the plan', () {
+      final next = const ManualProgression().next(input);
+      expect(next.weightKg, 60);
+      expect(next.sets, 5);
+      expect(next.reps, 5);
+      expect(
+        const ManualProgression()
+            .next(
+              const ProgressionInput(
+                plannedSets: 3,
+                plannedReps: 8,
+                startWeightKg: 40,
+              ),
+            )
+            .weightKg,
+        40,
+      );
+    });
+
+    test('linear weight is the original rule', () {
+      expect(const LinearWeightProgression().next(input).weightKg, 62.5);
+      expect(
+        const LinearWeightProgression()
+            .next(
+              const ProgressionInput(
+                plannedSets: 5,
+                plannedReps: 5,
+                startWeightKg: 40,
+                previous: PreviousPerformance(
+                  weightKg: 60,
+                  reps: [5, 5, 5, 5, 4],
+                ),
+              ),
+            )
+            .weightKg,
+        60,
+      );
+    });
+
+    test('unknown storage keys fall back to linear weight', () {
+      expect(ProgressionMode.fromStorage(null), ProgressionMode.linearWeight);
+      expect(ProgressionMode.fromStorage('none'), ProgressionMode.none);
+    });
+  });
 }
