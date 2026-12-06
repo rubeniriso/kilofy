@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:gym_app/autopilot/autopilot_fab.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/locale_controller.dart';
 import 'package:gym_app/theme_mode_controller.dart';
@@ -222,6 +223,7 @@ class AppShell extends StatelessWidget {
           ),
         ),
       ),
+      floatingActionButton: AutopilotFab(location: location),
       body: child,
     );
   }
