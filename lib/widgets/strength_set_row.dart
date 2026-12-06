@@ -15,6 +15,7 @@ class StrengthSetRow extends StatelessWidget {
     required this.onEdit,
     required this.onToggle,
     this.caption,
+    this.suggested,
   });
 
   final String exerciseKey;
@@ -27,6 +28,9 @@ class StrengthSetRow extends StatelessWidget {
 
   /// Small line above [label], such as the exercise and set number.
   final String? caption;
+
+  /// What progression suggested, shown when the user changed it.
+  final String? suggested;
 
   @override
   Widget build(BuildContext context) {
@@ -59,6 +63,22 @@ class StrengthSetRow extends StatelessWidget {
                       color: placeholder ? scheme.onSurfaceVariant : null,
                     ),
                   ),
+                  if (suggested != null)
+                    Row(
+                      key: Key('override-$exerciseKey-$setIndex'),
+                      children: [
+                        Icon(Icons.tune, size: 14, color: scheme.tertiary),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            s.suggestedValue(suggested!),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: scheme.tertiary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                 ],
               ),
             ),
@@ -134,6 +154,7 @@ class SetPill extends StatelessWidget {
     required this.done,
     required this.onEdit,
     required this.onToggle,
+    this.overridden = false,
   });
 
   final int setIndex;
@@ -144,6 +165,9 @@ class SetPill extends StatelessWidget {
   final bool done;
   final VoidCallback onEdit;
   final VoidCallback onToggle;
+
+  /// The user changed the suggested weight or reps. A dot marks it.
+  final bool overridden;
 
   @override
   Widget build(BuildContext context) {
@@ -164,7 +188,10 @@ class SetPill extends StatelessWidget {
     return Semantics(
       button: true,
       checked: done,
-      label: '${s.setNumber(setIndex + 1)}, $label',
+      label:
+          '${s.setNumber(setIndex + 1)}, $label'
+          '${overridden ? ', ${s.text('Adjusted')}' : ''}',
+
       onLongPressHint: s.text('Edit set'),
       excludeSemantics: true,
       child: Material(
@@ -181,21 +208,41 @@ class SetPill extends StatelessWidget {
           onLongPress: onEdit,
           child: SizedBox(
             height: 60,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+            child: Stack(
               children: [
-                Text(
-                  '$reps',
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    color: foreground,
-                    fontWeight: done ? FontWeight.w700 : FontWeight.w500,
-                    height: 1.1,
+                if (overridden)
+                  Positioned(
+                    key: Key('override-dot-$setIndex'),
+                    top: 6,
+                    right: 6,
+                    child: Container(
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                        color: done ? foreground : scheme.tertiary,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
                   ),
-                ),
-                Text(
-                  formatKg(kg),
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: foreground.withValues(alpha: 0.85),
+                Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        '$reps',
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          color: foreground,
+                          fontWeight: done ? FontWeight.w700 : FontWeight.w500,
+                          height: 1.1,
+                        ),
+                      ),
+                      Text(
+                        formatKg(kg),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: foreground.withValues(alpha: 0.85),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],

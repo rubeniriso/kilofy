@@ -444,6 +444,12 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
         setIndex: confirming.setIndex,
         label: strengthSetLabel(confirming.displayKg, confirming.displayReps),
         placeholder: !confirming.edited && !confirming.done,
+        suggested: confirming.overridden
+            ? strengthSetLabel(
+                confirming.placeholderKg,
+                confirming.placeholderReps,
+              )
+            : null,
         done: confirming.done,
         onEdit: () => _edit(confirming),
         onToggle: () => _controller.toggleSet(confirming),

@@ -500,8 +500,9 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
                   setIndex: index,
                   kg: drafts[index].displayKg,
                   reps: drafts[index].displayReps,
-                  targetReps: exercise.targetReps,
+                  targetReps: drafts[index].placeholderReps,
                   placeholder: !drafts[index].edited && !drafts[index].done,
+                  overridden: drafts[index].overridden,
                   done: drafts[index].done,
                   onEdit: () => _editSet(form, exercise, index),
                   onToggle: () => _toggleSet(form, exercise, index),
@@ -604,6 +605,15 @@ class _SetDraft {
 
   double get displayKg => weight ?? placeholderKg;
   int get displayReps => reps ?? placeholderReps;
+
+  bool get overridden =>
+      (edited || done) &&
+      isOverride(
+        kg: displayKg,
+        reps: displayReps,
+        suggestedKg: placeholderKg,
+        suggestedReps: placeholderReps,
+      );
 }
 
 class _ExerciseLogCard extends StatelessWidget {
