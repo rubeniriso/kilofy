@@ -614,6 +614,11 @@ const _es = <String, String>{
   'Current': 'Actual',
   'Make current': 'Hacer actual',
   'Up next': 'A continuación',
+  'End workout': 'Terminar entrenamiento',
+  'End workout?': '¿Terminar el entrenamiento?',
+  'Sets you logged stay saved.': 'Las series registradas se quedan guardadas.',
+  'End': 'Terminar',
+  'Back to autopilot': 'Volver al piloto automático',
   'Swap exercise': 'Cambiar ejercicio',
   'Set done': 'Serie hecha',
   'Tap a set to mark it done. Long-press to edit it.':
