@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:gym_app/autopilot/autopilot_fab.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/locale_controller.dart';
+import 'package:gym_app/rest_alerts/rest_alert_providers.dart';
 import 'package:gym_app/theme_mode_controller.dart';
 
 class AppShell extends StatelessWidget {
@@ -86,10 +87,7 @@ class AppShell extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(width: 12),
-                          Text(
-                            'Kilo',
-                            style: theme.textTheme.headlineSmall,
-                          ),
+                          Text('Kilo', style: theme.textTheme.headlineSmall),
                         ],
                       ),
                     ),
@@ -216,6 +214,8 @@ class AppShell extends StatelessWidget {
                         },
                       ),
                     ),
+                    section(copy.text('Rest alerts')),
+                    const RestAlertSettingsTiles(),
                   ],
                 ),
               );

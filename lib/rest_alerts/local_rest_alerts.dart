@@ -1,0 +1,196 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:isolate';
+import 'dart:ui';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:gym_app/rest_alerts/rest_alert_schedule.dart';
+import 'package:gym_app/rest_alerts/rest_alert_settings.dart';
+import 'package:gym_app/rest_alerts/rest_alerts.dart';
+import 'package:timezone/timezone.dart' as tz;
+
+const _portName = 'kilo_rest_actions';
+
+/// The countdown and the end alert share this id, so the end alert replaces
+/// the countdown when the rest runs out.
+const _restId = 4100;
+const _warningId = 4101;
+
+const _timerChannelId = 'rest_timer';
+const _icon = 'ic_stat_rest';
+
+/// Runs in a background isolate when a notification button is pressed while
+/// the app is not in front. It hands the button to the app's main isolate.
+@pragma('vm:entry-point')
+void restNotificationBackgroundTap(NotificationResponse response) {
+  IsolateNameServer.lookupPortByName(_portName)?.send(response.actionId);
+}
+
+/// Android notifications for the rest timer: an ongoing countdown with
+/// −/+/skip buttons, a short sound 5 s before the end and another at the end.
+/// The alerts are scheduled with the alarm manager, so they sound with the
+/// app in the background or the screen locked.
+class LocalRestAlerts implements RestAlerts {
+  LocalRestAlerts({FlutterLocalNotificationsPlugin? plugin})
+    : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
+
+  final FlutterLocalNotificationsPlugin _plugin;
+  final _actions = StreamController<RestAction>.broadcast();
+  final _port = ReceivePort();
+  Future<bool>? _ready;
+  var _exact = false;
+
+  @override
+  Stream<RestAction> get actions => _actions.stream;
+
+  AndroidFlutterLocalNotificationsPlugin? get _android => _plugin
+      .resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin
+      >();
+
+  Future<bool> _init() => _ready ??= _initialize();
+
+  Future<bool> _initialize() async {
+    IsolateNameServer.removePortNameMapping(_portName);
+    IsolateNameServer.registerPortWithName(_port.sendPort, _portName);
+    _port.listen((message) => _onAction(message as String?));
+    final ok = await _plugin.initialize(
+      settings: const InitializationSettings(
+        android: AndroidInitializationSettings(_icon),
+      ),
+      onDidReceiveNotificationResponse: (response) =>
+          _onAction(response.actionId),
+      onDidReceiveBackgroundNotificationResponse: restNotificationBackgroundTap,
+    );
+    final android = _android;
+    if (android != null) {
+      await android.requestNotificationsPermission();
+      _exact = await android.canScheduleExactNotifications() ?? false;
+    }
+    return ok ?? false;
+  }
+
+  void _onAction(String? id) {
+    final action = RestAction.fromId(id);
+    if (action != null) {
+      _actions.add(action);
+    }
+  }
+
+  @override
+  Future<void> show(RestSnapshot rest, RestAlertSettings settings) async {
+    if (!await _init()) {
+      return;
+    }
+    final copy = rest.copy;
+    final now = DateTime.now();
+    await _plugin.cancel(id: _restId);
+    await _plugin.cancel(id: _warningId);
+    await _plugin.show(
+      id: _restId,
+      title: copy.title,
+      body: copy.body,
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails(
+          _timerChannelId,
+          copy.timerChannel,
+          importance: Importance.low,
+          priority: Priority.low,
+          playSound: false,
+          enableVibration: false,
+          silent: true,
+          ongoing: true,
+          autoCancel: false,
+          onlyAlertOnce: true,
+          requestPromotedOngoing: true,
+          category: AndroidNotificationCategory.stopwatch,
+          visibility: NotificationVisibility.public,
+          showWhen: true,
+          when: rest.endsAt.millisecondsSinceEpoch,
+          usesChronometer: true,
+          chronometerCountDown: true,
+          timeoutAfter: rest.endsAt.difference(now).inMilliseconds + 1000,
+          actions: [
+            AndroidNotificationAction(
+              RestAction.subtract.id,
+              copy.subtract,
+              cancelNotification: false,
+            ),
+            AndroidNotificationAction(
+              RestAction.add.id,
+              copy.add,
+              cancelNotification: false,
+            ),
+            AndroidNotificationAction(RestAction.skip.id, copy.skip),
+          ],
+        ),
+      ),
+    );
+    for (final alert in restAlertSchedule(endsAt: rest.endsAt, now: now)) {
+      final warning = alert.kind == RestAlertKind.warning;
+      await _plugin.zonedSchedule(
+        id: warning ? _warningId : _restId,
+        scheduledDate: tz.TZDateTime.from(alert.at, tz.UTC),
+        title: warning ? copy.warningTitle : copy.endTitle,
+        body: copy.body,
+        androidScheduleMode: _exact
+            ? AndroidScheduleMode.exactAllowWhileIdle
+            : AndroidScheduleMode.inexactAllowWhileIdle,
+        notificationDetails: NotificationDetails(
+          android: _alertDetails(alert.kind, copy, settings),
+        ),
+      );
+    }
+  }
+
+  AndroidNotificationDetails _alertDetails(
+    RestAlertKind kind,
+    RestCopy copy,
+    RestAlertSettings settings,
+  ) {
+    final warning = kind == RestAlertKind.warning;
+    final sound = settings.sound;
+    final vibration = settings.vibration;
+    // Sound and vibration belong to the channel on Android 8+, so each
+    // combination gets its own channel.
+    final channel =
+        'rest_${kind.name}_${sound ? 's' : 'm'}${vibration ? 'v' : 'n'}';
+    return AndroidNotificationDetails(
+      channel,
+      copy.alertChannel,
+      importance: sound || vibration ? Importance.high : Importance.low,
+      priority: Priority.high,
+      playSound: sound,
+      sound: sound
+          ? RawResourceAndroidNotificationSound(
+              warning ? 'rest_warning' : 'rest_end',
+            )
+          : null,
+      enableVibration: vibration,
+      vibrationPattern: vibration
+          ? Int64List.fromList(warning ? [0, 150] : [0, 300, 150, 300])
+          : null,
+      category: AndroidNotificationCategory.alarm,
+      visibility: NotificationVisibility.public,
+      timeoutAfter: warning ? 5000 : 15000,
+    );
+  }
+
+  @override
+  Future<void> cancel() async {
+    if (_ready == null) {
+      return;
+    }
+    await _plugin.cancel(id: _restId);
+    await _plugin.cancel(id: _warningId);
+  }
+}
+
+/// Notifications on the phone, nothing on the desktop window or in tests.
+RestAlerts platformRestAlerts() {
+  if (!kIsWeb && Platform.isAndroid) {
+    return LocalRestAlerts();
+  }
+  return NoopRestAlerts();
+}
