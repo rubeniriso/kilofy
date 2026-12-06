@@ -27,6 +27,7 @@ class _Step {
     required this.restSeconds,
     required this.targetReps,
     required this.done,
+    this.warmup = false,
     this.weight,
     this.reps,
   }) : edited = done;
@@ -38,6 +39,7 @@ class _Step {
   final int placeholderReps;
   final int restSeconds;
   final int targetReps;
+  final bool warmup;
   double? weight;
   int? reps;
   bool done;
@@ -105,8 +107,11 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen>
               setCount: exercise.sets,
               placeholderKg: set.placeholderKg,
               placeholderReps: set.placeholderReps,
-              restSeconds: exercise.restSeconds,
+              restSeconds: index == exercise.strengthSets.length - 1
+                  ? exercise.exerciseRestSeconds
+                  : exercise.restSeconds,
               targetReps: exercise.targetReps,
+              warmup: set.warmup,
               done: set.done,
               weight: set.loggedKg,
               reps: set.loggedReps,
@@ -215,6 +220,7 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen>
           setIndex: step.setIndex,
           weightKg: step.displayKg,
           reps: step.displayReps,
+          warmup: step.warmup,
         ),
       );
     } on ArgumentError catch (error) {

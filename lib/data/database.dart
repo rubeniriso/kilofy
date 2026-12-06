@@ -41,6 +41,10 @@ class Routines extends Table {
 
   /// Default rest between strength sets, in seconds.
   IntColumn get restSeconds => integer().withDefault(const Constant(90))();
+
+  /// Default rest after the last set of an exercise, before the next one.
+  IntColumn get exerciseRestSeconds =>
+      integer().withDefault(const Constant(120))();
 }
 
 @DataClassName('Workout')
@@ -49,6 +53,10 @@ class Workouts extends Table {
   IntColumn get routineId => integer().references(Routines, #id)();
   TextColumn get name => text()();
   IntColumn get position => integer()();
+
+  /// Override the routine rests for this workout. Null uses the routine.
+  IntColumn get setRestSeconds => integer().nullable()();
+  IntColumn get exerciseRestSeconds => integer().nullable()();
 }
 
 @DataClassName('WorkoutExercise')
@@ -58,6 +66,9 @@ class WorkoutExercises extends Table {
   IntColumn get position => integer()();
   IntColumn get sets => integer()();
   IntColumn get reps => integer()();
+
+  /// Top of a rep range. Null, or equal to [reps], is a fixed rep count.
+  IntColumn get repsMax => integer().nullable()();
   TextColumn get exercise => text().map(const ExerciseConverter())();
   RealColumn get targetWeightKg => real().nullable()();
 
@@ -94,6 +105,25 @@ class SprintIntervalTargets extends Table {
   @override
   List<Set<Column<Object>>> get uniqueKeys => [
     {workoutExerciseId, intervalIndex},
+  ];
+}
+
+/// Sets of a strength exercise planned one by one. An exercise without rows
+/// here repeats its `sets × reps` at its target weight. Warm-ups come first.
+@DataClassName('WorkoutSetTarget')
+class WorkoutSetTargets extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get workoutExerciseId =>
+      integer().references(WorkoutExercises, #id)();
+  IntColumn get setIndex => integer()();
+  BoolColumn get isWarmup => boolean().withDefault(const Constant(false))();
+  RealColumn get weightKg => real().nullable()();
+  IntColumn get reps => integer()();
+  IntColumn get repsMax => integer().nullable()();
+
+  @override
+  List<Set<Column<Object>>> get uniqueKeys => [
+    {workoutExerciseId, setIndex},
   ];
 }
 
@@ -193,6 +223,9 @@ class SetLogs extends Table {
   RealColumn get speedKmh => real().nullable()();
   IntColumn get durationSeconds => integer().nullable()();
   TextColumn get durationUnit => text().nullable()();
+
+  /// Warm-up sets do not count for progression or volume.
+  BoolColumn get isWarmup => boolean().withDefault(const Constant(false))();
 }
 
 @DriftDatabase(
@@ -208,6 +241,7 @@ class SetLogs extends Table {
     ExerciseLogs,
     SetLogs,
     SprintIntervalTargets,
+    WorkoutSetTargets,
     DayPicks,
     CustomExercises,
   ],
@@ -224,7 +258,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -302,6 +336,18 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 9) {
         await migrator.createTable(customExercises);
+      }
+      if (from < 10) {
+        await migrator.addColumn(routines, routines.exerciseRestSeconds);
+        await migrator.addColumn(workouts, workouts.setRestSeconds);
+        await migrator.addColumn(workouts, workouts.exerciseRestSeconds);
+        await migrator.addColumn(workoutExercises, workoutExercises.repsMax);
+        await migrator.addColumn(setLogs, setLogs.isWarmup);
+        await migrator.createTable(workoutSetTargets);
+        // Autopilot used the set rest between exercises too. Keep that.
+        await customStatement(
+          'UPDATE routines SET exercise_rest_seconds = rest_seconds',
+        );
       }
     },
     beforeOpen: (details) async {

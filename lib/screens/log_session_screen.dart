@@ -422,6 +422,7 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
           setIndex: index,
           weightKg: draft.displayKg,
           reps: draft.displayReps,
+          warmup: draft.warmup,
         ),
       );
     } on ArgumentError catch (error) {
@@ -587,6 +588,7 @@ class _SetDraft {
   _SetDraft.fromSeed(StrengthSet set)
     : placeholderKg = set.placeholderKg,
       placeholderReps = set.placeholderReps,
+      warmup = set.warmup,
       weight = set.loggedKg,
       reps = set.loggedReps,
       done = set.done,
@@ -594,6 +596,7 @@ class _SetDraft {
 
   final double placeholderKg;
   final int placeholderReps;
+  final bool warmup;
   double? weight;
   int? reps;
   bool done;
