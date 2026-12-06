@@ -75,6 +75,12 @@ class _WorkoutEditorScreenState extends ConsumerState<WorkoutEditorScreen> {
       value: details,
       builder: (context, workout) {
         _ensureName(workout.name);
+        final routine = ref
+            .watch(routineDetailsProvider(workout.routineId))
+            .value;
+        final volume = routine?.progressionMode == ProgressionMode.linearVolume
+            ? routine!.volume
+            : null;
         final used = {
           for (final exercise in workout.exercises) exercise.exercise,
         };
@@ -177,6 +183,13 @@ class _WorkoutEditorScreenState extends ConsumerState<WorkoutEditorScreen> {
                   onRemove: () {
                     ref.mutate(
                       (repository) => repository.removeExercise(exercise.id),
+                    );
+                  },
+                  routineVolumeStep: volume?.step,
+                  onVolumeStep: (step) {
+                    ref.mutate(
+                      (repository) =>
+                          repository.setExerciseVolumeStep(exercise.id, step),
                     );
                   },
                 ),
@@ -283,6 +296,8 @@ class _ExerciseRow extends StatefulWidget {
     required this.onJog,
     required this.onIntervals,
     required this.onRemove,
+    this.routineVolumeStep,
+    required this.onVolumeStep,
   });
 
   final WorkoutExerciseDetails exercise;
@@ -293,6 +308,10 @@ class _ExerciseRow extends StatefulWidget {
   final void Function(int durationSeconds, double speed) onJog;
   final ValueChanged<List<LoggedInterval>> onIntervals;
   final VoidCallback onRemove;
+
+  /// Routine volume step. Null when the routine does not progress volume.
+  final int? routineVolumeStep;
+  final ValueChanged<int?> onVolumeStep;
 
   @override
   State<_ExerciseRow> createState() => _ExerciseRowState();
@@ -538,6 +557,25 @@ class _ExerciseRowState extends State<_ExerciseRow> {
                       ),
                     ],
                   ),
+                  if (widget.routineVolumeStep != null)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _Stepper(
+                            label: s.text('Volume step'),
+                            value:
+                                exercise.volumeStep ??
+                                widget.routineVolumeStep!,
+                            onChanged: widget.onVolumeStep,
+                          ),
+                        ),
+                        if (exercise.volumeStep != null)
+                          TextButton(
+                            onPressed: () => widget.onVolumeStep(null),
+                            child: Text(s.text('Routine')),
+                          ),
+                      ],
+                    ),
                 ],
               ),
             },

@@ -65,7 +65,10 @@ enum ProgressionMode {
   none('none', 'Manual'),
 
   /// Adds weight after a finished session. This is the original behaviour.
-  linearWeight('linear_weight', 'Linear weight');
+  linearWeight('linear_weight', 'Linear weight'),
+
+  /// Adds reps or sets instead of weight. See [LinearVolumeProgression].
+  linearVolume('linear_volume', 'Linear volume');
 
   const ProgressionMode(this.storageKey, this.label);
 
@@ -101,6 +104,7 @@ class ProgressionInput {
     required this.startWeightKg,
     this.previous,
     this.increment = standardIncrement,
+    this.volume = const VolumeSettings(),
   });
 
   /// Sets and reps written in the routine.
@@ -113,6 +117,46 @@ class ProgressionInput {
   /// Null when the lift has never been logged in this routine.
   final PreviousPerformance? previous;
   final WeightIncrement increment;
+
+  /// Only read by [LinearVolumeProgression].
+  final VolumeSettings volume;
+}
+
+/// What linear volume adds each time.
+enum VolumeTarget {
+  reps('reps', 'Reps'),
+  sets('sets', 'Sets');
+
+  const VolumeTarget(this.storageKey, this.label);
+
+  final String storageKey;
+  final String label;
+
+  static VolumeTarget fromStorage(String? value) {
+    return VolumeTarget.values.firstWhere(
+      (target) => target.storageKey == value,
+      orElse: () => VolumeTarget.reps,
+    );
+  }
+}
+
+/// Settings of [LinearVolumeProgression]. A routine sets them and an
+/// exercise may override [step].
+class VolumeSettings {
+  const VolumeSettings({
+    this.target = VolumeTarget.reps,
+    this.step = 1,
+    this.maxReps,
+  });
+
+  final VolumeTarget target;
+
+  /// Reps or sets added after a successful session.
+  final int step;
+
+  /// Top of the rep range. Going past it adds the weight increment and
+  /// drops the reps back to the planned ones. Null means no top.
+  final int? maxReps;
 }
 
 /// The values a strategy suggests for the next session of one lift.
@@ -176,9 +220,78 @@ class LinearWeightProgression extends ProgressionStrategy {
   }
 }
 
+/// Adds reps or sets while the weight stays.
+///
+/// Reps: the next target is the weakest set of the previous session plus
+/// the step, never below the planned reps. A missed set therefore repeats
+/// what was achieved. With a rep range, passing its top adds the weight
+/// increment and starts again from the planned reps (double progression).
+///
+/// Sets: when every set of the previous session reached the planned reps,
+/// one more step of sets is added. Otherwise the set count stays.
+class LinearVolumeProgression extends ProgressionStrategy {
+  const LinearVolumeProgression();
+
+  @override
+  Prescription next(ProgressionInput input) {
+    final previous = input.previous;
+    final start = input.startWeightKg;
+    if (previous == null || previous.reps.isEmpty) {
+      return Prescription(
+        weightKg: previous != null
+            ? roundKg(previous.weightKg)
+            : (start == null ? null : roundKg(start)),
+        sets: input.plannedSets,
+        reps: input.plannedReps,
+      );
+    }
+    final settings = input.volume;
+    final step = settings.step < 0 ? 0 : settings.step;
+    final weakest = previous.reps.reduce((a, b) => a < b ? a : b);
+    switch (settings.target) {
+      case VolumeTarget.reps:
+        var reps = weakest + step;
+        if (reps < input.plannedReps) {
+          reps = input.plannedReps;
+        }
+        final top = settings.maxReps;
+        if (top != null && top >= input.plannedReps && reps > top) {
+          return Prescription(
+            weightKg: _addIncrement(previous.weightKg, input.increment),
+            sets: input.plannedSets,
+            reps: input.plannedReps,
+          );
+        }
+        return Prescription(
+          weightKg: roundKg(previous.weightKg),
+          sets: input.plannedSets,
+          reps: reps,
+        );
+      case VolumeTarget.sets:
+        final done = previous.sets < input.plannedSets
+            ? input.plannedSets
+            : previous.sets;
+        final success = weakest >= input.plannedReps;
+        return Prescription(
+          weightKg: roundKg(previous.weightKg),
+          sets: success ? done + step : done,
+          reps: input.plannedReps,
+        );
+    }
+  }
+}
+
+double _addIncrement(double weightKg, WeightIncrement increment) {
+  return roundKg(switch (increment.unit) {
+    IncrementUnit.kilograms => weightKg + increment.amount,
+    IncrementUnit.percent => weightKg * (1 + increment.amount / 100),
+  });
+}
+
 ProgressionStrategy progressionStrategy(ProgressionMode mode) {
   return switch (mode) {
     ProgressionMode.none => const ManualProgression(),
     ProgressionMode.linearWeight => const LinearWeightProgression(),
+    ProgressionMode.linearVolume => const LinearVolumeProgression(),
   };
 }
