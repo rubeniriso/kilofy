@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/l10n/app_strings.dart';
+import 'package:gym_app/theme.dart';
 
 /// The set the lifter just finished, with edit and done controls.
 class StrengthSetRow extends StatelessWidget {
@@ -134,9 +136,13 @@ class SetPill extends StatelessWidget {
     required this.done,
     required this.onEdit,
     required this.onToggle,
+    this.warmup = false,
   });
 
   final int setIndex;
+
+  /// Warm-ups wear their own colour and are never short.
+  final bool warmup;
   final double kg;
   final int reps;
   final int targetReps;
@@ -150,8 +156,17 @@ class SetPill extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
-    final short = done && reps < targetReps;
+    final short = !warmup && done && reps < targetReps;
+    final brightness = theme.brightness;
     final (Color? background, Color foreground) = switch ((done, short)) {
+      _ when warmup && done => (
+        WarmupPalette.border(brightness),
+        dark ? Colors.black : Colors.white,
+      ),
+      _ when warmup => (
+        WarmupPalette.background(brightness),
+        WarmupPalette.foreground(brightness),
+      ),
       (true, true) =>
         dark
             ? (const Color(0xFF5C2A12), const Color(0xFFFFDBCB))
@@ -173,7 +188,12 @@ class SetPill extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           side: done
               ? BorderSide.none
-              : BorderSide(color: scheme.outline, width: 1.5),
+              : BorderSide(
+                  color: warmup
+                      ? WarmupPalette.border(brightness)
+                      : scheme.outline,
+                  width: 1.5,
+                ),
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
@@ -305,6 +325,6 @@ class _EditSetDialogState extends State<_EditSetDialog> {
   }
 }
 
-String strengthSetLabel(double weightKg, int reps) {
-  return '${formatKg(weightKg)} kg × $reps';
+String strengthSetLabel(double weightKg, int reps, {int? repsMax}) {
+  return '${formatKg(weightKg)} kg × ${repsLabel(reps, repsMax)}';
 }

@@ -19,6 +19,8 @@ class AutopilotStep {
     required this.targetReps,
     required this.done,
     this.warmup = false,
+    this.warmupCount = 0,
+    this.placeholderRepsMax,
     this.weight,
     this.reps,
   }) : edited = done;
@@ -33,6 +35,12 @@ class AutopilotStep {
 
   /// Warm-up sets do not count for progression.
   final bool warmup;
+
+  /// Warm-ups planned before the working sets of this exercise.
+  final int warmupCount;
+
+  /// Top of the planned rep range. Null is a fixed rep count.
+  final int? placeholderRepsMax;
   double? weight;
   int? reps;
   bool done;
@@ -40,6 +48,9 @@ class AutopilotStep {
 
   double get displayKg => weight ?? placeholderKg;
   int get displayReps => reps ?? placeholderReps;
+
+  /// Position among the warm-ups, or among the working sets, from 1.
+  int get number => warmup ? setIndex + 1 : setIndex - warmupCount + 1;
 }
 
 enum AutopilotPhase { perform, rest, finished }
@@ -126,6 +137,8 @@ class AutopilotSession {
                 : exercise.restSeconds,
             targetReps: exercise.targetReps,
             warmup: set.warmup,
+            warmupCount: exercise.warmupCount,
+            placeholderRepsMax: set.placeholderRepsMax,
             done: set.done,
             weight: set.loggedKg,
             reps: set.loggedReps,

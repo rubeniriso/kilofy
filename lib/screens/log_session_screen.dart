@@ -501,6 +501,7 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
                   kg: drafts[index].displayKg,
                   reps: drafts[index].displayReps,
                   targetReps: exercise.targetReps,
+                  warmup: drafts[index].warmup,
                   placeholder: !drafts[index].edited && !drafts[index].done,
                   done: drafts[index].done,
                   onEdit: () => _editSet(form, exercise, index),

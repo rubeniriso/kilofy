@@ -505,31 +505,63 @@ class _WorkoutsTab extends ConsumerWidget {
   final RoutineDetails routine;
 
   List<Widget> _settings(BuildContext context, WidgetRef ref) {
+    final s = context.s;
+    final muted = Theme.of(context).textTheme.labelSmall
+        ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
+    Widget labelled(String label, Widget child) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: muted),
+        child,
+      ],
+    );
     return [
-      Row(
+      Wrap(
+        spacing: 16,
+        runSpacing: 8,
         children: [
-          IconValueButton(
-            icon: const StopwatchIcon(),
-            value: formatDuration(routine.restSeconds),
-            onPressed: () => _editRest(context, ref),
-          ),
-          if (routine.progressionMode != ProgressionMode.none) ...[
-            const SizedBox(width: 16),
+          labelled(
+            s.text('Rest between sets'),
             IconValueButton(
-              icon: const PlateUpIcon(),
-              value: formatIncrement(routine.increment),
-              onPressed: () => _editIncrement(context, ref),
+              key: const Key('routine-set-rest'),
+              icon: const StopwatchIcon(),
+              value: formatDuration(routine.restSeconds),
+              onPressed: () => _editRest(context, ref),
             ),
-          ],
+          ),
+          labelled(
+            s.text('Rest between exercises'),
+            IconValueButton(
+              key: const Key('routine-exercise-rest'),
+              icon: const StopwatchIcon(),
+              value: formatDuration(routine.exerciseRestSeconds),
+              onPressed: () => _editRest(context, ref, betweenExercises: true),
+            ),
+          ),
+          if (routine.progressionMode != ProgressionMode.none)
+            labelled(
+              s.text('Weight increments'),
+              IconValueButton(
+                icon: const PlateUpIcon(),
+                value: formatIncrement(routine.increment),
+                onPressed: () => _editIncrement(context, ref),
+              ),
+            ),
         ],
       ),
     ];
   }
 
-  Future<void> _editRest(BuildContext context, WidgetRef ref) async {
+  Future<void> _editRest(
+    BuildContext context,
+    WidgetRef ref, {
+    bool betweenExercises = false,
+  }) async {
     final picked = await showDurationPicker(
       context,
-      initialSeconds: routine.restSeconds,
+      initialSeconds: betweenExercises
+          ? routine.exerciseRestSeconds
+          : routine.restSeconds,
       maxMinutes: restMaxMinutes,
     );
     final seconds = picked?.seconds;
@@ -540,7 +572,9 @@ class _WorkoutsTab extends ConsumerWidget {
       return;
     }
     await ref.mutate(
-      (repository) => repository.setRestSeconds(routine.id, seconds),
+      (repository) => betweenExercises
+          ? repository.setExerciseRestSeconds(routine.id, seconds)
+          : repository.setRestSeconds(routine.id, seconds),
     );
   }
 
