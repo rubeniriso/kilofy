@@ -406,6 +406,66 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('advanced mode asks the RPE of the set just done', (
+    tester,
+  ) async {
+    _usePhone(tester);
+    final database = await _seed(restSeconds: 90, advanced: true);
+    await _pump(tester, database, anchor);
+
+    await _openAutopilot(tester);
+    await tester.tap(find.text('Next'));
+    await tester.pump();
+    expect(find.text('Rest'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('autopilot-rpe-8.5')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.byKey(const Key('autopilot-rpe-8.5')));
+    await tester.pump();
+    final chip = tester.widget<ChoiceChip>(
+      find.byKey(const Key('autopilot-rpe-8.5')),
+    );
+    expect(chip.selected, isTrue);
+
+    await tester.tap(find.byKey(const Key('set-squat-0')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    final form = await tester.runAsync(
+      () => GymRepository(database).loadLogForm(anchor),
+    );
+    final squat = form!.exercises.firstWhere(
+      (exercise) => exercise.exercise == Exercise.squat,
+    );
+    expect(squat.strengthSets.first.loggedRpe, 8.5);
+
+    await tester.tap(find.byKey(const Key('autopilot-end')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('without advanced mode the rest asks no RPE', (tester) async {
+    _usePhone(tester);
+    final database = await _seed(restSeconds: 90);
+    await _pump(tester, database, anchor);
+
+    await _openAutopilot(tester);
+    await tester.tap(find.text('Next'));
+    await tester.pump();
+    await tester.scrollUntilVisible(
+      find.text('Up next'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.byKey(const Key('autopilot-rpe-8')), findsNothing);
+    await tester.tap(find.byKey(const Key('autopilot-end')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('rest can be shortened and lengthened', (tester) async {
     _usePhone(tester);
     final database = await _seed(restSeconds: 90);
@@ -437,7 +497,10 @@ Future<void> _openAutopilot(WidgetTester tester) async {
   expect(find.text('Set 1 of 5'), findsOneWidget);
 }
 
-Future<AppDatabase> _seed({required int restSeconds}) async {
+Future<AppDatabase> _seed({
+  required int restSeconds,
+  bool advanced = false,
+}) async {
   final database = AppDatabase.memory();
   addTearDown(database.close);
   final repository = GymRepository(database);
@@ -454,6 +517,9 @@ Future<AppDatabase> _seed({required int restSeconds}) async {
   );
   final routine = (await repository.listRoutines()).single;
   await repository.setRestSeconds(routine.id, restSeconds);
+  if (advanced) {
+    await repository.setAdvancedMode(true);
+  }
   return database;
 }
 

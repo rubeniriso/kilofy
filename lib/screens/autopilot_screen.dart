@@ -4,6 +4,7 @@ import 'package:gym_app/autopilot/autopilot_controller.dart';
 import 'package:gym_app/autopilot/autopilot_summary.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gym_app/domain/models.dart';
+import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/providers.dart';
 import 'package:gym_app/domain/exercise.dart';
@@ -694,6 +695,14 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
         onEdit: () => _edit(confirming),
         onToggle: () => _controller.toggleSet(confirming),
       ),
+      if (!confirming.warmup &&
+          (ref.watch(advancedModeProvider).value ?? false)) ...[
+        const SizedBox(height: 12),
+        _RpePicker(
+          value: confirming.rpe,
+          onChanged: (rpe) => _controller.setRpe(confirming, rpe),
+        ),
+      ],
       if (resting) ...[
         const SizedBox(height: 20),
         _UpNextCard(current: confirming, upcoming: upcoming),
@@ -816,4 +825,49 @@ String formatRestClock(Duration remaining, {bool roundUp = true}) {
   final minutes = seconds ~/ 60;
   final rest = (seconds % 60).toString().padLeft(2, '0');
   return '$minutes:$rest';
+}
+
+/// RPE values offered right after a set, so RPE progression gets them
+/// without opening the set editor.
+const autopilotRpeChoices = [6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0];
+
+/// One tap to say how hard the set just done felt. Tapping the chosen value
+/// again clears it.
+class _RpePicker extends StatelessWidget {
+  const _RpePicker({required this.value, required this.onChanged});
+
+  final double? value;
+  final ValueChanged<double?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final s = context.s;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Text(
+            s.text('How hard was it? (RPE)'),
+            style: theme.textTheme.titleSmall,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final rpe in autopilotRpeChoices)
+              ChoiceChip(
+                key: Key('autopilot-rpe-${formatKg(rpe)}'),
+                label: Text(formatKg(rpe)),
+                selected: value == rpe,
+                onSelected: (_) => onChanged(value == rpe ? null : rpe),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
 }

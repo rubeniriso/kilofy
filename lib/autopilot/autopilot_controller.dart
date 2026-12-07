@@ -510,6 +510,21 @@ class AutopilotController extends Notifier<AutopilotSession?> {
     }
   }
 
+  /// Sets how hard [step] felt, keeping its weight and reps. Null clears it.
+  /// Saves it when the set is done.
+  Future<void> setRpe(AutopilotStep step, double? rpe) async {
+    final session = state;
+    if (session == null) {
+      return;
+    }
+    step.rpe = rpe;
+    session.error = null;
+    _emit();
+    if (step.done) {
+      await logSet(step);
+    }
+  }
+
   /// Marks [step] done or not done.
   Future<void> toggleSet(AutopilotStep step) async {
     final session = state;
