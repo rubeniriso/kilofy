@@ -7,6 +7,7 @@ import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/providers.dart';
+import 'package:gym_app/widgets/adjust_next_sheet.dart';
 import 'package:gym_app/screens/sprint_timer_screen.dart';
 import 'package:gym_app/widgets/duration_picker.dart';
 import 'package:gym_app/widgets/exercise_picker.dart';
@@ -108,6 +109,26 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
       controller.dispose();
     }
     super.dispose();
+  }
+
+  Future<void> _adjustNext(LogFormData form) async {
+    final saved = await showAdjustNextSheet(
+      context,
+      routineId: form.routineId,
+      workoutId: form.workoutId,
+      day: form.day,
+      exercises: [
+        for (final exercise in form.exercises)
+          if (exercise.exercise.kind == ExerciseKind.strength)
+            exercise.exercise,
+      ],
+    );
+    if (!mounted || saved == null || saved == 0) {
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(context.s.text('Next session adjusted.'))),
+    );
   }
 
   Future<void> _save() async {
@@ -260,6 +281,17 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
                         ? () => _changeExercise(form, exercise)
                         : null,
                     children: _fields(form, exercise),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                if (hasStrength && done > 0) ...[
+                  Center(
+                    child: OutlinedButton.icon(
+                      key: const Key('adjust-next'),
+                      onPressed: () => _adjustNext(form),
+                      icon: const Icon(Icons.tune),
+                      label: Text(s.text('Adjust next time')),
+                    ),
                   ),
                   const SizedBox(height: 12),
                 ],

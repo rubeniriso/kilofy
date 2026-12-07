@@ -181,6 +181,22 @@ class AppStrings {
 
   String seriesLabel(String label) => text(label);
 
+  /// Short label for a change to next sessions, such as "+2.5 kg · −1 sets".
+  String nextChange(NextChange change) {
+    String signed(num value) =>
+        '${value > 0 ? '+' : '−'}${formatKg(value.abs().toDouble())}';
+    return [
+      if (change.deltaKg != 0) '${signed(change.deltaKg)} kg',
+      if (change.deltaSets != 0)
+        '${signed(change.deltaSets)} ${es ? 'series' : 'sets'}',
+      if (change.deltaReps != 0) '${signed(change.deltaReps)} reps',
+    ].join(' · ');
+  }
+
+  String sessionsLeft(int count) => es
+      ? (count == 1 ? 'Próxima sesión' : 'Próximas $count sesiones')
+      : (count == 1 ? 'Next session' : 'Next $count sessions');
+
   String prescription(PrescribedExercise exercise) {
     if (!es) {
       return describePrescription(exercise);
@@ -568,6 +584,17 @@ const _es = <String, String>{
   'Adjusted': 'Ajustado',
   'Advanced': 'Avanzado',
   'Advanced mode': 'Modo avanzado',
+  'Adjust next time': 'Ajustar la próxima vez',
+  'Changes the next sessions of this workout. The routine stays as it is.':
+      'Cambia las próximas sesiones de este workout. La rutina no se toca.',
+  'Not now': 'Ahora no',
+  'Sessions': 'Sesiones',
+  'Next session adjusted.': 'Próxima sesión ajustada.',
+  'Next sessions': 'Próximas sesiones',
+  'Undo': 'Deshacer',
+  'Change the weight, sets or reps.':
+      'Cambia el peso, las series o las repeticiones.',
+  'Enter how many sessions.': 'Indica cuántas sesiones.',
   'RPE per set and RPE progression.': 'RPE por serie y progresión por RPE.',
   'Optional, 1 to 10': 'Opcional, de 1 a 10',
   'Enter an RPE from 1 to 10.': 'Indica un RPE de 1 a 10.',

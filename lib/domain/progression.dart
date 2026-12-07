@@ -57,6 +57,37 @@ double? prescribe({
   return roundKg(previousWeightKg);
 }
 
+/// A change the user asked for on the next instances of one exercise.
+class NextChange {
+  const NextChange({this.deltaKg = 0, this.deltaSets = 0, this.deltaReps = 0});
+
+  final double deltaKg;
+  final int deltaSets;
+  final int deltaReps;
+
+  bool get isEmpty => deltaKg == 0 && deltaSets == 0 && deltaReps == 0;
+
+  NextChange operator +(NextChange other) => NextChange(
+    deltaKg: deltaKg + other.deltaKg,
+    deltaSets: deltaSets + other.deltaSets,
+    deltaReps: deltaReps + other.deltaReps,
+  );
+
+  /// Applies the change on top of what progression suggested.
+  Prescription apply(Prescription base) {
+    final weight = base.weightKg;
+    final sets = base.sets + deltaSets;
+    final reps = base.reps + deltaReps;
+    return Prescription(
+      weightKg: weight == null
+          ? null
+          : roundKg(weight + deltaKg < 0 ? 0 : weight + deltaKg),
+      sets: sets < 1 ? 1 : sets,
+      reps: reps < 1 ? 1 : reps,
+    );
+  }
+}
+
 /// True when a set the user entered differs from what progression suggested.
 ///
 /// Suggestions are only a proposal. The user may log any weight or reps,

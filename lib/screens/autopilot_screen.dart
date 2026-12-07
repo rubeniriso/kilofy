@@ -9,6 +9,7 @@ import 'package:gym_app/providers.dart';
 import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/widgets/exercise_picker.dart';
 import 'package:gym_app/theme.dart';
+import 'package:gym_app/widgets/adjust_next_sheet.dart';
 import 'package:gym_app/widgets/strength_set_row.dart';
 
 class AutopilotScreen extends ConsumerStatefulWidget {
@@ -199,6 +200,26 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
     _leave();
   }
 
+  Future<void> _adjustNext(LogFormData form) async {
+    final saved = await showAdjustNextSheet(
+      context,
+      routineId: form.routineId,
+      workoutId: form.workoutId,
+      day: form.day,
+      exercises: [
+        for (final exercise in form.exercises)
+          if (exercise.exercise.kind == ExerciseKind.strength)
+            exercise.exercise,
+      ],
+    );
+    if (!mounted || saved == null || saved == 0) {
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(context.s.text('Next session adjusted.'))),
+    );
+  }
+
   void _finish() {
     _controller.end();
     _leave();
@@ -377,9 +398,24 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
                   ),
                 ),
               ),
-              AutopilotPhase.finished => FilledButton(
-                onPressed: _finish,
-                child: Text(s.text('Done')),
+              AutopilotPhase.finished => Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      key: const Key('adjust-next'),
+                      onPressed: () => _adjustNext(session.form),
+                      icon: const Icon(Icons.tune),
+                      label: Text(s.text('Adjust next time')),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: _finish,
+                      child: Text(s.text('Done')),
+                    ),
+                  ),
+                ],
               ),
             },
           ),
