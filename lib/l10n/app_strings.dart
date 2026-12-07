@@ -781,6 +781,7 @@ const _es = <String, String>{
   'That was the last set. The workout ends here.':
       'Era la última serie. Aquí termina el entrenamiento.',
   'Next set': 'Siguiente serie',
+  'How hard was it? (RPE)': '¿Cuánto te ha costado? (RPE)',
   'Finish workout': 'Finalizar entrenamiento',
   'Swap exercise': 'Cambiar ejercicio',
   'Set done': 'Serie hecha',
