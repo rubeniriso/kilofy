@@ -113,11 +113,18 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
       context,
       weightKg: step.displayKg,
       reps: step.displayReps,
+      rpe: step.rpe,
+      askRpe: ref.read(advancedModeProvider).value ?? false,
     );
     if (!mounted || edited == null) {
       return;
     }
-    await _controller.editSet(step, edited.weightKg, edited.reps);
+    await _controller.editSet(
+      step,
+      edited.weightKg,
+      edited.reps,
+      rpe: edited.rpe,
+    );
   }
 
   /// Asks for a warm-up's weight and reps, starting from half the work

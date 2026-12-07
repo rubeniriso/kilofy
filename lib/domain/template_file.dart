@@ -15,6 +15,7 @@ class TemplateFile {
     this.exerciseRestSeconds = defaultExerciseRestSeconds,
     this.progressionMode = ProgressionMode.linearWeight,
     this.volume = const VolumeSettings(),
+    this.rpe = const RpeSettings(),
     this.anchorMonday,
     this.startWeightsKg = const {},
     this.customExercises = const [],
@@ -31,6 +32,7 @@ class TemplateFile {
   final int exerciseRestSeconds;
   final ProgressionMode progressionMode;
   final VolumeSettings volume;
+  final RpeSettings rpe;
   final String? anchorMonday;
   final Map<Exercise, double> startWeightsKg;
   final List<Exercise> customExercises;
@@ -168,6 +170,18 @@ TemplateFile decodeTemplate(String source) {
       step: map['volumeStep'] is int ? map['volumeStep']! as int : 1,
       maxReps: map['volumeMaxReps'] is int ? map['volumeMaxReps'] as int : null,
     ),
+    rpe: RpeSettings(
+      target: map['rpeTarget'] is num
+          ? (map['rpeTarget']! as num).toDouble()
+          : 8,
+      adjust: RpeAdjust.fromStorage(map['rpeAdjust'] as String?),
+      kgPerPoint: map['rpeKgPerPoint'] is num
+          ? (map['rpeKgPerPoint']! as num).toDouble()
+          : 2.5,
+      repsPerPoint: map['rpeRepsPerPoint'] is int
+          ? map['rpeRepsPerPoint']! as int
+          : 1,
+    ),
     anchorMonday: map['anchorMonday'] as String?,
     startWeightsKg: _weights(map['startWeightsKg']),
     customExercises: customExercises,
@@ -210,6 +224,10 @@ Map<String, Object?> _toMap(TemplateFile file) {
     'volumeTarget': file.volume.target.storageKey,
     'volumeStep': file.volume.step,
     'volumeMaxReps': file.volume.maxReps,
+    'rpeTarget': file.rpe.target,
+    'rpeAdjust': file.rpe.adjust.storageKey,
+    'rpeKgPerPoint': file.rpe.kgPerPoint,
+    'rpeRepsPerPoint': file.rpe.repsPerPoint,
     'anchorMonday': file.anchorMonday,
     if (file.customExercises.isNotEmpty)
       'customExercises': [

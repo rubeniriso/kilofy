@@ -228,6 +228,7 @@ class RoutineDetails {
     this.exerciseRestSeconds = defaultExerciseRestSeconds,
     this.progressionMode = ProgressionMode.linearWeight,
     this.volume = const VolumeSettings(),
+    this.rpe = const RpeSettings(),
     required this.days,
     required this.workouts,
     required this.startWeightsKg,
@@ -254,6 +255,9 @@ class RoutineDetails {
 
   /// Used when [progressionMode] is linear volume.
   final VolumeSettings volume;
+
+  /// Used when [progressionMode] is RPE.
+  final RpeSettings rpe;
   final List<WeekdayRow> days;
   final List<WorkoutSummary> workouts;
   final Map<Exercise, double> startWeightsKg;
@@ -589,6 +593,7 @@ class LoggedLift {
     required this.reps,
     this.targetReps,
     this.setWeights,
+    this.setRpe,
     this.warmupCount = 0,
     this.speedKmh,
     this.durationSeconds,
@@ -608,6 +613,9 @@ class LoggedLift {
 
   /// One weight per set. Null entries fall back to [weightKg].
   final List<double?>? setWeights;
+
+  /// One RPE per set, when entered.
+  final List<double?>? setRpe;
 
   /// Rep target of the planned slot, so 4-rep and 8-rep logs stay apart.
   final int? targetReps;
@@ -680,6 +688,7 @@ class StrengthSet {
     this.warmup = false,
     this.loggedKg,
     this.loggedReps,
+    this.loggedRpe,
   });
 
   final double placeholderKg;
@@ -690,6 +699,7 @@ class StrengthSet {
   final bool warmup;
   final double? loggedKg;
   final int? loggedReps;
+  final double? loggedRpe;
 
   bool get done => loggedReps != null;
 

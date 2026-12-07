@@ -172,6 +172,54 @@ class $RoutinesTable extends Routines with TableInfo<$RoutinesTable, Routine> {
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _rpeTargetMeta = const VerificationMeta(
+    'rpeTarget',
+  );
+  @override
+  late final GeneratedColumn<double> rpeTarget = GeneratedColumn<double>(
+    'rpe_target',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(8),
+  );
+  static const VerificationMeta _rpeAdjustMeta = const VerificationMeta(
+    'rpeAdjust',
+  );
+  @override
+  late final GeneratedColumn<String> rpeAdjust = GeneratedColumn<String>(
+    'rpe_adjust',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('weight'),
+  );
+  static const VerificationMeta _rpeKgPerPointMeta = const VerificationMeta(
+    'rpeKgPerPoint',
+  );
+  @override
+  late final GeneratedColumn<double> rpeKgPerPoint = GeneratedColumn<double>(
+    'rpe_kg_per_point',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(2.5),
+  );
+  static const VerificationMeta _rpeRepsPerPointMeta = const VerificationMeta(
+    'rpeRepsPerPoint',
+  );
+  @override
+  late final GeneratedColumn<int> rpeRepsPerPoint = GeneratedColumn<int>(
+    'rpe_reps_per_point',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -188,6 +236,10 @@ class $RoutinesTable extends Routines with TableInfo<$RoutinesTable, Routine> {
     volumeTarget,
     volumeStep,
     volumeMaxReps,
+    rpeTarget,
+    rpeAdjust,
+    rpeKgPerPoint,
+    rpeRepsPerPoint,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -311,6 +363,36 @@ class $RoutinesTable extends Routines with TableInfo<$RoutinesTable, Routine> {
         ),
       );
     }
+    if (data.containsKey('rpe_target')) {
+      context.handle(
+        _rpeTargetMeta,
+        rpeTarget.isAcceptableOrUnknown(data['rpe_target']!, _rpeTargetMeta),
+      );
+    }
+    if (data.containsKey('rpe_adjust')) {
+      context.handle(
+        _rpeAdjustMeta,
+        rpeAdjust.isAcceptableOrUnknown(data['rpe_adjust']!, _rpeAdjustMeta),
+      );
+    }
+    if (data.containsKey('rpe_kg_per_point')) {
+      context.handle(
+        _rpeKgPerPointMeta,
+        rpeKgPerPoint.isAcceptableOrUnknown(
+          data['rpe_kg_per_point']!,
+          _rpeKgPerPointMeta,
+        ),
+      );
+    }
+    if (data.containsKey('rpe_reps_per_point')) {
+      context.handle(
+        _rpeRepsPerPointMeta,
+        rpeRepsPerPoint.isAcceptableOrUnknown(
+          data['rpe_reps_per_point']!,
+          _rpeRepsPerPointMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -376,6 +458,22 @@ class $RoutinesTable extends Routines with TableInfo<$RoutinesTable, Routine> {
         DriftSqlType.int,
         data['${effectivePrefix}volume_max_reps'],
       ),
+      rpeTarget: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}rpe_target'],
+      )!,
+      rpeAdjust: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}rpe_adjust'],
+      )!,
+      rpeKgPerPoint: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}rpe_kg_per_point'],
+      )!,
+      rpeRepsPerPoint: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}rpe_reps_per_point'],
+      )!,
     );
   }
 
@@ -417,6 +515,12 @@ class Routine extends DataClass implements Insertable<Routine> {
   final String volumeTarget;
   final int volumeStep;
   final int? volumeMaxReps;
+
+  /// RPE progression rules. See `RpeSettings`.
+  final double rpeTarget;
+  final String rpeAdjust;
+  final double rpeKgPerPoint;
+  final int rpeRepsPerPoint;
   const Routine({
     required this.id,
     required this.name,
@@ -432,6 +536,10 @@ class Routine extends DataClass implements Insertable<Routine> {
     required this.volumeTarget,
     required this.volumeStep,
     this.volumeMaxReps,
+    required this.rpeTarget,
+    required this.rpeAdjust,
+    required this.rpeKgPerPoint,
+    required this.rpeRepsPerPoint,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -454,6 +562,10 @@ class Routine extends DataClass implements Insertable<Routine> {
     if (!nullToAbsent || volumeMaxReps != null) {
       map['volume_max_reps'] = Variable<int>(volumeMaxReps);
     }
+    map['rpe_target'] = Variable<double>(rpeTarget);
+    map['rpe_adjust'] = Variable<String>(rpeAdjust);
+    map['rpe_kg_per_point'] = Variable<double>(rpeKgPerPoint);
+    map['rpe_reps_per_point'] = Variable<int>(rpeRepsPerPoint);
     return map;
   }
 
@@ -477,6 +589,10 @@ class Routine extends DataClass implements Insertable<Routine> {
       volumeMaxReps: volumeMaxReps == null && nullToAbsent
           ? const Value.absent()
           : Value(volumeMaxReps),
+      rpeTarget: Value(rpeTarget),
+      rpeAdjust: Value(rpeAdjust),
+      rpeKgPerPoint: Value(rpeKgPerPoint),
+      rpeRepsPerPoint: Value(rpeRepsPerPoint),
     );
   }
 
@@ -502,6 +618,10 @@ class Routine extends DataClass implements Insertable<Routine> {
       volumeTarget: serializer.fromJson<String>(json['volumeTarget']),
       volumeStep: serializer.fromJson<int>(json['volumeStep']),
       volumeMaxReps: serializer.fromJson<int?>(json['volumeMaxReps']),
+      rpeTarget: serializer.fromJson<double>(json['rpeTarget']),
+      rpeAdjust: serializer.fromJson<String>(json['rpeAdjust']),
+      rpeKgPerPoint: serializer.fromJson<double>(json['rpeKgPerPoint']),
+      rpeRepsPerPoint: serializer.fromJson<int>(json['rpeRepsPerPoint']),
     );
   }
   @override
@@ -522,6 +642,10 @@ class Routine extends DataClass implements Insertable<Routine> {
       'volumeTarget': serializer.toJson<String>(volumeTarget),
       'volumeStep': serializer.toJson<int>(volumeStep),
       'volumeMaxReps': serializer.toJson<int?>(volumeMaxReps),
+      'rpeTarget': serializer.toJson<double>(rpeTarget),
+      'rpeAdjust': serializer.toJson<String>(rpeAdjust),
+      'rpeKgPerPoint': serializer.toJson<double>(rpeKgPerPoint),
+      'rpeRepsPerPoint': serializer.toJson<int>(rpeRepsPerPoint),
     };
   }
 
@@ -540,6 +664,10 @@ class Routine extends DataClass implements Insertable<Routine> {
     String? volumeTarget,
     int? volumeStep,
     Value<int?> volumeMaxReps = const Value.absent(),
+    double? rpeTarget,
+    String? rpeAdjust,
+    double? rpeKgPerPoint,
+    int? rpeRepsPerPoint,
   }) => Routine(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -557,6 +685,10 @@ class Routine extends DataClass implements Insertable<Routine> {
     volumeMaxReps: volumeMaxReps.present
         ? volumeMaxReps.value
         : this.volumeMaxReps,
+    rpeTarget: rpeTarget ?? this.rpeTarget,
+    rpeAdjust: rpeAdjust ?? this.rpeAdjust,
+    rpeKgPerPoint: rpeKgPerPoint ?? this.rpeKgPerPoint,
+    rpeRepsPerPoint: rpeRepsPerPoint ?? this.rpeRepsPerPoint,
   );
   Routine copyWithCompanion(RoutinesCompanion data) {
     return Routine(
@@ -594,6 +726,14 @@ class Routine extends DataClass implements Insertable<Routine> {
       volumeMaxReps: data.volumeMaxReps.present
           ? data.volumeMaxReps.value
           : this.volumeMaxReps,
+      rpeTarget: data.rpeTarget.present ? data.rpeTarget.value : this.rpeTarget,
+      rpeAdjust: data.rpeAdjust.present ? data.rpeAdjust.value : this.rpeAdjust,
+      rpeKgPerPoint: data.rpeKgPerPoint.present
+          ? data.rpeKgPerPoint.value
+          : this.rpeKgPerPoint,
+      rpeRepsPerPoint: data.rpeRepsPerPoint.present
+          ? data.rpeRepsPerPoint.value
+          : this.rpeRepsPerPoint,
     );
   }
 
@@ -613,7 +753,11 @@ class Routine extends DataClass implements Insertable<Routine> {
           ..write('progressionMode: $progressionMode, ')
           ..write('volumeTarget: $volumeTarget, ')
           ..write('volumeStep: $volumeStep, ')
-          ..write('volumeMaxReps: $volumeMaxReps')
+          ..write('volumeMaxReps: $volumeMaxReps, ')
+          ..write('rpeTarget: $rpeTarget, ')
+          ..write('rpeAdjust: $rpeAdjust, ')
+          ..write('rpeKgPerPoint: $rpeKgPerPoint, ')
+          ..write('rpeRepsPerPoint: $rpeRepsPerPoint')
           ..write(')'))
         .toString();
   }
@@ -634,6 +778,10 @@ class Routine extends DataClass implements Insertable<Routine> {
     volumeTarget,
     volumeStep,
     volumeMaxReps,
+    rpeTarget,
+    rpeAdjust,
+    rpeKgPerPoint,
+    rpeRepsPerPoint,
   );
   @override
   bool operator ==(Object other) =>
@@ -652,7 +800,11 @@ class Routine extends DataClass implements Insertable<Routine> {
           other.progressionMode == this.progressionMode &&
           other.volumeTarget == this.volumeTarget &&
           other.volumeStep == this.volumeStep &&
-          other.volumeMaxReps == this.volumeMaxReps);
+          other.volumeMaxReps == this.volumeMaxReps &&
+          other.rpeTarget == this.rpeTarget &&
+          other.rpeAdjust == this.rpeAdjust &&
+          other.rpeKgPerPoint == this.rpeKgPerPoint &&
+          other.rpeRepsPerPoint == this.rpeRepsPerPoint);
 }
 
 class RoutinesCompanion extends UpdateCompanion<Routine> {
@@ -670,6 +822,10 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
   final Value<String> volumeTarget;
   final Value<int> volumeStep;
   final Value<int?> volumeMaxReps;
+  final Value<double> rpeTarget;
+  final Value<String> rpeAdjust;
+  final Value<double> rpeKgPerPoint;
+  final Value<int> rpeRepsPerPoint;
   const RoutinesCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
@@ -685,6 +841,10 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
     this.volumeTarget = const Value.absent(),
     this.volumeStep = const Value.absent(),
     this.volumeMaxReps = const Value.absent(),
+    this.rpeTarget = const Value.absent(),
+    this.rpeAdjust = const Value.absent(),
+    this.rpeKgPerPoint = const Value.absent(),
+    this.rpeRepsPerPoint = const Value.absent(),
   });
   RoutinesCompanion.insert({
     this.id = const Value.absent(),
@@ -701,6 +861,10 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
     this.volumeTarget = const Value.absent(),
     this.volumeStep = const Value.absent(),
     this.volumeMaxReps = const Value.absent(),
+    this.rpeTarget = const Value.absent(),
+    this.rpeAdjust = const Value.absent(),
+    this.rpeKgPerPoint = const Value.absent(),
+    this.rpeRepsPerPoint = const Value.absent(),
   }) : name = Value(name);
   static Insertable<Routine> custom({
     Expression<int>? id,
@@ -717,6 +881,10 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
     Expression<String>? volumeTarget,
     Expression<int>? volumeStep,
     Expression<int>? volumeMaxReps,
+    Expression<double>? rpeTarget,
+    Expression<String>? rpeAdjust,
+    Expression<double>? rpeKgPerPoint,
+    Expression<int>? rpeRepsPerPoint,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -734,6 +902,10 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
       if (volumeTarget != null) 'volume_target': volumeTarget,
       if (volumeStep != null) 'volume_step': volumeStep,
       if (volumeMaxReps != null) 'volume_max_reps': volumeMaxReps,
+      if (rpeTarget != null) 'rpe_target': rpeTarget,
+      if (rpeAdjust != null) 'rpe_adjust': rpeAdjust,
+      if (rpeKgPerPoint != null) 'rpe_kg_per_point': rpeKgPerPoint,
+      if (rpeRepsPerPoint != null) 'rpe_reps_per_point': rpeRepsPerPoint,
     });
   }
 
@@ -752,6 +924,10 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
     Value<String>? volumeTarget,
     Value<int>? volumeStep,
     Value<int?>? volumeMaxReps,
+    Value<double>? rpeTarget,
+    Value<String>? rpeAdjust,
+    Value<double>? rpeKgPerPoint,
+    Value<int>? rpeRepsPerPoint,
   }) {
     return RoutinesCompanion(
       id: id ?? this.id,
@@ -768,6 +944,10 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
       volumeTarget: volumeTarget ?? this.volumeTarget,
       volumeStep: volumeStep ?? this.volumeStep,
       volumeMaxReps: volumeMaxReps ?? this.volumeMaxReps,
+      rpeTarget: rpeTarget ?? this.rpeTarget,
+      rpeAdjust: rpeAdjust ?? this.rpeAdjust,
+      rpeKgPerPoint: rpeKgPerPoint ?? this.rpeKgPerPoint,
+      rpeRepsPerPoint: rpeRepsPerPoint ?? this.rpeRepsPerPoint,
     );
   }
 
@@ -816,6 +996,18 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
     if (volumeMaxReps.present) {
       map['volume_max_reps'] = Variable<int>(volumeMaxReps.value);
     }
+    if (rpeTarget.present) {
+      map['rpe_target'] = Variable<double>(rpeTarget.value);
+    }
+    if (rpeAdjust.present) {
+      map['rpe_adjust'] = Variable<String>(rpeAdjust.value);
+    }
+    if (rpeKgPerPoint.present) {
+      map['rpe_kg_per_point'] = Variable<double>(rpeKgPerPoint.value);
+    }
+    if (rpeRepsPerPoint.present) {
+      map['rpe_reps_per_point'] = Variable<int>(rpeRepsPerPoint.value);
+    }
     return map;
   }
 
@@ -835,7 +1027,11 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
           ..write('progressionMode: $progressionMode, ')
           ..write('volumeTarget: $volumeTarget, ')
           ..write('volumeStep: $volumeStep, ')
-          ..write('volumeMaxReps: $volumeMaxReps')
+          ..write('volumeMaxReps: $volumeMaxReps, ')
+          ..write('rpeTarget: $rpeTarget, ')
+          ..write('rpeAdjust: $rpeAdjust, ')
+          ..write('rpeKgPerPoint: $rpeKgPerPoint, ')
+          ..write('rpeRepsPerPoint: $rpeRepsPerPoint')
           ..write(')'))
         .toString();
   }
@@ -870,8 +1066,23 @@ class $AppSettingsTable extends AppSettings
       'REFERENCES routines (id)',
     ),
   );
+  static const VerificationMeta _advancedModeMeta = const VerificationMeta(
+    'advancedMode',
+  );
   @override
-  List<GeneratedColumn> get $columns => [id, currentRoutineId];
+  late final GeneratedColumn<bool> advancedMode = GeneratedColumn<bool>(
+    'advanced_mode',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("advanced_mode" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, currentRoutineId, advancedMode];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -896,6 +1107,15 @@ class $AppSettingsTable extends AppSettings
         ),
       );
     }
+    if (data.containsKey('advanced_mode')) {
+      context.handle(
+        _advancedModeMeta,
+        advancedMode.isAcceptableOrUnknown(
+          data['advanced_mode']!,
+          _advancedModeMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -913,6 +1133,10 @@ class $AppSettingsTable extends AppSettings
         DriftSqlType.int,
         data['${effectivePrefix}current_routine_id'],
       ),
+      advancedMode: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}advanced_mode'],
+      )!,
     );
   }
 
@@ -925,7 +1149,14 @@ class $AppSettingsTable extends AppSettings
 class AppSetting extends DataClass implements Insertable<AppSetting> {
   final int id;
   final int? currentRoutineId;
-  const AppSetting({required this.id, this.currentRoutineId});
+
+  /// Shows advanced features such as RPE progression.
+  final bool advancedMode;
+  const AppSetting({
+    required this.id,
+    this.currentRoutineId,
+    required this.advancedMode,
+  });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -933,6 +1164,7 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
     if (!nullToAbsent || currentRoutineId != null) {
       map['current_routine_id'] = Variable<int>(currentRoutineId);
     }
+    map['advanced_mode'] = Variable<bool>(advancedMode);
     return map;
   }
 
@@ -942,6 +1174,7 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
       currentRoutineId: currentRoutineId == null && nullToAbsent
           ? const Value.absent()
           : Value(currentRoutineId),
+      advancedMode: Value(advancedMode),
     );
   }
 
@@ -953,6 +1186,7 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
     return AppSetting(
       id: serializer.fromJson<int>(json['id']),
       currentRoutineId: serializer.fromJson<int?>(json['currentRoutineId']),
+      advancedMode: serializer.fromJson<bool>(json['advancedMode']),
     );
   }
   @override
@@ -961,17 +1195,20 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
       'currentRoutineId': serializer.toJson<int?>(currentRoutineId),
+      'advancedMode': serializer.toJson<bool>(advancedMode),
     };
   }
 
   AppSetting copyWith({
     int? id,
     Value<int?> currentRoutineId = const Value.absent(),
+    bool? advancedMode,
   }) => AppSetting(
     id: id ?? this.id,
     currentRoutineId: currentRoutineId.present
         ? currentRoutineId.value
         : this.currentRoutineId,
+    advancedMode: advancedMode ?? this.advancedMode,
   );
   AppSetting copyWithCompanion(AppSettingsCompanion data) {
     return AppSetting(
@@ -979,6 +1216,9 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
       currentRoutineId: data.currentRoutineId.present
           ? data.currentRoutineId.value
           : this.currentRoutineId,
+      advancedMode: data.advancedMode.present
+          ? data.advancedMode.value
+          : this.advancedMode,
     );
   }
 
@@ -986,49 +1226,58 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
   String toString() {
     return (StringBuffer('AppSetting(')
           ..write('id: $id, ')
-          ..write('currentRoutineId: $currentRoutineId')
+          ..write('currentRoutineId: $currentRoutineId, ')
+          ..write('advancedMode: $advancedMode')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, currentRoutineId);
+  int get hashCode => Object.hash(id, currentRoutineId, advancedMode);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is AppSetting &&
           other.id == this.id &&
-          other.currentRoutineId == this.currentRoutineId);
+          other.currentRoutineId == this.currentRoutineId &&
+          other.advancedMode == this.advancedMode);
 }
 
 class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
   final Value<int> id;
   final Value<int?> currentRoutineId;
+  final Value<bool> advancedMode;
   const AppSettingsCompanion({
     this.id = const Value.absent(),
     this.currentRoutineId = const Value.absent(),
+    this.advancedMode = const Value.absent(),
   });
   AppSettingsCompanion.insert({
     this.id = const Value.absent(),
     this.currentRoutineId = const Value.absent(),
+    this.advancedMode = const Value.absent(),
   });
   static Insertable<AppSetting> custom({
     Expression<int>? id,
     Expression<int>? currentRoutineId,
+    Expression<bool>? advancedMode,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (currentRoutineId != null) 'current_routine_id': currentRoutineId,
+      if (advancedMode != null) 'advanced_mode': advancedMode,
     });
   }
 
   AppSettingsCompanion copyWith({
     Value<int>? id,
     Value<int?>? currentRoutineId,
+    Value<bool>? advancedMode,
   }) {
     return AppSettingsCompanion(
       id: id ?? this.id,
       currentRoutineId: currentRoutineId ?? this.currentRoutineId,
+      advancedMode: advancedMode ?? this.advancedMode,
     );
   }
 
@@ -1041,6 +1290,9 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
     if (currentRoutineId.present) {
       map['current_routine_id'] = Variable<int>(currentRoutineId.value);
     }
+    if (advancedMode.present) {
+      map['advanced_mode'] = Variable<bool>(advancedMode.value);
+    }
     return map;
   }
 
@@ -1048,7 +1300,8 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
   String toString() {
     return (StringBuffer('AppSettingsCompanion(')
           ..write('id: $id, ')
-          ..write('currentRoutineId: $currentRoutineId')
+          ..write('currentRoutineId: $currentRoutineId, ')
+          ..write('advancedMode: $advancedMode')
           ..write(')'))
         .toString();
   }
@@ -4104,6 +4357,15 @@ class $SetLogsTable extends SetLogs with TableInfo<$SetLogsTable, SetLog> {
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _rpeMeta = const VerificationMeta('rpe');
+  @override
+  late final GeneratedColumn<double> rpe = GeneratedColumn<double>(
+    'rpe',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -4115,6 +4377,7 @@ class $SetLogsTable extends SetLogs with TableInfo<$SetLogsTable, SetLog> {
     durationSeconds,
     durationUnit,
     isWarmup,
+    rpe,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -4194,6 +4457,12 @@ class $SetLogsTable extends SetLogs with TableInfo<$SetLogsTable, SetLog> {
         isWarmup.isAcceptableOrUnknown(data['is_warmup']!, _isWarmupMeta),
       );
     }
+    if (data.containsKey('rpe')) {
+      context.handle(
+        _rpeMeta,
+        rpe.isAcceptableOrUnknown(data['rpe']!, _rpeMeta),
+      );
+    }
     return context;
   }
 
@@ -4239,6 +4508,10 @@ class $SetLogsTable extends SetLogs with TableInfo<$SetLogsTable, SetLog> {
         DriftSqlType.bool,
         data['${effectivePrefix}is_warmup'],
       )!,
+      rpe: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}rpe'],
+      ),
     );
   }
 
@@ -4264,6 +4537,9 @@ class SetLog extends DataClass implements Insertable<SetLog> {
 
   /// Warm-up sets do not count for progression or volume.
   final bool isWarmup;
+
+  /// How hard the set felt, 1 to 10. Advanced mode only.
+  final double? rpe;
   const SetLog({
     required this.id,
     required this.exerciseLogId,
@@ -4274,6 +4550,7 @@ class SetLog extends DataClass implements Insertable<SetLog> {
     this.durationSeconds,
     this.durationUnit,
     required this.isWarmup,
+    this.rpe,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -4295,6 +4572,9 @@ class SetLog extends DataClass implements Insertable<SetLog> {
       map['duration_unit'] = Variable<String>(durationUnit);
     }
     map['is_warmup'] = Variable<bool>(isWarmup);
+    if (!nullToAbsent || rpe != null) {
+      map['rpe'] = Variable<double>(rpe);
+    }
     return map;
   }
 
@@ -4317,6 +4597,7 @@ class SetLog extends DataClass implements Insertable<SetLog> {
           ? const Value.absent()
           : Value(durationUnit),
       isWarmup: Value(isWarmup),
+      rpe: rpe == null && nullToAbsent ? const Value.absent() : Value(rpe),
     );
   }
 
@@ -4335,6 +4616,7 @@ class SetLog extends DataClass implements Insertable<SetLog> {
       durationSeconds: serializer.fromJson<int?>(json['durationSeconds']),
       durationUnit: serializer.fromJson<String?>(json['durationUnit']),
       isWarmup: serializer.fromJson<bool>(json['isWarmup']),
+      rpe: serializer.fromJson<double?>(json['rpe']),
     );
   }
   @override
@@ -4350,6 +4632,7 @@ class SetLog extends DataClass implements Insertable<SetLog> {
       'durationSeconds': serializer.toJson<int?>(durationSeconds),
       'durationUnit': serializer.toJson<String?>(durationUnit),
       'isWarmup': serializer.toJson<bool>(isWarmup),
+      'rpe': serializer.toJson<double?>(rpe),
     };
   }
 
@@ -4363,6 +4646,7 @@ class SetLog extends DataClass implements Insertable<SetLog> {
     Value<int?> durationSeconds = const Value.absent(),
     Value<String?> durationUnit = const Value.absent(),
     bool? isWarmup,
+    Value<double?> rpe = const Value.absent(),
   }) => SetLog(
     id: id ?? this.id,
     exerciseLogId: exerciseLogId ?? this.exerciseLogId,
@@ -4375,6 +4659,7 @@ class SetLog extends DataClass implements Insertable<SetLog> {
         : this.durationSeconds,
     durationUnit: durationUnit.present ? durationUnit.value : this.durationUnit,
     isWarmup: isWarmup ?? this.isWarmup,
+    rpe: rpe.present ? rpe.value : this.rpe,
   );
   SetLog copyWithCompanion(SetLogsCompanion data) {
     return SetLog(
@@ -4393,6 +4678,7 @@ class SetLog extends DataClass implements Insertable<SetLog> {
           ? data.durationUnit.value
           : this.durationUnit,
       isWarmup: data.isWarmup.present ? data.isWarmup.value : this.isWarmup,
+      rpe: data.rpe.present ? data.rpe.value : this.rpe,
     );
   }
 
@@ -4407,7 +4693,8 @@ class SetLog extends DataClass implements Insertable<SetLog> {
           ..write('speedKmh: $speedKmh, ')
           ..write('durationSeconds: $durationSeconds, ')
           ..write('durationUnit: $durationUnit, ')
-          ..write('isWarmup: $isWarmup')
+          ..write('isWarmup: $isWarmup, ')
+          ..write('rpe: $rpe')
           ..write(')'))
         .toString();
   }
@@ -4423,6 +4710,7 @@ class SetLog extends DataClass implements Insertable<SetLog> {
     durationSeconds,
     durationUnit,
     isWarmup,
+    rpe,
   );
   @override
   bool operator ==(Object other) =>
@@ -4436,7 +4724,8 @@ class SetLog extends DataClass implements Insertable<SetLog> {
           other.speedKmh == this.speedKmh &&
           other.durationSeconds == this.durationSeconds &&
           other.durationUnit == this.durationUnit &&
-          other.isWarmup == this.isWarmup);
+          other.isWarmup == this.isWarmup &&
+          other.rpe == this.rpe);
 }
 
 class SetLogsCompanion extends UpdateCompanion<SetLog> {
@@ -4449,6 +4738,7 @@ class SetLogsCompanion extends UpdateCompanion<SetLog> {
   final Value<int?> durationSeconds;
   final Value<String?> durationUnit;
   final Value<bool> isWarmup;
+  final Value<double?> rpe;
   const SetLogsCompanion({
     this.id = const Value.absent(),
     this.exerciseLogId = const Value.absent(),
@@ -4459,6 +4749,7 @@ class SetLogsCompanion extends UpdateCompanion<SetLog> {
     this.durationSeconds = const Value.absent(),
     this.durationUnit = const Value.absent(),
     this.isWarmup = const Value.absent(),
+    this.rpe = const Value.absent(),
   });
   SetLogsCompanion.insert({
     this.id = const Value.absent(),
@@ -4470,6 +4761,7 @@ class SetLogsCompanion extends UpdateCompanion<SetLog> {
     this.durationSeconds = const Value.absent(),
     this.durationUnit = const Value.absent(),
     this.isWarmup = const Value.absent(),
+    this.rpe = const Value.absent(),
   }) : exerciseLogId = Value(exerciseLogId),
        setIndex = Value(setIndex),
        reps = Value(reps);
@@ -4483,6 +4775,7 @@ class SetLogsCompanion extends UpdateCompanion<SetLog> {
     Expression<int>? durationSeconds,
     Expression<String>? durationUnit,
     Expression<bool>? isWarmup,
+    Expression<double>? rpe,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -4494,6 +4787,7 @@ class SetLogsCompanion extends UpdateCompanion<SetLog> {
       if (durationSeconds != null) 'duration_seconds': durationSeconds,
       if (durationUnit != null) 'duration_unit': durationUnit,
       if (isWarmup != null) 'is_warmup': isWarmup,
+      if (rpe != null) 'rpe': rpe,
     });
   }
 
@@ -4507,6 +4801,7 @@ class SetLogsCompanion extends UpdateCompanion<SetLog> {
     Value<int?>? durationSeconds,
     Value<String?>? durationUnit,
     Value<bool>? isWarmup,
+    Value<double?>? rpe,
   }) {
     return SetLogsCompanion(
       id: id ?? this.id,
@@ -4518,6 +4813,7 @@ class SetLogsCompanion extends UpdateCompanion<SetLog> {
       durationSeconds: durationSeconds ?? this.durationSeconds,
       durationUnit: durationUnit ?? this.durationUnit,
       isWarmup: isWarmup ?? this.isWarmup,
+      rpe: rpe ?? this.rpe,
     );
   }
 
@@ -4551,6 +4847,9 @@ class SetLogsCompanion extends UpdateCompanion<SetLog> {
     if (isWarmup.present) {
       map['is_warmup'] = Variable<bool>(isWarmup.value);
     }
+    if (rpe.present) {
+      map['rpe'] = Variable<double>(rpe.value);
+    }
     return map;
   }
 
@@ -4565,7 +4864,8 @@ class SetLogsCompanion extends UpdateCompanion<SetLog> {
           ..write('speedKmh: $speedKmh, ')
           ..write('durationSeconds: $durationSeconds, ')
           ..write('durationUnit: $durationUnit, ')
-          ..write('isWarmup: $isWarmup')
+          ..write('isWarmup: $isWarmup, ')
+          ..write('rpe: $rpe')
           ..write(')'))
         .toString();
   }
@@ -6536,6 +6836,10 @@ typedef $$RoutinesTableCreateCompanionBuilder = RoutinesCompanion Function({
   Value<String> volumeTarget,
   Value<int> volumeStep,
   Value<int?> volumeMaxReps,
+  Value<double> rpeTarget,
+  Value<String> rpeAdjust,
+  Value<double> rpeKgPerPoint,
+  Value<int> rpeRepsPerPoint,
 });
 typedef $$RoutinesTableUpdateCompanionBuilder = RoutinesCompanion Function({
   Value<int> id,
@@ -6552,6 +6856,10 @@ typedef $$RoutinesTableUpdateCompanionBuilder = RoutinesCompanion Function({
   Value<String> volumeTarget,
   Value<int> volumeStep,
   Value<int?> volumeMaxReps,
+  Value<double> rpeTarget,
+  Value<String> rpeAdjust,
+  Value<double> rpeKgPerPoint,
+  Value<int> rpeRepsPerPoint,
 });
 
 final class $$RoutinesTableReferences
@@ -6790,6 +7098,26 @@ class $$RoutinesTableFilterComposer
 
   ColumnFilters<int> get volumeMaxReps => $composableBuilder(
     column: $table.volumeMaxReps,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get rpeTarget => $composableBuilder(
+    column: $table.rpeTarget,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get rpeAdjust => $composableBuilder(
+    column: $table.rpeAdjust,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get rpeKgPerPoint => $composableBuilder(
+    column: $table.rpeKgPerPoint,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get rpeRepsPerPoint => $composableBuilder(
+    column: $table.rpeRepsPerPoint,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -7072,6 +7400,26 @@ class $$RoutinesTableOrderingComposer
     column: $table.volumeMaxReps,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<double> get rpeTarget => $composableBuilder(
+    column: $table.rpeTarget,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get rpeAdjust => $composableBuilder(
+    column: $table.rpeAdjust,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get rpeKgPerPoint => $composableBuilder(
+    column: $table.rpeKgPerPoint,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get rpeRepsPerPoint => $composableBuilder(
+    column: $table.rpeRepsPerPoint,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$RoutinesTableAnnotationComposer
@@ -7142,6 +7490,22 @@ class $$RoutinesTableAnnotationComposer
 
   GeneratedColumn<int> get volumeMaxReps => $composableBuilder(
     column: $table.volumeMaxReps,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get rpeTarget =>
+      $composableBuilder(column: $table.rpeTarget, builder: (column) => column);
+
+  GeneratedColumn<String> get rpeAdjust =>
+      $composableBuilder(column: $table.rpeAdjust, builder: (column) => column);
+
+  GeneratedColumn<double> get rpeKgPerPoint => $composableBuilder(
+    column: $table.rpeKgPerPoint,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get rpeRepsPerPoint => $composableBuilder(
+    column: $table.rpeRepsPerPoint,
     builder: (column) => column,
   );
 
@@ -7398,6 +7762,10 @@ class $$RoutinesTableTableManager
                 Value<String> volumeTarget = const Value.absent(),
                 Value<int> volumeStep = const Value.absent(),
                 Value<int?> volumeMaxReps = const Value.absent(),
+                Value<double> rpeTarget = const Value.absent(),
+                Value<String> rpeAdjust = const Value.absent(),
+                Value<double> rpeKgPerPoint = const Value.absent(),
+                Value<int> rpeRepsPerPoint = const Value.absent(),
               }) => RoutinesCompanion(
                 id: id,
                 name: name,
@@ -7413,6 +7781,10 @@ class $$RoutinesTableTableManager
                 volumeTarget: volumeTarget,
                 volumeStep: volumeStep,
                 volumeMaxReps: volumeMaxReps,
+                rpeTarget: rpeTarget,
+                rpeAdjust: rpeAdjust,
+                rpeKgPerPoint: rpeKgPerPoint,
+                rpeRepsPerPoint: rpeRepsPerPoint,
               ),
           createCompanionCallback:
               ({
@@ -7430,6 +7802,10 @@ class $$RoutinesTableTableManager
                 Value<String> volumeTarget = const Value.absent(),
                 Value<int> volumeStep = const Value.absent(),
                 Value<int?> volumeMaxReps = const Value.absent(),
+                Value<double> rpeTarget = const Value.absent(),
+                Value<String> rpeAdjust = const Value.absent(),
+                Value<double> rpeKgPerPoint = const Value.absent(),
+                Value<int> rpeRepsPerPoint = const Value.absent(),
               }) => RoutinesCompanion.insert(
                 id: id,
                 name: name,
@@ -7445,6 +7821,10 @@ class $$RoutinesTableTableManager
                 volumeTarget: volumeTarget,
                 volumeStep: volumeStep,
                 volumeMaxReps: volumeMaxReps,
+                rpeTarget: rpeTarget,
+                rpeAdjust: rpeAdjust,
+                rpeKgPerPoint: rpeKgPerPoint,
+                rpeRepsPerPoint: rpeRepsPerPoint,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -7675,11 +8055,13 @@ typedef $$AppSettingsTableCreateCompanionBuilder =
     AppSettingsCompanion Function({
       Value<int> id,
       Value<int?> currentRoutineId,
+      Value<bool> advancedMode,
     });
 typedef $$AppSettingsTableUpdateCompanionBuilder =
     AppSettingsCompanion Function({
       Value<int> id,
       Value<int?> currentRoutineId,
+      Value<bool> advancedMode,
     });
 
 final class $$AppSettingsTableReferences
@@ -7715,6 +8097,11 @@ class $$AppSettingsTableFilterComposer
   });
   ColumnFilters<int> get id => $composableBuilder(
     column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get advancedMode => $composableBuilder(
+    column: $table.advancedMode,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -7756,6 +8143,11 @@ class $$AppSettingsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get advancedMode => $composableBuilder(
+    column: $table.advancedMode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$RoutinesTableOrderingComposer get currentRoutineId {
     final $$RoutinesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -7791,6 +8183,11 @@ class $$AppSettingsTableAnnotationComposer
   });
   GeneratedColumn<int> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<bool> get advancedMode => $composableBuilder(
+    column: $table.advancedMode,
+    builder: (column) => column,
+  );
 
   $$RoutinesTableAnnotationComposer get currentRoutineId {
     final $$RoutinesTableAnnotationComposer composer = $composerBuilder(
@@ -7846,17 +8243,21 @@ class $$AppSettingsTableTableManager
               ({
                 Value<int> id = const Value.absent(),
                 Value<int?> currentRoutineId = const Value.absent(),
+                Value<bool> advancedMode = const Value.absent(),
               }) => AppSettingsCompanion(
                 id: id,
                 currentRoutineId: currentRoutineId,
+                advancedMode: advancedMode,
               ),
           createCompanionCallback:
               ({
                 Value<int> id = const Value.absent(),
                 Value<int?> currentRoutineId = const Value.absent(),
+                Value<bool> advancedMode = const Value.absent(),
               }) => AppSettingsCompanion.insert(
                 id: id,
                 currentRoutineId: currentRoutineId,
+                advancedMode: advancedMode,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -11586,6 +11987,7 @@ typedef $$SetLogsTableCreateCompanionBuilder = SetLogsCompanion Function({
   Value<int?> durationSeconds,
   Value<String?> durationUnit,
   Value<bool> isWarmup,
+  Value<double?> rpe,
 });
 typedef $$SetLogsTableUpdateCompanionBuilder = SetLogsCompanion Function({
   Value<int> id,
@@ -11597,6 +11999,7 @@ typedef $$SetLogsTableUpdateCompanionBuilder = SetLogsCompanion Function({
   Value<int?> durationSeconds,
   Value<String?> durationUnit,
   Value<bool> isWarmup,
+  Value<double?> rpe,
 });
 
 final class $$SetLogsTableReferences
@@ -11668,6 +12071,11 @@ class $$SetLogsTableFilterComposer
 
   ColumnFilters<bool> get isWarmup => $composableBuilder(
     column: $table.isWarmup,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get rpe => $composableBuilder(
+    column: $table.rpe,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -11744,6 +12152,11 @@ class $$SetLogsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<double> get rpe => $composableBuilder(
+    column: $table.rpe,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$ExerciseLogsTableOrderingComposer get exerciseLogId {
     final $$ExerciseLogsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -11804,6 +12217,9 @@ class $$SetLogsTableAnnotationComposer
 
   GeneratedColumn<bool> get isWarmup =>
       $composableBuilder(column: $table.isWarmup, builder: (column) => column);
+
+  GeneratedColumn<double> get rpe =>
+      $composableBuilder(column: $table.rpe, builder: (column) => column);
 
   $$ExerciseLogsTableAnnotationComposer get exerciseLogId {
     final $$ExerciseLogsTableAnnotationComposer composer = $composerBuilder(
@@ -11866,6 +12282,7 @@ class $$SetLogsTableTableManager
                 Value<int?> durationSeconds = const Value.absent(),
                 Value<String?> durationUnit = const Value.absent(),
                 Value<bool> isWarmup = const Value.absent(),
+                Value<double?> rpe = const Value.absent(),
               }) => SetLogsCompanion(
                 id: id,
                 exerciseLogId: exerciseLogId,
@@ -11876,6 +12293,7 @@ class $$SetLogsTableTableManager
                 durationSeconds: durationSeconds,
                 durationUnit: durationUnit,
                 isWarmup: isWarmup,
+                rpe: rpe,
               ),
           createCompanionCallback:
               ({
@@ -11888,6 +12306,7 @@ class $$SetLogsTableTableManager
                 Value<int?> durationSeconds = const Value.absent(),
                 Value<String?> durationUnit = const Value.absent(),
                 Value<bool> isWarmup = const Value.absent(),
+                Value<double?> rpe = const Value.absent(),
               }) => SetLogsCompanion.insert(
                 id: id,
                 exerciseLogId: exerciseLogId,
@@ -11898,6 +12317,7 @@ class $$SetLogsTableTableManager
                 durationSeconds: durationSeconds,
                 durationUnit: durationUnit,
                 isWarmup: isWarmup,
+                rpe: rpe,
               ),
           withReferenceMapper: (p0) => p0
               .map(

@@ -24,6 +24,7 @@ class AutopilotStep {
     this.placeholderRepsMax,
     this.weight,
     this.reps,
+    this.rpe,
   }) : edited = done;
 
   Exercise exercise;
@@ -52,6 +53,9 @@ class AutopilotStep {
   final int? placeholderRepsMax;
   double? weight;
   int? reps;
+
+  /// How hard the set felt. Only asked in advanced mode.
+  double? rpe;
   bool done;
   bool edited;
 
@@ -165,6 +169,7 @@ class AutopilotSession {
             done: set.done,
             weight: set.loggedKg,
             reps: set.loggedReps,
+            rpe: set.loggedRpe,
           ),
         );
       }
@@ -483,7 +488,12 @@ class AutopilotController extends Notifier<AutopilotSession?> {
   }
 
   /// Changes the weight and reps of [step]. Saves them when the set is done.
-  Future<void> editSet(AutopilotStep step, double weightKg, int reps) async {
+  Future<void> editSet(
+    AutopilotStep step,
+    double weightKg,
+    int reps, {
+    double? rpe,
+  }) async {
     final session = state;
     if (session == null) {
       return;
@@ -491,6 +501,7 @@ class AutopilotController extends Notifier<AutopilotSession?> {
     step
       ..weight = weightKg
       ..reps = reps
+      ..rpe = rpe
       ..edited = true;
     session.error = null;
     _emit();
@@ -543,6 +554,7 @@ class AutopilotController extends Notifier<AutopilotSession?> {
           weightKg: step.displayKg,
           reps: step.displayReps,
           warmup: step.warmup,
+          rpe: step.rpe,
         ),
       );
     } on ArgumentError catch (error) {

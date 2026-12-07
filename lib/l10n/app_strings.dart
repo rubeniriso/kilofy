@@ -44,6 +44,14 @@ class AppStrings {
   String suggestedValue(String value) =>
       es ? 'Sugerido: $value' : 'Suggested: $value';
 
+  /// Short label such as "RPE 8 · ±2.5 kg".
+  String rpeSummary(RpeSettings rpe) {
+    final per = rpe.adjust == RpeAdjust.weight
+        ? '${formatKg(rpe.kgPerPoint)} kg'
+        : '${rpe.repsPerPoint} ${es ? 'reps' : 'reps'}';
+    return 'RPE ${formatKg(rpe.target)} · ±$per';
+  }
+
   /// Short label such as "+1 reps · max 12".
   String volumeSummary(VolumeSettings volume) {
     final what = volume.target == VolumeTarget.reps
@@ -558,6 +566,19 @@ const _es = <String, String>{
       'Indica el tope del rango de repeticiones.',
   'Volume step': 'Paso de volumen',
   'Adjusted': 'Ajustado',
+  'Advanced': 'Avanzado',
+  'Advanced mode': 'Modo avanzado',
+  'RPE per set and RPE progression.': 'RPE por serie y progresión por RPE.',
+  'Optional, 1 to 10': 'Opcional, de 1 a 10',
+  'Enter an RPE from 1 to 10.': 'Indica un RPE de 1 a 10.',
+  'Suggests weight or reps from the RPE you log.':
+      'Sugiere peso o repeticiones según el RPE que registres.',
+  'RPE progression': 'Progresión por RPE',
+  'Target RPE': 'RPE objetivo',
+  'Change per RPE point': 'Cambio por punto de RPE',
+  'Kilograms per point': 'Kilos por punto',
+  'Reps per point': 'Repeticiones por punto',
+  'Under the target it goes up, over it goes down. Weights round to 2.5 kg.': 'Por debajo del objetivo sube, por encima baja. El peso se redondea a 2,5 kg.',
   'Routine': 'Rutina',
   'Keeps the last weight. You change it by hand.':
       'Mantiene el último peso. Lo cambias tú a mano.',

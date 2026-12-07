@@ -17,6 +17,7 @@ import 'package:gym_app/widgets/plan_summary.dart';
 import 'package:gym_app/widgets/prescription_lines.dart';
 import 'package:gym_app/widgets/session_actions.dart';
 import 'package:gym_app/widgets/ui.dart';
+import 'package:gym_app/widgets/rpe_settings_dialog.dart';
 import 'package:gym_app/widgets/volume_settings_dialog.dart';
 import 'package:gym_app/widgets/duration_picker.dart';
 import 'package:gym_app/widgets/gym_icons.dart';
@@ -187,8 +188,10 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
   Future<void> _changeProgression(RoutineDetails routine) async {
     final picked = await showDialog<ProgressionMode>(
       context: context,
-      builder: (context) =>
-          _ProgressionDialog(initial: routine.progressionMode),
+      builder: (context) => _ProgressionDialog(
+        initial: routine.progressionMode,
+        advanced: ref.read(advancedModeProvider).value ?? false,
+      ),
     );
     if (picked == null || picked == routine.progressionMode || !mounted) {
       return;
@@ -274,13 +277,17 @@ String _progressionHint(ProgressionMode mode) {
     ProgressionMode.linearWeight => 'Adds the increment after a full session.',
     ProgressionMode.linearVolume =>
       'Adds reps or sets. Weight goes up at the top of the rep range.',
+    ProgressionMode.rpe => 'Suggests weight or reps from the RPE you log.',
   };
 }
 
 class _ProgressionDialog extends StatefulWidget {
-  const _ProgressionDialog({required this.initial});
+  const _ProgressionDialog({required this.initial, required this.advanced});
 
   final ProgressionMode initial;
+
+  /// RPE progression is offered only in advanced mode.
+  final bool advanced;
 
   @override
   State<_ProgressionDialog> createState() => _ProgressionDialogState();
@@ -304,20 +311,23 @@ class _ProgressionDialogState extends State<_ProgressionDialog> {
         mainAxisSize: MainAxisSize.min,
         children: [
           for (final mode in ProgressionMode.values)
-            ListTile(
-              key: Key('progression-${mode.name}'),
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              visualDensity: VisualDensity.compact,
-              leading: Icon(
-                _mode == mode
-                    ? Icons.radio_button_checked
-                    : Icons.radio_button_off,
+            if (mode != ProgressionMode.rpe ||
+                widget.advanced ||
+                widget.initial == ProgressionMode.rpe)
+              ListTile(
+                key: Key('progression-${mode.name}'),
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                visualDensity: VisualDensity.compact,
+                leading: Icon(
+                  _mode == mode
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_off,
+                ),
+                title: Text(s.progressionMode(mode)),
+                subtitle: Text(s.text(_progressionHint(mode))),
+                onTap: () => setState(() => _mode = mode),
               ),
-              title: Text(s.progressionMode(mode)),
-              subtitle: Text(s.text(_progressionHint(mode))),
-              onTap: () => setState(() => _mode = mode),
-            ),
         ],
       ),
       actions: [
@@ -560,9 +570,32 @@ class _WorkoutsTab extends ConsumerWidget {
                 onPressed: () => _editVolume(context, ref),
               ),
             ),
+          if (routine.progressionMode == ProgressionMode.rpe)
+            labelled(
+              'RPE',
+              IconValueButton(
+                key: const Key('rpe-settings'),
+                icon: const Icon(Icons.speed, size: 20),
+                value: context.s.rpeSummary(routine.rpe),
+                onPressed: () => _editRpe(context, ref),
+              ),
+            ),
         ],
       ),
     ];
+  }
+
+  Future<void> _editRpe(BuildContext context, WidgetRef ref) async {
+    final picked = await showDialog<RpeSettings>(
+      context: context,
+      builder: (context) => RpeSettingsDialog(initial: routine.rpe),
+    );
+    if (picked == null || !context.mounted) {
+      return;
+    }
+    await ref.mutate(
+      (repository) => repository.setRpeSettings(routine.id, picked),
+    );
   }
 
   Future<void> _editVolume(BuildContext context, WidgetRef ref) async {

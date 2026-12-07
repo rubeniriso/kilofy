@@ -200,4 +200,74 @@ void main() {
     final squat = await squatOn(setup.repository, DateTime(2026, 11, 16));
     expect(squat.weightKg, 72.5);
   });
+
+  test('advanced mode is off until the user turns it on', () async {
+    final setup = await setUpRoutine();
+    expect(await setup.repository.advancedMode(), isFalse);
+    await setup.repository.setAdvancedMode(true);
+    expect(await setup.repository.advancedMode(), isTrue);
+  });
+
+  test('rpe logged per set drives the next suggestion', () async {
+    final setup = await setUpRoutine();
+    await setup.repository.setProgressionMode(
+      setup.routineId,
+      ProgressionMode.rpe,
+    );
+    await setup.repository.setRpeSettings(
+      setup.routineId,
+      const RpeSettings(target: 8, kgPerPoint: 2.5),
+    );
+    // No RPE on the first session, so the weight repeats.
+    expect((await squatOn(setup.repository, nextMonday)).weightKg, 60);
+
+    for (var index = 0; index < 5; index++) {
+      await setup.repository.saveStrengthSet(
+        routineId: setup.routineId,
+        loggedOn: nextMonday,
+        workoutId: setup.workoutId,
+        exercise: Exercise.squat,
+        targetReps: 5,
+        setIndex: index,
+        weightKg: 60,
+        reps: 5,
+        rpe: 6,
+      );
+    }
+    final form = await setup.repository.loadLogForm(nextMonday);
+    expect(form!.exercises.single.strengthSets.first.loggedRpe, 6);
+
+    final third = DateTime(2026, 11, 16);
+    expect((await squatOn(setup.repository, third)).weightKg, 65);
+
+    expect(
+      () => setup.repository.saveStrengthSet(
+        routineId: setup.routineId,
+        loggedOn: third,
+        workoutId: setup.workoutId,
+        exercise: Exercise.squat,
+        targetReps: 5,
+        setIndex: 0,
+        weightKg: 65,
+        reps: 5,
+        rpe: 11,
+      ),
+      throwsArgumentError,
+    );
+  });
+
+  test('templates carry the rpe rules', () async {
+    final setup = await setUpRoutine();
+    await setup.repository.setRpeSettings(
+      setup.routineId,
+      const RpeSettings(target: 7.5, adjust: RpeAdjust.volume, repsPerPoint: 2),
+    );
+    final copy = await setup.repository.importRoutine(
+      await setup.repository.exportRoutine(setup.routineId),
+    );
+    final rpe = (await setup.repository.routineDetails(copy)).rpe;
+    expect(rpe.target, 7.5);
+    expect(rpe.adjust, RpeAdjust.volume);
+    expect(rpe.repsPerPoint, 2);
+  });
 }

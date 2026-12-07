@@ -115,6 +115,7 @@ class GymRepository {
     DateTime? patternStart,
     ProgressionMode progressionMode = ProgressionMode.linearWeight,
     VolumeSettings volume = const VolumeSettings(),
+    RpeSettings rpe = const RpeSettings(),
   }) {
     final cleanName = _requireName(name);
     final String? anchor;
@@ -151,6 +152,10 @@ class GymRepository {
               volumeTarget: Value(volume.target.storageKey),
               volumeStep: Value(volume.step < 1 ? 1 : volume.step),
               volumeMaxReps: Value(volume.maxReps),
+              rpeTarget: Value(rpe.target),
+              rpeAdjust: Value(rpe.adjust.storageKey),
+              rpeKgPerPoint: Value(rpe.kgPerPoint),
+              rpeRepsPerPoint: Value(rpe.repsPerPoint),
             ),
           );
       if (!pattern) {
@@ -385,6 +390,7 @@ class GymRepository {
       exerciseRestSeconds: routine.exerciseRestSeconds,
       progressionMode: ProgressionMode.fromStorage(routine.progressionMode),
       volume: _volumeOf(routine),
+      rpe: _rpeOf(routine),
       days: [
         if (!pattern)
           for (final day in days)
@@ -1215,6 +1221,47 @@ class GymRepository {
     }
   }
 
+  /// Rules of RPE progression for this routine.
+  Future<void> setRpeSettings(int id, RpeSettings settings) async {
+    if (settings.target.isNaN || settings.target < 1 || settings.target > 10) {
+      throw ArgumentError('Enter an RPE from 1 to 10.');
+    }
+    if (settings.kgPerPoint < 0 || settings.kgPerPoint.isNaN) {
+      throw ArgumentError('Enter an amount.');
+    }
+    if (settings.repsPerPoint < 0) {
+      throw ArgumentError('Enter a step.');
+    }
+    final updated =
+        await (_db.update(
+          _db.routines,
+        )..where((row) => row.id.equals(id))).write(
+          RoutinesCompanion(
+            rpeTarget: Value(settings.target),
+            rpeAdjust: Value(settings.adjust.storageKey),
+            rpeKgPerPoint: Value(roundKg(settings.kgPerPoint)),
+            rpeRepsPerPoint: Value(settings.repsPerPoint),
+          ),
+        );
+    if (updated == 0) {
+      throw ArgumentError('That routine is gone.');
+    }
+  }
+
+  /// Advanced mode shows RPE entry and RPE progression.
+  Future<bool> advancedMode() async {
+    final row = await (_db.select(
+      _db.appSettings,
+    )..where((row) => row.id.equals(1))).getSingle();
+    return row.advancedMode;
+  }
+
+  Future<void> setAdvancedMode(bool enabled) async {
+    await (_db.update(_db.appSettings)..where((row) => row.id.equals(1))).write(
+      AppSettingsCompanion(advancedMode: Value(enabled)),
+    );
+  }
+
   /// Picks how this routine's lifts move forward. The calendar is untouched.
   Future<void> setProgressionMode(int id, ProgressionMode mode) async {
     final updated =
@@ -1382,6 +1429,7 @@ class GymRepository {
         exerciseRestSeconds: details.exerciseRestSeconds,
         progressionMode: details.progressionMode,
         volume: details.volume,
+        rpe: details.rpe,
         anchorMonday: details.anchorMonday == null
             ? null
             : formatIsoDate(details.anchorMonday!),
@@ -1429,6 +1477,7 @@ class GymRepository {
         restSeconds: file.restSeconds,
         progressionMode: file.progressionMode,
         volume: file.volume,
+        rpe: file.rpe,
         anchorMonday: file.anchorMonday == null
             ? null
             : parseIsoDate(file.anchorMonday!),
@@ -1759,6 +1808,7 @@ class GymRepository {
         previous: last,
         increment: step,
         volume: volume ?? _volumeOf(routine),
+        rpe: _rpeOf(routine),
       ),
     );
   }
@@ -1841,6 +1891,11 @@ class GymRepository {
                             ? lift.setWeights![index]!
                             : lift.weightKg,
                       ),
+                      rpe: Value(
+                        lift.setRpe != null && index < lift.setRpe!.length
+                            ? _cleanRpe(lift.setRpe![index])
+                            : null,
+                      ),
                     ),
                   );
             }
@@ -1889,7 +1944,9 @@ class GymRepository {
     required double weightKg,
     required int reps,
     bool warmup = false,
+    double? rpe,
   }) {
+    final cleanRpe = _cleanRpe(rpe);
     if (exercise.kind != ExerciseKind.strength) {
       throw ArgumentError('That exercise is not a strength set.');
     }
@@ -1928,6 +1985,7 @@ class GymRepository {
               reps: reps,
               weightKg: Value(cleanWeight),
               isWarmup: Value(warmup),
+              rpe: Value(cleanRpe),
             ),
           );
       await _refreshExerciseWeight(logId);
@@ -2893,6 +2951,7 @@ class GymRepository {
     return PreviousPerformance(
       weightKg: _asDouble(rows.first.data['weight_kg']),
       reps: [for (final set in sets) set.reps],
+      rpe: [for (final set in sets) set.rpe],
     );
   }
 
@@ -2925,6 +2984,7 @@ class GymRepository {
           weightKg: roundKg(lift.weightKg),
           reps: List<int>.of(lift.reps),
           setWeights: lift.setWeights,
+          setRpe: lift.setRpe,
           warmupCount: lift.warmupCount.clamp(0, lift.reps.length),
           targetReps: lift.targetReps,
         );
@@ -2990,6 +3050,7 @@ class GymRepository {
           weightKg: weightKg,
           reps: [for (final set in sets) set.reps],
           setWeights: [for (final set in sets) set.weightKg],
+          setRpe: [for (final set in sets) set.rpe],
           warmupCount: sets.where((set) => set.isWarmup).length,
           targetReps: targetReps,
         );
@@ -3187,6 +3248,9 @@ class GymRepository {
           loggedReps: logged != null && index < logged.reps.length
               ? logged.reps[index]
               : null,
+          loggedRpe: logged?.setRpe != null && index < logged!.setRpe!.length
+              ? logged.setRpe![index]
+              : null,
         ),
     ];
   }
@@ -3357,6 +3421,26 @@ double _requireWeight(double? weightKg) {
     throw ArgumentError('Enter a weight.');
   }
   return roundKg(weightKg);
+}
+
+RpeSettings _rpeOf(Routine routine) {
+  return RpeSettings(
+    target: routine.rpeTarget,
+    adjust: RpeAdjust.fromStorage(routine.rpeAdjust),
+    kgPerPoint: routine.rpeKgPerPoint,
+    repsPerPoint: routine.rpeRepsPerPoint,
+  );
+}
+
+/// RPE runs from 1 to 10 in half points. Anything else is rejected.
+double? _cleanRpe(double? rpe) {
+  if (rpe == null) {
+    return null;
+  }
+  if (rpe.isNaN || rpe < 1 || rpe > 10) {
+    throw ArgumentError('Enter an RPE from 1 to 10.');
+  }
+  return (rpe * 2).round() / 2;
 }
 
 VolumeSettings _volumeOf(Routine routine) {
