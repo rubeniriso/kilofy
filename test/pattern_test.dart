@@ -262,7 +262,13 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byKey(const Key('pattern-day-1')), findsOneWidget);
-    expect(find.text('1  Rest'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('pattern-day-1')),
+        matching: find.text('Rest'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('the routine screen shows the pattern on the calendar', (
@@ -318,14 +324,32 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
-    expect(find.text('1  Push'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('pattern-day-1')),
+        matching: find.text('Push'),
+      ),
+      findsOneWidget,
+    );
     await tester.scrollUntilVisible(
-      find.text('5  Rest'),
+      find.byKey(const Key('pattern-day-5')),
       300,
       scrollable: find.byType(Scrollable).last,
     );
-    expect(find.text('4  Rest'), findsOneWidget);
-    expect(find.text('5  Rest'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('pattern-day-4')),
+        matching: find.text('Rest'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('pattern-day-5')),
+        matching: find.text('Rest'),
+      ),
+      findsOneWidget,
+    );
 
     await tester.scrollUntilVisible(
       find.byKey(const Key('plan-2026-11-05')),
@@ -364,6 +388,75 @@ void main() {
     await tester.tap(find.text('–').first);
     await tester.pump();
     expect(find.textContaining('· Rest'), findsOneWidget);
+  });
+
+  testWidgets('dragging a pattern day shifts the days in between', (
+    tester,
+  ) async {
+    _usePhone(tester);
+    final database = AppDatabase.memory();
+    addTearDown(database.close);
+    final repository = GymRepository(database);
+    final id = await repository.createRoutine(
+      'PPL',
+      kind: RoutineKind.customPattern,
+      patternStart: monday,
+    );
+    await repository.setCurrentRoutine(id);
+    final names = ['Push', 'Pull', 'Legs', null];
+    for (var position = 1; position <= names.length; position++) {
+      await repository.addPatternDay(id);
+      final name = names[position - 1];
+      if (name != null) {
+        await repository.createWorkout(
+          routineId: id,
+          name: name,
+          linkPatternPosition: position,
+        );
+      }
+    }
+
+    await tester.pumpWidget(GymApp(database: database, clock: () => monday));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Open menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'Routines'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('PPL'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Plan'));
+    await tester.pumpAndSettle();
+
+    final first = find.byKey(const Key('pattern-day-1'));
+    final third = find.byKey(const Key('pattern-day-3'));
+    final distance =
+        tester.getCenter(third).dy - tester.getCenter(first).dy + 20;
+    final handle = find.descendant(
+      of: first,
+      matching: find.byIcon(Icons.drag_indicator),
+    );
+    final gesture = await tester.startGesture(tester.getCenter(handle));
+    await tester.pump(const Duration(milliseconds: 100));
+    for (var step = 0; step < 10; step++) {
+      await gesture.moveBy(Offset(0, distance / 10));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    final details = await repository.routineDetails(id);
+    expect(
+      details.pattern.map((day) => day.isRest ? 'Rest' : day.workoutName),
+      ['Pull', 'Legs', 'Push', 'Rest'],
+    );
+    expect(find.text('Day moved'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('pattern-day-3')),
+        matching: find.text('Push'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('Change type offers the three kinds and keeps workouts', (

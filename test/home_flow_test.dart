@@ -44,14 +44,13 @@ void main() {
     await tester.tap(find.text('Workouts'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('Monday'), findsWidgets);
+    expect(find.text('MONDAY'), findsWidgets);
     expect(find.text('Rest'), findsWidgets);
     await _scrollTo(tester, find.byKey(const Key('day-1')));
-    expect(find.text('Workout'), findsWidgets);
     await tester.tap(
       find.descendant(
         of: find.byKey(const Key('day-1')),
-        matching: find.text('Workout'),
+        matching: find.byTooltip('Choose a workout'),
       ),
     );
     await tester.pump();
@@ -235,7 +234,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byKey(const Key('day-1')),
-        matching: find.text('Workout'),
+        matching: find.byTooltip('Choose a workout'),
       ),
     );
     await tester.pump();
@@ -373,8 +372,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Workouts'));
     await tester.pumpAndSettle();
-    await _scrollTo(tester, find.text('Edit'));
-    await tester.tap(find.text('Edit'));
+    await _scrollTo(tester, find.byTooltip('Edit workout').first);
+    await tester.tap(find.byTooltip('Edit workout').first);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 

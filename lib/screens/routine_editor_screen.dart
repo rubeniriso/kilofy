@@ -10,9 +10,11 @@ import 'package:gym_app/domain/schedule.dart';
 import 'package:gym_app/domain/sprint.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/providers.dart';
+import 'package:gym_app/theme.dart';
 import 'package:gym_app/screens/progress_screen.dart';
 import 'package:gym_app/widgets/activity_calendar.dart';
 import 'package:gym_app/widgets/database_view.dart';
+import 'package:gym_app/widgets/plan_day_card.dart';
 import 'package:gym_app/widgets/plan_summary.dart';
 import 'package:gym_app/widgets/prescription_lines.dart';
 import 'package:gym_app/widgets/session_actions.dart';
@@ -770,94 +772,260 @@ class _WorkoutsTab extends ConsumerWidget {
         ],
         Text(context.s.text('Week'), style: theme.textTheme.titleMedium),
         const SizedBox(height: 8),
-        for (final day in routine.days) ...[
-          _DayEditor(routine: routine, day: day),
-          const Divider(height: 24),
-        ],
+        _ReorderableDays(
+          routineId: routine.id,
+          positions: [for (final day in routine.days) day.weekday],
+          enabled: !routine.isTemplate,
+          itemBuilder: (context, index, handle) => _DayEditor(
+            routine: routine,
+            day: routine.days[index],
+            handle: handle,
+          ),
+        ),
       ],
     );
   }
 }
 
+/// Weekly or pattern days as capsules that can be dragged into a new order.
+///
+/// Day labels stay put and the content moves, so the item at [positions]
+/// index `from` lands on index `to` and the days in between shift one place.
+class _ReorderableDays extends ConsumerWidget {
+  const _ReorderableDays({
+    required this.routineId,
+    required this.positions,
+    required this.enabled,
+    required this.itemBuilder,
+  });
+
+  final int routineId;
+
+  /// Weekday or pattern position of each item, in order.
+  final List<int> positions;
+
+  /// False shows the capsules without drag handles.
+  final bool enabled;
+
+  final Widget Function(BuildContext context, int index, Widget? handle)
+  itemBuilder;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!enabled) {
+      return Column(
+        children: [
+          for (var index = 0; index < positions.length; index++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: itemBuilder(context, index, null),
+            ),
+        ],
+      );
+    }
+    return ReorderableListView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      buildDefaultDragHandles: false,
+      itemCount: positions.length,
+      onReorderStart: (_) => HapticFeedback.selectionClick(),
+      proxyDecorator: (child, index, animation) {
+        return AnimatedBuilder(
+          animation: animation,
+          builder: (context, child) {
+            final t = Curves.easeOut.transform(animation.value);
+            return Transform.scale(
+              scale: 1 + 0.03 * t,
+              child: Material(
+                color: Colors.transparent,
+                elevation: 6 * t,
+                borderRadius: BorderRadius.circular(AppRadius.tile),
+                child: child,
+              ),
+            );
+          },
+          child: child,
+        );
+      },
+      onReorder: (oldIndex, newIndex) {
+        if (newIndex > oldIndex) {
+          newIndex -= 1;
+        }
+        if (newIndex == oldIndex) {
+          return;
+        }
+        _move(context, ref, positions[oldIndex], positions[newIndex]);
+      },
+      itemBuilder: (context, index) {
+        final handle = ReorderableDragStartListener(
+          index: index,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+            child: Icon(
+              Icons.drag_indicator,
+              semanticLabel: context.s.text('Move day'),
+              color: Theme.of(context).colorScheme.outline,
+            ),
+          ),
+        );
+        return ReorderableDelayedDragStartListener(
+          key: ValueKey('plan-day-${positions[index]}'),
+          index: index,
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: itemBuilder(context, index, handle),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _move(
+    BuildContext context,
+    WidgetRef ref,
+    int from,
+    int to,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final s = context.s;
+    await ref.mutate(
+      (repository) =>
+          repository.moveDay(routineId: routineId, from: from, to: to),
+    );
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(s.text('Day moved')),
+          action: SnackBarAction(
+            label: s.text('Undo'),
+            onPressed: () {
+              ref.mutate(
+                (repository) => repository.moveDay(
+                  routineId: routineId,
+                  from: to,
+                  to: from,
+                ),
+              );
+            },
+          ),
+        ),
+      );
+  }
+}
+
+/// Bottom sheet result: a workout id, a new workout, or a rest day.
+const _pickNewWorkout = -1;
+const _pickRest = -2;
+
+Future<int?> _pickDayWorkout(
+  BuildContext context,
+  RoutineDetails routine, {
+  required bool offerRest,
+}) {
+  return showModalBottomSheet<int>(
+    context: context,
+    showDragHandle: true,
+    builder: (context) {
+      return SafeArea(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (offerRest)
+                ListTile(
+                  key: const Key('pick-rest'),
+                  leading: const Icon(Icons.bedtime_outlined),
+                  title: Text(context.s.text('Rest')),
+                  onTap: () => Navigator.pop(context, _pickRest),
+                ),
+              ListTile(
+                leading: const Icon(Icons.add),
+                title: Text(context.s.text('New workout')),
+                onTap: () => Navigator.pop(context, _pickNewWorkout),
+              ),
+              for (final workout in routine.workouts)
+                ListTile(
+                  leading: const Icon(Icons.fitness_center_outlined),
+                  title: Text(context.s.workoutName(workout.name)),
+                  onTap: () => Navigator.pop(context, workout.id),
+                ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
 class _DayEditor extends ConsumerWidget {
-  const _DayEditor({required this.routine, required this.day});
+  const _DayEditor({required this.routine, required this.day, this.handle});
 
   final RoutineDetails routine;
   final WeekdayRow day;
+  final Widget? handle;
 
   bool get _slotDay =>
       routine.isTemplate && isTemplateTrainingWeekday(day.weekday);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
     final s = context.s;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(s.weekday(day.weekday), style: theme.textTheme.titleSmall),
-        const SizedBox(height: 8),
-        SegmentedButton<bool>(
-          key: Key('day-${day.weekday}'),
-          showSelectedIcon: false,
-          segments: [
-            ButtonSegment(value: true, label: Text(s.text('Rest'))),
-            ButtonSegment(value: false, label: Text(s.text('Workout'))),
-          ],
-          selected: {day.isRest},
-          onSelectionChanged: (selection) {
-            _setMode(context, ref, selection.first);
-          },
-        ),
-        if (!day.isRest && _slotDay)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              s.text('12-week plan'),
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-        if (!day.isRest && !_slotDay && day.workoutId != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(s.workoutName(day.workoutName ?? 'Workout')),
-                ),
-                TextButton(
-                  onPressed: () => context.push(
-                    '/routines/${routine.id}/workouts/${day.workoutId}',
-                  ),
-                  child: Text(s.text('Edit')),
-                ),
-                TextButton(
-                  onPressed: () => _chooseWorkout(context, ref),
-                  child: Text(s.text('Change')),
-                ),
-              ],
-            ),
-          ),
-        if (!day.isRest && !_slotDay && day.workoutId == null)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(
-              onPressed: () => _chooseWorkout(context, ref),
-              child: Text(s.text('Choose a workout')),
-            ),
-          ),
-      ],
+    final String title;
+    if (day.isRest) {
+      title = s.text('Rest');
+    } else if (day.workoutId != null) {
+      title = s.workoutName(day.workoutName ?? 'Workout');
+    } else if (_slotDay) {
+      title = s.text('12-week plan');
+    } else {
+      title = s.text('Workout');
+    }
+    final hasWorkout = !day.isRest && day.workoutId != null;
+    return PlanDayCard(
+      key: Key('day-${day.weekday}'),
+      label: s.weekday(day.weekday),
+      title: title,
+      isRest: day.isRest,
+      dragHandle: handle,
+      onAssign: day.isRest || (!_slotDay && day.workoutId == null)
+          ? () => _assign(context, ref)
+          : null,
+      onSwap: day.isRest || (!_slotDay && day.workoutId == null)
+          ? null
+          : () => _chooseWorkout(context, ref),
+      onEdit: hasWorkout
+          ? () => context.push(
+              '/routines/${routine.id}/workouts/${day.workoutId}',
+            )
+          : null,
     );
   }
 
-  Future<void> _setMode(
-    BuildContext context,
-    WidgetRef ref,
-    bool isRest,
-  ) async {
-    if (isRest) {
+  Future<void> _assign(BuildContext context, WidgetRef ref) async {
+    if (day.isRest && _slotDay) {
+      await ref.mutate(
+        (repository) => repository.setWeekday(
+          routineId: routine.id,
+          weekday: day.weekday,
+          isRest: false,
+        ),
+      );
+      return;
+    }
+    await _chooseWorkout(context, ref);
+  }
+
+  Future<void> _chooseWorkout(BuildContext context, WidgetRef ref) async {
+    final selected = await _pickDayWorkout(
+      context,
+      routine,
+      offerRest: !day.isRest,
+    );
+    if (selected == null || !context.mounted) {
+      return;
+    }
+    if (selected == _pickRest) {
       await ref.mutate(
         (repository) => repository.setWeekday(
           routineId: routine.id,
@@ -867,57 +1035,7 @@ class _DayEditor extends ConsumerWidget {
       );
       return;
     }
-    if (_slotDay) {
-      await ref.mutate(
-        (repository) => repository.setWeekday(
-          routineId: routine.id,
-          weekday: day.weekday,
-          isRest: false,
-        ),
-      );
-      return;
-    }
-    if (day.workoutId != null) {
-      await ref.mutate(
-        (repository) => repository.setWeekday(
-          routineId: routine.id,
-          weekday: day.weekday,
-          isRest: false,
-          workoutId: day.workoutId,
-        ),
-      );
-      return;
-    }
-    await _chooseWorkout(context, ref);
-  }
-
-  Future<void> _chooseWorkout(BuildContext context, WidgetRef ref) async {
-    final selected = await showModalBottomSheet<int>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) {
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                title: Text(context.s.text('New workout')),
-                onTap: () => Navigator.pop(context, -1),
-              ),
-              for (final workout in routine.workouts)
-                ListTile(
-                  title: Text(context.s.workoutName(workout.name)),
-                  onTap: () => Navigator.pop(context, workout.id),
-                ),
-            ],
-          ),
-        );
-      },
-    );
-    if (selected == null || !context.mounted) {
-      return;
-    }
-    if (selected == -1) {
+    if (selected == _pickNewWorkout) {
       final id = await ref.mutate(
         (repository) => repository.createWorkout(
           routineId: routine.id,
@@ -982,10 +1100,16 @@ class _PatternPlan extends ConsumerWidget {
             if (routine.pattern.isEmpty)
               Text(s.text('Add a day to build the sequence.'))
             else
-              for (final day in routine.pattern) ...[
-                _PatternDayEditor(routine: routine, day: day),
-                const Divider(height: 24),
-              ],
+              _ReorderableDays(
+                routineId: routine.id,
+                positions: [for (final day in routine.pattern) day.position],
+                enabled: true,
+                itemBuilder: (context, index, handle) => _PatternDayEditor(
+                  routine: routine,
+                  day: routine.pattern[index],
+                  handle: handle,
+                ),
+              ),
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton(
@@ -1027,90 +1151,96 @@ class _PatternPlan extends ConsumerWidget {
 }
 
 class _PatternDayEditor extends ConsumerWidget {
-  const _PatternDayEditor({required this.routine, required this.day});
+  const _PatternDayEditor({
+    required this.routine,
+    required this.day,
+    this.handle,
+  });
 
   final RoutineDetails routine;
   final PatternDayRow day;
+  final Widget? handle;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
     final s = context.s;
-    final title = s.patternDay(
-      day.position,
-      rest: day.isRest,
-      workoutName: day.workoutName,
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(title, style: theme.textTheme.titleSmall),
-        const SizedBox(height: 8),
-        SegmentedButton<bool>(
-          key: Key('pattern-day-${day.position}'),
-          showSelectedIcon: false,
-          segments: [
-            ButtonSegment(value: true, label: Text(s.text('Rest'))),
-            ButtonSegment(value: false, label: Text(s.text('Workout'))),
-          ],
-          selected: {day.isRest},
-          onSelectionChanged: (selection) {
-            _setMode(context, ref, selection.first);
-          },
-        ),
-        if (!day.isRest && day.workoutId != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(s.workoutName(day.workoutName ?? 'Workout')),
-                ),
-                TextButton(
-                  onPressed: () => context.push(
-                    '/routines/${routine.id}/workouts/${day.workoutId}',
-                  ),
-                  child: Text(s.text('Edit')),
-                ),
-                TextButton(
-                  onPressed: () => _chooseWorkout(context, ref),
-                  child: Text(s.text('Change')),
-                ),
-              ],
-            ),
-          ),
-        if (!day.isRest && day.workoutId == null)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(
-              onPressed: () => _chooseWorkout(context, ref),
-              child: Text(s.text('Choose a workout')),
-            ),
-          ),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton(
-            onPressed: () {
-              ref.mutate(
-                (repository) => repository.removePatternDay(
-                  routineId: routine.id,
-                  position: day.position,
-                ),
-              );
-            },
-            child: Text(s.text('Remove')),
-          ),
-        ),
-      ],
+    final hasWorkout = !day.isRest && day.workoutId != null;
+    final String title;
+    if (day.isRest) {
+      title = s.text('Rest');
+    } else {
+      title = s.workoutName(day.workoutName ?? 'Workout');
+    }
+    return PlanDayCard(
+      key: Key('pattern-day-${day.position}'),
+      number: day.position,
+      title: title,
+      subtitle: '${s.text('Day')} ${day.position}',
+      isRest: day.isRest,
+      dragHandle: handle,
+      onSwap: hasWorkout ? () => _chooseWorkout(context, ref) : null,
+      onEdit: hasWorkout
+          ? () => context.push(
+              '/routines/${routine.id}/workouts/${day.workoutId}',
+            )
+          : null,
+      onAssign: hasWorkout ? null : () => _chooseWorkout(context, ref),
+      onRemove: () => _remove(context, ref),
     );
   }
 
-  Future<void> _setMode(
-    BuildContext context,
-    WidgetRef ref,
-    bool isRest,
-  ) async {
-    if (isRest) {
+  Future<void> _remove(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final s = context.s;
+    final position = day.position;
+    final isRest = day.isRest;
+    final workoutId = day.workoutId;
+    await ref.mutate(
+      (repository) => repository.removePatternDay(
+        routineId: routine.id,
+        position: position,
+      ),
+    );
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(s.text('Day removed')),
+          action: SnackBarAction(
+            label: s.text('Undo'),
+            onPressed: () {
+              ref.mutate((repository) async {
+                final added = await repository.addPatternDay(routine.id);
+                await repository.setPatternDay(
+                  routineId: routine.id,
+                  position: added,
+                  isRest: isRest,
+                  workoutId: workoutId,
+                );
+                if (added != position) {
+                  await repository.moveDay(
+                    routineId: routine.id,
+                    from: added,
+                    to: position,
+                  );
+                }
+              });
+            },
+          ),
+        ),
+      );
+  }
+
+  Future<void> _chooseWorkout(BuildContext context, WidgetRef ref) async {
+    final selected = await _pickDayWorkout(
+      context,
+      routine,
+      offerRest: !day.isRest,
+    );
+    if (selected == null || !context.mounted) {
+      return;
+    }
+    if (selected == _pickRest) {
       await ref.mutate(
         (repository) => repository.setPatternDay(
           routineId: routine.id,
@@ -1120,47 +1250,7 @@ class _PatternDayEditor extends ConsumerWidget {
       );
       return;
     }
-    if (day.workoutId != null) {
-      await ref.mutate(
-        (repository) => repository.setPatternDay(
-          routineId: routine.id,
-          position: day.position,
-          isRest: false,
-          workoutId: day.workoutId,
-        ),
-      );
-      return;
-    }
-    await _chooseWorkout(context, ref);
-  }
-
-  Future<void> _chooseWorkout(BuildContext context, WidgetRef ref) async {
-    final selected = await showModalBottomSheet<int>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) {
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                title: Text(context.s.text('New workout')),
-                onTap: () => Navigator.pop(context, -1),
-              ),
-              for (final workout in routine.workouts)
-                ListTile(
-                  title: Text(context.s.workoutName(workout.name)),
-                  onTap: () => Navigator.pop(context, workout.id),
-                ),
-            ],
-          ),
-        );
-      },
-    );
-    if (selected == null || !context.mounted) {
-      return;
-    }
-    if (selected == -1) {
+    if (selected == _pickNewWorkout) {
       final id = await ref.mutate(
         (repository) => repository.createWorkout(
           routineId: routine.id,

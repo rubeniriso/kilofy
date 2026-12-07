@@ -592,6 +592,12 @@ const _es = <String, String>{
   'Next session adjusted.': 'Próxima sesión ajustada.',
   'Next sessions': 'Próximas sesiones',
   'Undo': 'Deshacer',
+  'Change workout': 'Cambiar entrenamiento',
+  'Edit workout': 'Editar entrenamiento',
+  'Remove day': 'Quitar día',
+  'Move day': 'Mover día',
+  'Day moved': 'Día movido',
+  'Day removed': 'Día quitado',
   'Change the weight, sets or reps.':
       'Cambia el peso, las series o las repeticiones.',
   'Enter how many sessions.': 'Indica cuántas sesiones.',
