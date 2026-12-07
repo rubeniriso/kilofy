@@ -20,30 +20,47 @@ enum SkippedChoice {
   }
 }
 
-/// One answer to a run of skipped workouts.
+/// A gap in the calendar that pushes the rest of the plan forward.
 ///
-/// From [from] on, the calendar reads [days] earlier than the real date. A
-/// skip stores zero days: it only marks the earlier misses as handled.
+/// The real days from [from] for [days] days are rest. Each later day takes
+/// the plan of the day [days] earlier, so the workouts keep their order.
 class ScheduleShift {
   const ScheduleShift({required this.from, required this.days});
 
+  /// First real day of the gap.
   final DateTime from;
   final int days;
+
+  /// First real day after the gap.
+  DateTime get end => addCalendarDays(from, days);
 }
 
 /// Calendar date whose plan applies on the real [day], after [shifts].
 ///
-/// Each shift that started on or before [day] moves the plan back by its
-/// days, so the workouts after a gap keep their order.
+/// Every gap that ended on or before [day] moves the plan back by its days.
+/// Days inside a gap also come back moved; check [inScheduleGap] first.
 DateTime scheduleDate(DateTime day, Iterable<ScheduleShift> shifts) {
   final real = dateOnly(day);
   var total = 0;
   for (final shift in shifts) {
-    if (!dateOnly(shift.from).isAfter(real)) {
+    if (!shift.end.isAfter(real)) {
       total += shift.days;
     }
   }
   return addCalendarDays(real, -total);
+}
+
+/// Whether the real [day] falls in a gap, so it is a rest day.
+bool inScheduleGap(DateTime day, Iterable<ScheduleShift> shifts) {
+  final real = dateOnly(day);
+  for (final shift in shifts) {
+    if (shift.days > 0 &&
+        !real.isBefore(dateOnly(shift.from)) &&
+        real.isBefore(shift.end)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /// First day that can count as missed.
@@ -89,7 +106,7 @@ List<DateTime> missedDays({
   }
   final missed = <DateTime>[];
   for (; day.isBefore(end); day = addCalendarDays(day, 1)) {
-    if (loggedIso.contains(formatIsoDate(day))) {
+    if (loggedIso.contains(formatIsoDate(day)) || inScheduleGap(day, shifts)) {
       continue;
     }
     if (isTraining(scheduleDate(day, shifts))) {
@@ -99,8 +116,8 @@ List<DateTime> missedDays({
   return missed;
 }
 
-/// Days to push the calendar so that [today] takes the plan of the first
-/// missed day.
+/// Days to push the calendar from the first missed day so that [today]
+/// takes its plan.
 int shiftDaysFor(List<DateTime> missed, DateTime today) {
   if (missed.isEmpty) {
     return 0;

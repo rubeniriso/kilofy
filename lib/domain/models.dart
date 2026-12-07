@@ -269,8 +269,10 @@ class RoutineDetails {
   /// Answers to skipped workouts that moved the calendar forward.
   final List<ScheduleShift> shifts;
 
-  /// Calendar date whose plan applies on the real [day].
-  DateTime scheduleDay(DateTime day) => scheduleDate(day, shifts);
+  /// Calendar date whose plan applies on the real [day], or null when [day]
+  /// falls in a gap and is a rest day.
+  DateTime? scheduleDay(DateTime day) =>
+      inScheduleGap(day, shifts) ? null : scheduleDate(day, shifts);
 
   bool get isTemplate => anchorMonday != null;
   bool get isStatic => kind == RoutineKind.staticWeek;
@@ -583,6 +585,7 @@ class HomeData {
     required this.today,
     this.kind,
     this.missed = const [],
+    this.skippedToday = false,
   });
 
   final DateTime day;
@@ -593,6 +596,9 @@ class HomeData {
 
   /// Planned workouts since the last session that were never logged.
   final List<MissedWorkout> missed;
+
+  /// The user chose to skip today's workout and keep the calendar.
+  final bool skippedToday;
 }
 
 /// A planned workout day that passed without a logged session.
