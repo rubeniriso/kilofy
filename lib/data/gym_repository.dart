@@ -820,6 +820,70 @@ class GymRepository {
     }
   }
 
+  /// Moves the content of day [from] to day [to] in a weekly or pattern plan.
+  ///
+  /// Day labels stay put: Monday is still Monday. The rest-or-workout of
+  /// [from] lands on [to] and every day in between shifts one place toward
+  /// [from]. Moving Monday to Wednesday leaves Tuesday's workout on Monday,
+  /// Wednesday's on Tuesday and Monday's on Wednesday.
+  ///
+  /// Positions are weekdays (1–7) for a weekly plan and pattern positions
+  /// (from 1) for a custom pattern. Logged sessions are not touched.
+  Future<void> moveDay({
+    required int routineId,
+    required int from,
+    required int to,
+  }) async {
+    final routine = await (_db.select(
+      _db.routines,
+    )..where((row) => row.id.equals(routineId))).getSingleOrNull();
+    if (routine == null) {
+      throw ArgumentError('That routine is gone.');
+    }
+    final kind = RoutineKind.fromStorage(routine.kind);
+    if (kind == RoutineKind.dynamicDay) {
+      throw ArgumentError('A dynamic routine has no fixed days.');
+    }
+    if (kind == RoutineKind.staticWeek && routine.anchorMonday != null) {
+      throw ArgumentError('The days of a 12-week plan cannot be moved.');
+    }
+    if (from == to) {
+      return;
+    }
+    await _db.transaction(() async {
+      final rows =
+          await (_db.select(_db.routineWeekdays)
+                ..where((row) => row.routineId.equals(routineId))
+                ..orderBy([(row) => OrderingTerm.asc(row.weekday)]))
+              .get();
+      final positions = [for (final row in rows) row.weekday];
+      final fromIndex = positions.indexOf(from);
+      final toIndex = positions.indexOf(to);
+      if (fromIndex < 0 || toIndex < 0) {
+        throw ArgumentError('That day is gone.');
+      }
+      final contents = [
+        for (final row in rows) (isRest: row.isRest, workoutId: row.workoutId),
+      ];
+      contents.insert(toIndex, contents.removeAt(fromIndex));
+      final low = fromIndex < toIndex ? fromIndex : toIndex;
+      final high = fromIndex < toIndex ? toIndex : fromIndex;
+      for (var index = low; index <= high; index++) {
+        await (_db.update(_db.routineWeekdays)..where(
+              (row) =>
+                  row.routineId.equals(routineId) &
+                  row.weekday.equals(positions[index]),
+            ))
+            .write(
+              RoutineWeekdaysCompanion(
+                isRest: Value(contents[index].isRest),
+                workoutId: Value(contents[index].workoutId),
+              ),
+            );
+      }
+    });
+  }
+
   Future<void> setPatternStart({
     required int routineId,
     required DateTime start,
