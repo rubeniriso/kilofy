@@ -13,22 +13,27 @@ void main() {
   final sunday = DateTime(2026, 11, 8);
 
   group('schedule date', () {
-    test('shifts apply from their first day on', () {
-      final shifts = [ScheduleShift(from: friday, days: 2)];
-      expect(scheduleDate(wednesday, shifts), wednesday);
+    test('a gap is rest and later days take the plan from before it', () {
+      // Wednesday's workout moves two days: Wednesday and Thursday rest.
+      final shifts = [ScheduleShift(from: wednesday, days: 2)];
+      expect(inScheduleGap(DateTime(2026, 11, 3), shifts), isFalse);
+      expect(inScheduleGap(wednesday, shifts), isTrue);
+      expect(inScheduleGap(DateTime(2026, 11, 5), shifts), isTrue);
+      expect(inScheduleGap(friday, shifts), isFalse);
+      expect(
+        scheduleDate(DateTime(2026, 11, 3), shifts),
+        DateTime(2026, 11, 3),
+      );
       expect(scheduleDate(friday, shifts), wednesday);
       expect(scheduleDate(sunday, shifts), friday);
     });
 
-    test('later shifts add up', () {
+    test('later gaps add up', () {
       final shifts = [
-        ScheduleShift(from: friday, days: 2),
-        ScheduleShift(from: DateTime(2026, 11, 10), days: 1),
+        ScheduleShift(from: wednesday, days: 2),
+        ScheduleShift(from: DateTime(2026, 11, 9), days: 1),
       ];
-      expect(
-        scheduleDate(DateTime(2026, 11, 9), shifts),
-        DateTime(2026, 11, 7),
-      );
+      expect(inScheduleGap(DateTime(2026, 11, 9), shifts), isTrue);
       expect(
         scheduleDate(DateTime(2026, 11, 10), shifts),
         DateTime(2026, 11, 7),
@@ -198,6 +203,106 @@ void main() {
       final details = await repository.routineDetails(id);
       expect(details.shifts, hasLength(1));
       expect(details.shifts.single.days, 2);
+    });
+
+    test('shift can push the plan further than the missed days', () async {
+      final (repository, id) = await started();
+      await repository.answerMissedWorkouts(
+        routineId: id,
+        now: friday,
+        choice: SkippedChoice.shift,
+        days: 4,
+      );
+      // Wednesday's B lands on Sunday; Friday is rest.
+      expect((await repository.loadHome(friday)).today, isA<TodayRest>());
+      expect(
+        ((await repository.loadHome(sunday)).today as TodayWorkout).workoutName,
+        'Workout B',
+      );
+      expect((await repository.loadHome(sunday)).missed, isEmpty);
+    });
+
+    test('postponing today moves its workout and leaves rest', () async {
+      final (repository, id) = await started();
+      await repository.answerMissedWorkouts(
+        routineId: id,
+        now: wednesday,
+        choice: SkippedChoice.skip,
+      );
+      await repository.postponeToday(routineId: id, now: wednesday, days: 1);
+      expect((await repository.loadHome(wednesday)).today, isA<TodayRest>());
+      final thursday = await repository.loadHome(DateTime(2026, 11, 5));
+      expect((thursday.today as TodayWorkout).workoutName, 'Workout B');
+      expect(thursday.missed, isEmpty);
+      // Friday's A is now on Saturday.
+      expect(
+        ((await repository.loadHome(DateTime(2026, 11, 7))).today
+                as TodayWorkout)
+            .workoutName,
+        'Workout A',
+      );
+      final plan = await repository.planDays(id, wednesday);
+      final byDay = {for (final day in plan) formatIsoDate(day.date): day};
+      expect(byDay['2026-11-04']!.isRest, isTrue);
+      expect(byDay['2026-11-05']!.workoutName, 'Workout B');
+    });
+
+    test('postponing needs an open workout today', () async {
+      final (repository, id) = await started();
+      expect(
+        () => repository.postponeToday(routineId: id, now: monday, days: 1),
+        throwsArgumentError,
+      );
+      expect(
+        () => repository.postponeToday(
+          routineId: id,
+          now: DateTime(2026, 11, 3),
+          days: 1,
+        ),
+        throwsArgumentError,
+      );
+    });
+
+    test('skipping today keeps the calendar and can be undone', () async {
+      final (repository, id) = await started();
+      await repository.skipToday(routineId: id, now: wednesday);
+      final home = await repository.loadHome(wednesday);
+      expect(home.skippedToday, isTrue);
+      expect((home.today as TodayWorkout).workoutName, 'Workout B');
+
+      final next = await repository.loadHome(friday);
+      expect(next.missed, isEmpty);
+      expect(next.skippedToday, isFalse);
+      final today = next.today as TodayWorkout;
+      expect(today.workoutName, 'Workout A');
+      expect(bench(today), 62.5);
+
+      await repository.undoSkipToday(routineId: id, now: wednesday);
+      expect((await repository.loadHome(wednesday)).skippedToday, isFalse);
+      expect(
+        (await repository.loadHome(friday)).missed.map((day) => day.date),
+        [wednesday],
+      );
+    });
+
+    test('rows saved before postponing keep their meaning', () async {
+      final database = AppDatabase.memory();
+      addTearDown(database.close);
+      final repository = GymRepository(database);
+      final id = await repository.createRoutine('Old');
+      await database
+          .into(database.scheduleAdjustments)
+          .insert(
+            ScheduleAdjustmentsCompanion.insert(
+              routineId: id,
+              fromDay: '2026-11-06',
+              shiftDays: 2,
+              kind: 'shift',
+            ),
+          );
+      final shift = (await repository.routineDetails(id)).shifts.single;
+      expect(shift.from, wednesday);
+      expect(shift.end, friday);
     });
   });
 }

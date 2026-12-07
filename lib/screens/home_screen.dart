@@ -12,6 +12,7 @@ import 'package:gym_app/providers.dart';
 import 'package:gym_app/widgets/database_view.dart';
 import 'package:gym_app/widgets/prescription_lines.dart';
 import 'package:gym_app/widgets/session_actions.dart';
+import 'package:gym_app/widgets/skip_today.dart';
 import 'package:gym_app/widgets/ui.dart';
 import 'package:gym_app/widgets/workout_pick.dart';
 
@@ -57,7 +58,18 @@ class HomeScreen extends ConsumerWidget {
                 ],
               ),
             ),
-            if (today is TodayWorkout)
+            if (today is TodayWorkout && data.skippedToday)
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                  child: SkippedTodayBar(
+                    routineId: data.routineId!,
+                    day: data.day,
+                  ),
+                ),
+              )
+            else if (today is TodayWorkout)
               SafeArea(
                 top: false,
                 child: Padding(
@@ -129,6 +141,17 @@ class HomeScreen extends ConsumerWidget {
       ],
       TodayWorkout() => [
         _TodayCard(data: data, today: today, week: week),
+        if (!today.logged &&
+            !data.skippedToday &&
+            data.kind != RoutineKind.dynamicDay &&
+            data.routineId != null)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: CantTrainTodayButton(
+              routineId: data.routineId!,
+              day: data.day,
+            ),
+          ),
         const SizedBox(height: 16),
         for (final exercise in today.exercises) ...[
           ExerciseCard(
@@ -145,7 +168,7 @@ class HomeScreen extends ConsumerWidget {
 }
 
 /// Asks how to handle planned workouts that passed without a session.
-class MissedWorkoutsCard extends ConsumerWidget {
+class MissedWorkoutsCard extends ConsumerStatefulWidget {
   const MissedWorkoutsCard({
     super.key,
     required this.routineId,
@@ -158,15 +181,31 @@ class MissedWorkoutsCard extends ConsumerWidget {
   final List<MissedWorkout> missed;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MissedWorkoutsCard> createState() => _MissedWorkoutsCardState();
+}
+
+class _MissedWorkoutsCardState extends ConsumerState<MissedWorkoutsCard> {
+  int? _days;
+
+  /// Days that put the first missed workout on today.
+  int get _needed => shiftDaysFor([
+    for (final workout in widget.missed) workout.date,
+  ], widget.day);
+
+  @override
+  Widget build(BuildContext context) {
     final s = context.s;
     final theme = Theme.of(context);
+    final missed = widget.missed;
+    final needed = _needed;
+    final days = (_days ?? needed) < needed ? needed : (_days ?? needed);
     Future<void> answer(SkippedChoice choice) {
       return ref.mutate(
         (repository) => repository.answerMissedWorkouts(
-          routineId: routineId,
-          now: day,
+          routineId: widget.routineId,
+          now: widget.day,
           choice: choice,
+          days: days,
         ),
       );
     }
@@ -214,7 +253,14 @@ class MissedWorkoutsCard extends ConsumerWidget {
               ),
               style: theme.textTheme.bodySmall,
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
+            DayStepper(
+              days: days,
+              min: needed,
+              max: needed + 30,
+              onChanged: (value) => setState(() => _days = value),
+            ),
+            const SizedBox(height: 12),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -286,7 +332,9 @@ class _TodayCard extends StatelessWidget {
                 ),
               ),
               if (today.logged)
-                InfoPill(s.text('Logged'), tone: PillTone.primary),
+                InfoPill(s.text('Logged'), tone: PillTone.primary)
+              else if (data.skippedToday)
+                InfoPill(s.text('Skipped')),
             ],
           ),
           if (today.choices.length > 1 &&
