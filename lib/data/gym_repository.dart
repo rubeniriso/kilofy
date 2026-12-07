@@ -440,8 +440,15 @@ class GymRepository {
             .get();
     return [
       for (final row in rows)
-        if (row.shiftDays != 0)
-          ScheduleShift(from: parseIsoDate(row.fromDay), days: row.shiftDays),
+        if (row.shiftDays > 0)
+          ScheduleShift(
+            // Rows from before postponing stored the day the user answered.
+            // Their gap ends there.
+            from: row.kind == _legacyShiftKind
+                ? addCalendarDays(parseIsoDate(row.fromDay), -row.shiftDays)
+                : parseIsoDate(row.fromDay),
+            days: row.shiftDays,
+          ),
     ];
   }
 
@@ -497,7 +504,7 @@ class GymRepository {
           workoutName:
               names[_plannedWorkoutId(
                 routine,
-                routine.scheduleDay(day),
+                routine.scheduleDay(day)!,
                 slotWorkouts,
               )],
         ),
@@ -506,29 +513,128 @@ class GymRepository {
 
   /// Answers the workouts missed before [now].
   ///
-  /// [SkippedChoice.shift] moves the calendar forward so today holds the
-  /// first missed workout. [SkippedChoice.skip] leaves the calendar as it
+  /// [SkippedChoice.shift] opens a gap from the first missed day so today
+  /// holds the first missed workout. [days] pushes the plan further; it is
+  /// never less than that. [SkippedChoice.skip] leaves the calendar as it
   /// was. Either way the weights keep following the last logged session.
   Future<void> answerMissedWorkouts({
     required int routineId,
     required DateTime now,
     required SkippedChoice choice,
+    int? days,
   }) async {
     final today = dateOnly(now);
     final missed = await missedWorkouts(routineId, today);
     if (missed.isEmpty) {
       return;
     }
+    if (choice == SkippedChoice.skip) {
+      await _addAdjustment(routineId, today, 0, _skipKind);
+      return;
+    }
+    final first = missed.first.date;
+    final needed = shiftDaysFor([first], today);
+    await _addAdjustment(
+      routineId,
+      first,
+      days == null || days < needed ? needed : days,
+      _postponeKind,
+    );
+  }
+
+  /// Moves today's workout and the rest of the plan [days] days later.
+  /// Today and the days until then become rest.
+  Future<void> postponeToday({
+    required int routineId,
+    required DateTime now,
+    required int days,
+  }) async {
+    if (days < 1) {
+      throw ArgumentError('Postpone by one day or more.');
+    }
+    final today = dateOnly(now);
+    await _requireOpenToday(routineId, today);
+    await _addAdjustment(routineId, today, days, _postponeKind);
+  }
+
+  /// Skips today's workout and keeps the calendar as it is.
+  Future<void> skipToday({
+    required int routineId,
+    required DateTime now,
+  }) async {
+    final today = dateOnly(now);
+    await _requireOpenToday(routineId, today);
+    // Missed days are counted from the latest answer, so this one starts
+    // tomorrow and today is not asked about again.
+    await _addAdjustment(
+      routineId,
+      addCalendarDays(today, 1),
+      0,
+      _skipTodayKind,
+    );
+  }
+
+  /// Brings back a workout skipped with [skipToday].
+  Future<void> undoSkipToday({
+    required int routineId,
+    required DateTime now,
+  }) async {
+    final tomorrow = formatIsoDate(addCalendarDays(dateOnly(now), 1));
+    await (_db.delete(_db.scheduleAdjustments)..where(
+          (row) =>
+              row.routineId.equals(routineId) &
+              row.fromDay.equals(tomorrow) &
+              row.kind.equals(_skipTodayKind),
+        ))
+        .go();
+  }
+
+  Future<bool> _skippedToday(int routineId, DateTime today) async {
+    final tomorrow = formatIsoDate(addCalendarDays(today, 1));
+    final row =
+        await (_db.select(_db.scheduleAdjustments)
+              ..where(
+                (row) =>
+                    row.routineId.equals(routineId) &
+                    row.fromDay.equals(tomorrow) &
+                    row.kind.equals(_skipTodayKind),
+              )
+              ..limit(1))
+            .getSingleOrNull();
+    return row != null;
+  }
+
+  Future<void> _requireOpenToday(int routineId, DateTime today) async {
+    final routine = await routineDetails(routineId);
+    if (routine.isDynamic) {
+      throw ArgumentError('This routine has no calendar to move.');
+    }
+    if (await _sessionOn(routineId, formatIsoDate(today)) != null) {
+      throw ArgumentError('Today is already logged.');
+    }
+    if (await _skippedToday(routineId, today)) {
+      throw ArgumentError('Today is already skipped.');
+    }
+    final view = await _resolveToday(routine, today);
+    if (view is! TodayWorkout) {
+      throw ArgumentError('There is no workout today.');
+    }
+  }
+
+  Future<void> _addAdjustment(
+    int routineId,
+    DateTime from,
+    int days,
+    String kind,
+  ) async {
     await _db
         .into(_db.scheduleAdjustments)
         .insert(
           ScheduleAdjustmentsCompanion.insert(
             routineId: routineId,
-            fromDay: formatIsoDate(today),
-            shiftDays: choice == SkippedChoice.shift
-                ? shiftDaysFor([for (final day in missed) day.date], today)
-                : 0,
-            kind: choice.storage,
+            fromDay: formatIsoDate(from),
+            shiftDays: days,
+            kind: kind,
           ),
         );
   }
@@ -2499,7 +2605,7 @@ class GymRepository {
           routine: routine,
           date: date,
           today: today,
-          weekday: byWeekday[routine.scheduleDay(date).weekday],
+          weekday: byWeekday[routine.scheduleDay(date)?.weekday],
           names: names,
           slotWorkouts: slotWorkouts,
           logged: loggedOn.contains(formatIsoDate(date)),
@@ -2517,12 +2623,14 @@ class GymRepository {
     required bool logged,
   }) {
     final isToday = date == today;
-    final plan = routine.scheduleDay(date);
+    final plan = routine.scheduleDay(date) ?? date;
     var isRest = true;
     var needsWorkout = false;
     int? workoutId;
 
-    if (weekday != null && routine.anchorMonday != null) {
+    if (routine.scheduleDay(date) == null) {
+      // A gap left by a postponed workout is rest.
+    } else if (weekday != null && routine.anchorMonday != null) {
       if (templateWindow(routine.anchorMonday!, plan) ==
               TemplateWindow.inside &&
           !weekday.isRest) {
@@ -2587,7 +2695,24 @@ class GymRepository {
     required bool logged,
   }) {
     final isToday = date == today;
-    final step = routine.stepOn(routine.scheduleDay(date));
+    final plan = routine.scheduleDay(date);
+    if (plan == null) {
+      return PlanDay(
+        date: date,
+        isToday: isToday,
+        isRest: true,
+        needsWorkout: false,
+        workoutName: null,
+        shortLabel: patternCalendarLabel(
+          isRest: true,
+          needsWorkout: false,
+          workoutName: null,
+        ),
+        logged: false,
+        canLog: false,
+      );
+    }
+    final step = routine.stepOn(plan);
     if (step == null) {
       return PlanDay(
         date: date,
@@ -2646,6 +2771,7 @@ class GymRepository {
       today: await _resolveToday(routine, day),
       kind: routine.kind,
       missed: await missedWorkouts(routine.id, day),
+      skippedToday: await _skippedToday(routine.id, day),
     );
   }
 
@@ -2723,6 +2849,9 @@ class GymRepository {
       return _resolveDynamic(routine, day);
     }
     final plan = routine.scheduleDay(day);
+    if (plan == null) {
+      return const TodayRest();
+    }
     WeekdayRow? weekday;
     for (final row in routine.days) {
       if (row.weekday == plan.weekday) {
@@ -2785,7 +2914,11 @@ class GymRepository {
     RoutineDetails routine,
     DateTime day,
   ) async {
-    final step = routine.stepOn(routine.scheduleDay(day));
+    final plan = routine.scheduleDay(day);
+    if (plan == null) {
+      return const TodayRest();
+    }
+    final step = routine.stepOn(plan);
     if (step == null) {
       return const TodayNeedsWorkout();
     }
@@ -2995,11 +3128,13 @@ class GymRepository {
       date = addCalendarDays(date, 1)
     ) {
       final iso = formatIsoDate(date);
-      final mark = _patternMark(
-        schedule.start,
-        schedule.steps,
-        scheduleDate(date, shifts),
-      );
+      final mark = inScheduleGap(date, shifts)
+          ? (name: null, rest: true, needsWorkout: false)
+          : _patternMark(
+              schedule.start,
+              schedule.steps,
+              scheduleDate(date, shifts),
+            );
       days.add(
         ActivityDay(
           date: date,
@@ -3778,3 +3913,9 @@ int _asInt(Object? value) {
   }
   throw StateError('Expected a rep total, got $value.');
 }
+
+/// Rows written before postponing: the gap ended on the stored day.
+const _legacyShiftKind = 'shift';
+const _postponeKind = 'postpone';
+const _skipKind = 'skip';
+const _skipTodayKind = 'skip_today';

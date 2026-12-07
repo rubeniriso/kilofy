@@ -256,6 +256,10 @@ class AppStrings {
   String setsDone(int done, int total) =>
       es ? '$done / $total series' : '$done / $total sets';
 
+  String dayCount(int count) => es
+      ? '$count ${count == 1 ? 'día' : 'días'}'
+      : '$count ${count == 1 ? 'day' : 'days'}';
+
   String missedCount(int count) => es
       ? (count == 1
             ? 'Te saltaste 1 entrenamiento'
@@ -493,6 +497,15 @@ const _exerciseEs = <String, String>{
 
 const _es = <String, String>{
   'Shift the plan': 'Desplazar la rutina',
+  "Can't train today": 'Hoy no puedo entrenar',
+  'Postpone': 'Desplazar',
+  "Today's workout and the rest of the plan move later. The days in between are rest.": 'El entrenamiento de hoy y el resto de la rutina se mueven más adelante. Los días intermedios son de descanso.',
+  'Skip today': 'Saltar hoy',
+  'The calendar stays as it is. Weights follow your last logged session.': 'El calendario sigue igual. Los pesos siguen tu última sesión registrada.',
+  'You skipped today.': 'Hoy lo has saltado.',
+  'Skipped': 'Saltado',
+  'Fewer days': 'Menos días',
+  'More days': 'Más días',
   'Skip them': 'Saltarlos',
   'Shift moves the rest of the plan forward so today picks up the first missed workout. Skip keeps the calendar as it is. Weights follow your last logged session either way.': 'Desplazar mueve el resto de la rutina hacia delante para que hoy toque el primer entrenamiento saltado. Saltar mantiene el calendario igual. En ambos casos los pesos siguen tu última sesión registrada.',
   'Rest between sets': 'Descanso entre series',
