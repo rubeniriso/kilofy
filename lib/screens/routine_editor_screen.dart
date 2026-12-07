@@ -17,6 +17,7 @@ import 'package:gym_app/widgets/plan_summary.dart';
 import 'package:gym_app/widgets/prescription_lines.dart';
 import 'package:gym_app/widgets/session_actions.dart';
 import 'package:gym_app/widgets/ui.dart';
+import 'package:gym_app/widgets/next_adjustments_list.dart';
 import 'package:gym_app/widgets/rpe_settings_dialog.dart';
 import 'package:gym_app/widgets/volume_settings_dialog.dart';
 import 'package:gym_app/widgets/duration_picker.dart';
@@ -582,6 +583,7 @@ class _WorkoutsTab extends ConsumerWidget {
             ),
         ],
       ),
+      NextAdjustmentsList(routineId: routine.id),
     ];
   }
 

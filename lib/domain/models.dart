@@ -394,6 +394,7 @@ class PrescribedExercise {
     this.previousKg,
     this.previousReps,
     this.plannedSets = const [],
+    this.adjusted = false,
     int? planReps,
   }) : planReps = planReps ?? reps;
 
@@ -407,6 +408,9 @@ class PrescribedExercise {
   final int? repsMax;
 
   /// Weight of the last working set for today, after progression.
+
+  /// A change set after a previous session moved today's values.
+  final bool adjusted;
 
   /// Reps written in the workout. Logs are keyed by these, so a 4-rep and an
   /// 8-rep stream of one lift stay apart even when progression adds reps.
@@ -434,6 +438,31 @@ class PrescribedExercise {
   final List<LoggedInterval> intervals;
 
   int get warmupCount => plannedSets.where((set) => set.warmup).length;
+}
+
+/// A saved change to the next instances of one exercise.
+class NextAdjustmentItem {
+  const NextAdjustmentItem({
+    required this.id,
+    required this.workoutId,
+    required this.workoutName,
+    required this.exercise,
+    required this.change,
+    required this.instances,
+    required this.remaining,
+    required this.afterDay,
+  });
+
+  final int id;
+  final int workoutId;
+  final String workoutName;
+  final Exercise exercise;
+  final NextChange change;
+  final int instances;
+
+  /// Instances not yet logged.
+  final int remaining;
+  final DateTime afterDay;
 }
 
 class ProgressPoint {

@@ -268,6 +268,26 @@ class ScheduleAdjustments extends Table {
   TextColumn get kind => text()();
 }
 
+/// A change to the next instances of one exercise in one workout, set after
+/// logging it. The routine itself is left alone.
+@DataClassName('NextAdjustment')
+class NextAdjustments extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get routineId => integer().references(Routines, #id)();
+  IntColumn get workoutId => integer().references(Workouts, #id)();
+  TextColumn get exercise => text().map(const ExerciseConverter())();
+
+  /// Day of the session it was set after, as YYYY-MM-DD. It applies to the
+  /// sessions of [workoutId] logged after that day.
+  TextColumn get afterDay => text()();
+
+  /// How many later sessions of the workout it covers.
+  IntColumn get instances => integer()();
+  RealColumn get deltaKg => real().withDefault(const Constant(0))();
+  IntColumn get deltaSets => integer().withDefault(const Constant(0))();
+  IntColumn get deltaReps => integer().withDefault(const Constant(0))();
+}
+
 @DriftDatabase(
   tables: [
     AppSettings,
@@ -285,6 +305,7 @@ class ScheduleAdjustments extends Table {
     DayPicks,
     CustomExercises,
     ScheduleAdjustments,
+    NextAdjustments,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -299,7 +320,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 14;
+  int get schemaVersion => 15;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -409,6 +430,9 @@ class AppDatabase extends _$AppDatabase {
         await migrator.addColumn(routines, routines.rpeKgPerPoint);
         await migrator.addColumn(routines, routines.rpeRepsPerPoint);
         await migrator.addColumn(setLogs, setLogs.rpe);
+      }
+      if (from < 15) {
+        await migrator.createTable(nextAdjustments);
       }
     },
     beforeOpen: (details) async {

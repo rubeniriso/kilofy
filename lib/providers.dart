@@ -145,6 +145,20 @@ final workoutDetailsProvider = FutureProvider.family<WorkoutDetails, int>((
   return repository.workoutDetails(id);
 });
 
+/// Pending changes to next sessions of a routine.
+final nextAdjustmentsProvider =
+    FutureProvider.family<List<NextAdjustmentItem>, int>((
+      ref,
+      routineId,
+    ) async {
+      ref.watch(dataRevisionProvider);
+      final repository = await ref.watch(repositoryProvider.future);
+      return repository.nextAdjustments(
+        routineId,
+        now: ref.watch(clockProvider)(),
+      );
+    });
+
 /// Advanced mode shows RPE entry and RPE progression. Stored on the device.
 final advancedModeProvider = FutureProvider<bool>((ref) async {
   ref.watch(dataRevisionProvider);

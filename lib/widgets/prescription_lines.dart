@@ -21,6 +21,20 @@ class PrescriptionLines extends StatelessWidget {
         ],
       );
     }
-    return Text(s.prescription(exercise));
+    if (!exercise.adjusted) {
+      return Text(s.prescription(exercise));
+    }
+    final color = Theme.of(context).colorScheme.tertiary;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(child: Text(s.prescription(exercise))),
+        const SizedBox(width: 6),
+        Tooltip(
+          message: s.text('Adjusted'),
+          child: Icon(Icons.tune, size: 16, color: color),
+        ),
+      ],
+    );
   }
 }

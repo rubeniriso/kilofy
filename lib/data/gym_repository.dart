@@ -197,6 +197,9 @@ class GymRepository {
         await _deleteSession(session.id);
       }
       await (_db.delete(
+        _db.nextAdjustments,
+      )..where((row) => row.routineId.equals(id))).go();
+      await (_db.delete(
         _db.trainingSlots,
       )..where((row) => row.routineId.equals(id))).go();
       await (_db.delete(
@@ -1219,6 +1222,155 @@ class GymRepository {
     if (updated == 0) {
       throw ArgumentError('That exercise is gone.');
     }
+  }
+
+  /// Changes the next [instances] sessions of [workoutId] for one exercise,
+  /// starting with the first one logged after [afterDay]. The routine and
+  /// its progression stay as they are; the change is added on top.
+  Future<int> addNextAdjustment({
+    required int routineId,
+    required int workoutId,
+    required Exercise exercise,
+    required DateTime afterDay,
+    required NextChange change,
+    int instances = 1,
+  }) async {
+    if (instances < 1) {
+      throw ArgumentError('Enter how many sessions.');
+    }
+    if (change.isEmpty) {
+      throw ArgumentError('Change the weight, sets or reps.');
+    }
+    if (change.deltaKg.isNaN || change.deltaKg.isInfinite) {
+      throw ArgumentError('Enter an amount.');
+    }
+    return _db
+        .into(_db.nextAdjustments)
+        .insert(
+          NextAdjustmentsCompanion.insert(
+            routineId: routineId,
+            workoutId: workoutId,
+            exercise: exercise,
+            afterDay: formatIsoDate(afterDay),
+            instances: instances,
+            deltaKg: Value(roundKg(change.deltaKg)),
+            deltaSets: Value(change.deltaSets),
+            deltaReps: Value(change.deltaReps),
+          ),
+        );
+  }
+
+  /// Saved changes of a routine with sessions still to cover, newest first.
+  Future<List<NextAdjustmentItem>> nextAdjustments(
+    int routineId, {
+    DateTime? now,
+  }) async {
+    final rows =
+        await (_db.select(_db.nextAdjustments)
+              ..where((row) => row.routineId.equals(routineId))
+              ..orderBy([(row) => OrderingTerm.desc(row.id)]))
+            .get();
+    final workouts = await (_db.select(
+      _db.workouts,
+    )..where((row) => row.routineId.equals(routineId))).get();
+    final names = {for (final workout in workouts) workout.id: workout.name};
+    // Sessions logged today still count as pending, like on the home screen.
+    final before = formatIsoDate(
+      addCalendarDays(dateOnly(now ?? DateTime.now()), 1),
+    );
+    final items = <NextAdjustmentItem>[];
+    for (final row in rows) {
+      final used = await _sessionsBetween(
+        routineId: routineId,
+        workoutId: row.workoutId,
+        afterIso: row.afterDay,
+        beforeIso: before,
+      );
+      final remaining = row.instances - used;
+      if (remaining <= 0) {
+        continue;
+      }
+      items.add(
+        NextAdjustmentItem(
+          id: row.id,
+          workoutId: row.workoutId,
+          workoutName: names[row.workoutId] ?? '',
+          exercise: row.exercise,
+          change: NextChange(
+            deltaKg: row.deltaKg,
+            deltaSets: row.deltaSets,
+            deltaReps: row.deltaReps,
+          ),
+          instances: row.instances,
+          remaining: remaining,
+          afterDay: parseIsoDate(row.afterDay),
+        ),
+      );
+    }
+    return items;
+  }
+
+  Future<void> deleteNextAdjustment(int id) async {
+    await (_db.delete(
+      _db.nextAdjustments,
+    )..where((row) => row.id.equals(id))).go();
+  }
+
+  Future<NextChange> _nextChange({
+    required int routineId,
+    required int workoutId,
+    required Exercise exercise,
+    required DateTime day,
+  }) async {
+    final iso = formatIsoDate(day);
+    final rows =
+        await (_db.select(_db.nextAdjustments)..where(
+              (row) =>
+                  row.routineId.equals(routineId) &
+                  row.workoutId.equals(workoutId) &
+                  row.exercise.equalsValue(exercise) &
+                  row.afterDay.isSmallerThanValue(iso),
+            ))
+            .get();
+    var total = const NextChange();
+    for (final row in rows) {
+      final used = await _sessionsBetween(
+        routineId: routineId,
+        workoutId: workoutId,
+        afterIso: row.afterDay,
+        beforeIso: iso,
+      );
+      if (used < row.instances) {
+        total =
+            total +
+            NextChange(
+              deltaKg: row.deltaKg,
+              deltaSets: row.deltaSets,
+              deltaReps: row.deltaReps,
+            );
+      }
+    }
+    return total;
+  }
+
+  Future<int> _sessionsBetween({
+    required int routineId,
+    required int workoutId,
+    required String afterIso,
+    required String beforeIso,
+  }) async {
+    final count = _db.sessions.id.count();
+    final row =
+        await (_db.selectOnly(_db.sessions)
+              ..addColumns([count])
+              ..where(
+                _db.sessions.routineId.equals(routineId) &
+                    _db.sessions.workoutId.equals(workoutId) &
+                    _db.sessions.loggedOn.isBiggerThanValue(afterIso) &
+                    _db.sessions.loggedOn.isSmallerThanValue(beforeIso),
+              ))
+            .getSingle();
+    return row.read(count) ?? 0;
   }
 
   /// Rules of RPE progression for this routine.
@@ -2673,7 +2825,7 @@ class GymRepository {
               targetReps: exercise.reps,
             )
           : null;
-      final next = strength
+      final suggested = strength
           ? await _prescription(
               routineId: routine.id,
               exercise: exercise.exercise,
@@ -2693,6 +2845,16 @@ class GymRepository {
               previousLoaded: true,
             )
           : null;
+      final change = suggested == null
+          ? null
+          : await _nextChange(
+              routineId: routine.id,
+              workoutId: workout.id,
+              exercise: exercise.exercise,
+              day: day,
+            );
+      final adjusted = change != null && !change.isEmpty;
+      final next = adjusted ? change.apply(suggested!) : suggested;
       exercises.add(
         PrescribedExercise(
           exercise: exercise.exercise,
@@ -2700,6 +2862,7 @@ class GymRepository {
           reps: next?.reps ?? exercise.reps,
           repsMax: exercise.repsMax,
           planReps: exercise.reps,
+          adjusted: adjusted,
           previousKg: previous?.weightKg,
           previousReps: previous?.totalReps,
           weightKg: next?.weightKg,
