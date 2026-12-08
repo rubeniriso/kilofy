@@ -29,6 +29,9 @@ class AutopilotScreen extends ConsumerStatefulWidget {
 class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
   TodayView? _unavailable;
   LogFormData? _preview;
+
+  /// The sets of the preview, in the order the lifter dragged them into.
+  List<AutopilotStep>? _previewSteps;
   var _empty = false;
   var _loading = true;
 
@@ -66,15 +69,19 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
     if (form == null) {
       return;
     }
-    _controller.begin(form, routineId: widget.routineId);
-    setState(() => _preview = null);
+    _controller.begin(form, routineId: widget.routineId, steps: _previewSteps);
+    setState(() {
+      _preview = null;
+      _previewSteps = null;
+    });
   }
 
   Widget _overview(LogFormData form) {
     final theme = Theme.of(context);
     final s = context.s;
-    final steps = AutopilotSession.stepsFor(form);
-    final exercises = summaryGroups(steps).length;
+    final steps = _previewSteps ??= AutopilotSession.stepsFor(form);
+    final groups = summaryGroups(steps);
+    final exercises = groups.length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -93,8 +100,54 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
+              if (groups.length > 1)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(
+                    s.text(
+                      'Drag the exercises left to do them in another order today.',
+                    ),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
               const SizedBox(height: 16),
-              AutopilotSummary(steps: steps),
+              ReorderableListView(
+                key: const Key('overview-order'),
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                buildDefaultDragHandles: false,
+                onReorderItem: (from, to) => setState(() {
+                  groups.insert(to, groups.removeAt(from));
+                  _previewSteps = [for (final group in groups) ...group.steps];
+                }),
+                children: [
+                  for (final (index, group) in groups.indexed)
+                    Padding(
+                      key: ValueKey(
+                        'overview-${group.first.exercise.storageKey}',
+                      ),
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: SummaryCapsule(
+                        group: group,
+                        statusOf: (_) => StepStatus.pending,
+                        trailing: groups.length > 1
+                            ? ReorderableDragStartListener(
+                                index: index,
+                                child: Padding(
+                                  padding: const EdgeInsets.only(left: 8),
+                                  child: Icon(
+                                    Icons.drag_handle,
+                                    key: Key('overview-drag-$index'),
+                                  ),
+                                ),
+                              )
+                            : null,
+                      ),
+                    ),
+                ],
+              ),
             ],
           ),
         ),

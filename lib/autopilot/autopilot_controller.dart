@@ -225,15 +225,16 @@ class AutopilotController extends Notifier<AutopilotSession?> {
 
   void _emit() => state = state;
 
-  /// Starts autopilot on [form]. Does nothing while another session runs.
-  void begin(LogFormData form, {int? routineId}) {
+  /// Starts autopilot on [form], with [steps] when the lifter reordered
+  /// them before starting. Does nothing while another session runs.
+  void begin(LogFormData form, {int? routineId, List<AutopilotStep>? steps}) {
     if (state != null) {
       return;
     }
     final session = AutopilotSession(
       form: form,
       routineId: routineId,
-      steps: AutopilotSession.stepsFor(form),
+      steps: steps ?? AutopilotSession.stepsFor(form),
     )..autopilot = _autopilot;
     // Sets already logged today are done: pick up at the first open one.
     final open = session.steps.indexWhere((step) => !step.done);
