@@ -3876,6 +3876,7 @@ class GymRepository {
           reps: [for (final set in sets) set.reps],
           setWeights: [for (final set in sets) set.weightKg],
           setRpe: [for (final set in sets) set.rpe],
+          setIndexes: [for (final set in sets) set.setIndex],
           warmupCount: sets.where((set) => set.isWarmup).length,
           targetReps: targetReps,
         );
@@ -4036,6 +4037,14 @@ class GymRepository {
               ),
           ]
         : exercise.plannedSets;
+    // Logged sets by their place in the session. A set left open while a
+    // later one was logged leaves a gap, so positions in the logged lists
+    // are not set numbers.
+    final slots = <int, int>{
+      if (logged != null)
+        for (var position = 0; position < logged.reps.length; position++)
+          logged.setIndexes?.elementAtOrNull(position) ?? position: position,
+    };
     // Warm-ups added during the session (autopilot) sit after the planned
     // warm-ups and before the work sets, as logged.
     final plannedWarmups = planned.where((set) => set.warmup).length;
@@ -4047,9 +4056,9 @@ class GymRepository {
         ...planned.take(plannedWarmups),
         for (var index = 0; index < extra; index++)
           PlannedSet(
-            reps: logged!.reps[plannedWarmups + index],
+            reps: logged!.reps[slots[plannedWarmups + index] ?? 0],
             weightKg: logged.setWeights?.elementAtOrNull(
-              plannedWarmups + index,
+              slots[plannedWarmups + index] ?? 0,
             ),
             warmup: true,
           ),
@@ -4058,26 +4067,30 @@ class GymRepository {
     }
     return [
       for (var index = 0; index < planned.length; index++)
-        StrengthSet(
-          placeholderKg: planned[index].weightKg ?? placeholder,
-          placeholderReps: planned[index].reps,
-          placeholderRepsMax: planned[index].repsMax,
-          warmup: planned[index].warmup,
-          loggedKg: logged != null && index < logged.reps.length
-              ? (logged.setWeights != null &&
-                        index < logged.setWeights!.length &&
-                        logged.setWeights![index] != null
-                    ? logged.setWeights![index]
-                    : logged.weightKg)
-              : null,
-          loggedReps: logged != null && index < logged.reps.length
-              ? logged.reps[index]
-              : null,
-          loggedRpe: logged?.setRpe != null && index < logged!.setRpe!.length
-              ? logged.setRpe![index]
-              : null,
-        ),
+        _strengthSet(planned[index], placeholder, logged, slots[index]),
     ];
+  }
+
+  /// One set of the log form: the plan, and what was logged at [position]
+  /// of [logged], if anything.
+  StrengthSet _strengthSet(
+    PlannedSet planned,
+    double placeholder,
+    LoggedLift? logged,
+    int? position,
+  ) {
+    final done = logged != null && position != null;
+    return StrengthSet(
+      placeholderKg: planned.weightKg ?? placeholder,
+      placeholderReps: planned.reps,
+      placeholderRepsMax: planned.repsMax,
+      warmup: planned.warmup,
+      loggedKg: done
+          ? (logged.setWeights?.elementAtOrNull(position) ?? logged.weightKg)
+          : null,
+      loggedReps: done ? logged.reps[position] : null,
+      loggedRpe: done ? logged.setRpe?.elementAtOrNull(position) : null,
+    );
   }
 
   List<int> _seedReps(LoggedLift? logged, int sets, int targetReps) {

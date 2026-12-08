@@ -23,6 +23,35 @@ void main() {
     expect(rows.single.currentRoutineId, isNull);
   });
 
+  test('sets logged out of order stay on their own place in the log', () async {
+    final repository = await _open();
+    final day = DateTime(2026, 11, 2);
+    await repository.createFromTemplate(
+      name: 'StrongLifts',
+      anchorMonday: day,
+      startWeightsKg: _weights(),
+    );
+    var form = (await repository.loadLogForm(day))!;
+    final squat = form.exercises.first;
+    // Set 4 (index 3) stays open; the others get their own weights.
+    for (final index in [0, 2, 1, 4]) {
+      await repository.saveStrengthSet(
+        routineId: form.routineId,
+        loggedOn: day,
+        workoutId: form.workoutId,
+        exercise: squat.exercise,
+        targetReps: squat.targetReps,
+        setIndex: index,
+        weightKg: 25.0 + index,
+        reps: 5,
+      );
+    }
+    form = (await repository.loadLogForm(day))!;
+    final sets = form.exercises.first.strengthSets;
+    expect([for (final set in sets) set.done], [true, true, true, false, true]);
+    expect([for (final set in sets) set.loggedKg], [25, 26, 27, null, 29]);
+  });
+
   test('routines can be created, chosen, and deleted', () async {
     final repository = await _open();
     final first = await repository.createRoutine('  Push  ');
