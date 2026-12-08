@@ -362,6 +362,33 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('a new weight can go to the following sets too', (tester) async {
+    _usePhone(tester);
+    final database = await _seed(restSeconds: 90);
+    await _pump(tester, database, anchor);
+
+    await _openAutopilot(tester);
+    await tester.tap(find.byKey(const Key('autopilot-perform-edit')));
+    await tester.pumpAndSettle();
+    expect(find.text('Same weight for the next 4 sets'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, '30');
+    await tester.tap(find.byKey(const Key('edit-set-apply-following')));
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('30 kg × 5'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('autopilot-forward')));
+    await tester.pump();
+    expect(find.text('Set 2 of 5'), findsOneWidget);
+    expect(find.text('30 kg × 5'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('autopilot-end')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('swiping moves between sets', (tester) async {
     _usePhone(tester);
     final database = await _seed(restSeconds: 90);

@@ -563,6 +563,40 @@ class AutopilotController extends Notifier<AutopilotSession?> {
     _emit();
   }
 
+  /// Sets of the same exercise and kind (warm-up or work) after [step]
+  /// that are still to do.
+  List<AutopilotStep> followingSets(AutopilotStep step) {
+    final session = state;
+    if (session == null) {
+      return const [];
+    }
+    final at = session.steps.indexOf(step);
+    if (at < 0) {
+      return const [];
+    }
+    return [
+      for (final other in session.steps.skip(at + 1))
+        if (other.exercise == step.exercise &&
+            other.warmup == step.warmup &&
+            !other.done)
+          other,
+    ];
+  }
+
+  /// Gives [steps], sets still to do, the weight [weightKg].
+  void setWeight(List<AutopilotStep> steps, double weightKg) {
+    final session = state;
+    if (session == null || steps.isEmpty) {
+      return;
+    }
+    for (final step in steps) {
+      step
+        ..weight = weightKg
+        ..edited = true;
+    }
+    _emit();
+  }
+
   /// Changes the weight and reps of [step]. Saves them when the set is done.
   Future<void> editSet(
     AutopilotStep step,
