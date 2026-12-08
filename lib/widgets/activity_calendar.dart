@@ -4,6 +4,7 @@ import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/providers.dart';
 import 'package:gym_app/widgets/database_view.dart';
+import 'package:gym_app/widgets/month_pager.dart';
 
 class ActivityCalendar extends ConsumerStatefulWidget {
   const ActivityCalendar({super.key, required this.routineId});
@@ -14,93 +15,14 @@ class ActivityCalendar extends ConsumerStatefulWidget {
   ConsumerState<ActivityCalendar> createState() => _ActivityCalendarState();
 }
 
-/// Months reachable before and after the current one.
-const _monthsBack = 120;
-const _monthsAhead = 24;
-
 class _ActivityCalendarState extends ConsumerState<ActivityCalendar> {
-  final _pages = PageController(initialPage: _monthsBack);
-  late final DateTime _thisMonth;
-  int _page = _monthsBack;
   DateTime? _selected;
 
   @override
-  void initState() {
-    super.initState();
-    final now = ref.read(clockProvider)();
-    _thisMonth = DateTime(now.year, now.month);
-  }
-
-  @override
-  void dispose() {
-    _pages.dispose();
-    super.dispose();
-  }
-
-  DateTime _monthAt(int page) =>
-      DateTime(_thisMonth.year, _thisMonth.month + page - _monthsBack);
-
-  void _goTo(int page) {
-    _pages.animateToPage(
-      page,
-      duration: const Duration(milliseconds: 250),
-      curve: Curves.easeOut,
-    );
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final s = context.s;
-    final month = _monthAt(_page);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              IconButton(
-                key: const Key('calendar-previous-month'),
-                tooltip: s.text('Previous month'),
-                onPressed: _page > 0 ? () => _goTo(_page - 1) : null,
-                icon: const Icon(Icons.keyboard_arrow_up),
-              ),
-              Expanded(
-                child: Text(
-                  s.monthYear(month),
-                  key: const Key('calendar-month'),
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.titleMedium,
-                ),
-              ),
-              if (_page != _monthsBack)
-                TextButton(
-                  key: const Key('calendar-today'),
-                  onPressed: () => _goTo(_monthsBack),
-                  child: Text(s.text('Today')),
-                ),
-              IconButton(
-                key: const Key('calendar-next-month'),
-                tooltip: s.text('Next month'),
-                onPressed: _page < _monthsBack + _monthsAhead
-                    ? () => _goTo(_page + 1)
-                    : null,
-                icon: const Icon(Icons.keyboard_arrow_down),
-              ),
-            ],
-          ),
-          Expanded(
-            child: PageView.builder(
-              key: const Key('calendar-months'),
-              controller: _pages,
-              scrollDirection: Axis.vertical,
-              itemCount: _monthsBack + _monthsAhead + 1,
-              onPageChanged: (page) => setState(() => _page = page),
-              itemBuilder: (context, page) => _month(context, _monthAt(page)),
-            ),
-          ),
-        ],
-      ),
+      child: MonthPager(monthBuilder: _month),
     );
   }
 
@@ -120,11 +42,7 @@ class _ActivityCalendarState extends ConsumerState<ActivityCalendar> {
             if (day.date.month == month.month) day,
         ];
         final selected = _selectedDay(inMonth);
-        final weeks = <List<ActivityDay>>[];
-        for (var index = 0; index < items.length; index += 7) {
-          final end = index + 7 > items.length ? items.length : index + 7;
-          weeks.add(items.sublist(index, end));
-        }
+        final weeks = weeksOf(items);
         final theme = Theme.of(context);
         final s = context.s;
         // The month pages scroll vertically, so the month itself does not.

@@ -87,6 +87,20 @@ final planDaysProvider = FutureProvider.family<List<PlanDay>, int>((
   return repository.planDays(id, ref.watch(clockProvider)());
 });
 
+final planMonthProvider =
+    FutureProvider.family<
+      List<PlanDay>,
+      ({int routineId, int year, int month})
+    >((ref, key) async {
+      ref.watch(dataRevisionProvider);
+      final repository = await ref.watch(repositoryProvider.future);
+      return repository.planMonth(
+        key.routineId,
+        DateTime(key.year, key.month),
+        ref.watch(clockProvider)(),
+      );
+    });
+
 final routineProgressProvider =
     FutureProvider.family<List<RoutineExerciseProgress>, int>((ref, id) async {
       ref.watch(dataRevisionProvider);

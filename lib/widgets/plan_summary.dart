@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gym_app/domain/dates.dart';
 import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/l10n/app_strings.dart';
+import 'package:gym_app/providers.dart';
+import 'package:gym_app/widgets/database_view.dart';
+import 'package:gym_app/widgets/month_pager.dart';
 
 class PlanSummary extends StatelessWidget {
   const PlanSummary({super.key, required this.routineId, required this.days});
@@ -27,22 +31,14 @@ class PlanSummary extends StatelessWidget {
         const SizedBox(height: 12),
         if (days.length <= 7)
           for (final day in days) _WeekRow(routineId: routineId, day: day)
-        else ...[
-          if (today != null) ...[
-            Text(s.text('This week'), style: theme.textTheme.titleSmall),
-            const SizedBox(height: 8),
-            for (final day in _weekOf(days, today))
-              _WeekRow(routineId: routineId, day: day),
-            const SizedBox(height: 12),
-          ],
-          const _GridHeader(),
-          for (var index = 0; index < days.length; index += 7)
-            _GridWeek(
-              routineId: routineId,
-              week: index ~/ 7 + 1,
-              days: days.sublist(index, index + 7),
-            ),
+        else if (today != null) ...[
+          Text(s.text('This week'), style: theme.textTheme.titleSmall),
+          const SizedBox(height: 8),
+          for (final day in _weekOf(days, today))
+            _WeekRow(routineId: routineId, day: day),
         ],
+        const SizedBox(height: 12),
+        PlanMonthCalendar(routineId: routineId),
       ],
     );
   }
@@ -127,53 +123,81 @@ class _WeekRow extends StatelessWidget {
   }
 }
 
-class _GridHeader extends StatelessWidget {
-  const _GridHeader();
+/// The plan one month at a time. Swipe up or down to see other months.
+class PlanMonthCalendar extends ConsumerWidget {
+  const PlanMonthCalendar({super.key, required this.routineId});
+
+  final int routineId;
+
+  /// Weekday labels plus six weeks of cells.
+  static const _height = 20.0 + 6 * _rowHeight;
+  static const _rowHeight = 46.0;
 
   @override
-  Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.labelSmall;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Row(
-        children: [
-          const SizedBox(width: 24),
-          for (final label in context.s.weekdayInitials)
-            Expanded(
-              child: Text(label, textAlign: TextAlign.center, style: style),
-            ),
-        ],
-      ),
+  Widget build(BuildContext context, WidgetRef ref) {
+    return MonthPager(
+      height: _height,
+      monthBuilder: (context, month) =>
+          _PlanMonth(routineId: routineId, month: month, rowHeight: _rowHeight),
     );
   }
 }
 
-class _GridWeek extends StatelessWidget {
-  const _GridWeek({
+class _PlanMonth extends ConsumerWidget {
+  const _PlanMonth({
     required this.routineId,
-    required this.week,
-    required this.days,
+    required this.month,
+    required this.rowHeight,
   });
 
   final int routineId;
-  final int week;
-  final List<PlanDay> days;
+  final DateTime month;
+  final double rowHeight;
 
   @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Row(
+  Widget build(BuildContext context, WidgetRef ref) {
+    final days = ref.watch(
+      planMonthProvider((
+        routineId: routineId,
+        year: month.year,
+        month: month.month,
+      )),
+    );
+    final style = Theme.of(context).textTheme.labelSmall;
+    return DatabaseView(
+      value: days,
+      builder: (context, items) => Column(
         children: [
           SizedBox(
-            width: 24,
-            child: Text('$week', style: Theme.of(context).textTheme.labelSmall),
+            height: 20,
+            child: Row(
+              children: [
+                for (final label in context.s.weekdayInitials)
+                  Expanded(
+                    child: Text(
+                      label,
+                      textAlign: TextAlign.center,
+                      style: style,
+                    ),
+                  ),
+              ],
+            ),
           ),
-          for (final day in days)
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(2),
-                child: _GridCell(routineId: routineId, day: day),
+          for (final week in weeksOf(items))
+            SizedBox(
+              height: rowHeight,
+              child: Row(
+                children: [
+                  for (final day in week)
+                    Expanded(
+                      child: day.date.month == month.month
+                          ? Padding(
+                              padding: const EdgeInsets.all(2),
+                              child: _GridCell(routineId: routineId, day: day),
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                ],
               ),
             ),
         ],
@@ -195,6 +219,13 @@ class _GridCell extends StatelessWidget {
         ? scheme.surfaceContainerHighest
         : (day.logged ? scheme.primaryContainer : scheme.secondaryContainer);
     final s = context.s;
+    final textStyle = Theme.of(context).textTheme.labelSmall?.copyWith(
+      color: day.isRest
+          ? scheme.onSurfaceVariant
+          : day.logged
+          ? scheme.onPrimaryContainer
+          : scheme.onSecondaryContainer,
+    );
     return Tooltip(
       message: day.canLog
           ? (day.logged ? s.text('Edit log') : s.text('Log session'))
@@ -213,20 +244,17 @@ class _GridCell extends StatelessWidget {
           onTap: () => context.push(
             '/routines/$routineId/days/${formatIsoDate(day.date)}',
           ),
-          child: SizedBox(
-            height: 32,
-            child: Center(
-              child: Text(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text('${day.date.day}', style: textStyle),
+              Text(
                 day.shortLabel,
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: day.isRest
-                      ? scheme.onSurfaceVariant
-                      : day.logged
-                      ? scheme.onPrimaryContainer
-                      : scheme.onSecondaryContainer,
-                ),
+                maxLines: 1,
+                overflow: TextOverflow.clip,
+                style: textStyle?.copyWith(fontWeight: FontWeight.w600),
               ),
-            ),
+            ],
           ),
         ),
       ),
