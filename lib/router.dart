@@ -80,10 +80,16 @@ GoRouter createRouter(ThemeModeController themeMode, LocaleController locale) {
             path: ':id',
             builder: (context, state) {
               final id = int.parse(state.pathParameters['id']!);
+              final query = state.uri.queryParameters;
+              final tab = int.tryParse(query['tab'] ?? '') ?? 0;
               return AppShell(
                 themeMode: themeMode,
                 locale: locale,
-                child: RoutineEditorScreen(routineId: id),
+                child: RoutineEditorScreen(
+                  routineId: id,
+                  initialTab: tab.clamp(0, 3),
+                  initialCalendar: query['view'] == 'calendar',
+                ),
               );
             },
             routes: [

@@ -107,6 +107,49 @@ void main() {
     },
   );
 
+  testWidgets('tapping another day of the week shows its plan', (tester) async {
+    _usePhone(tester);
+    final database = await _seed();
+    await _pump(tester, database, anchor);
+    expect(find.text('Workout A'), findsOneWidget);
+    expect(find.text('Log session'), findsOneWidget);
+
+    // Tuesday is a rest day.
+    await tester.tap(find.byKey(const Key('week-day-1')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('other-day')), findsOneWidget);
+    expect(find.text('Rest'), findsOneWidget);
+    expect(find.text('Log session'), findsNothing);
+
+    // Wednesday holds Workout B.
+    await tester.tap(find.byKey(const Key('week-day-2')));
+    await tester.pumpAndSettle();
+    expect(find.text('Workout B'), findsOneWidget);
+    expect(find.text('Deadlift'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('back-to-today')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('other-day')), findsNothing);
+    expect(find.text('Workout A'), findsOneWidget);
+    expect(find.text('Log session'), findsOneWidget);
+  });
+
+  testWidgets('the home calendar button opens the progress calendar', (
+    tester,
+  ) async {
+    _usePhone(tester);
+    final database = await _seed();
+    await _pump(tester, database, anchor);
+
+    await tester.tap(find.byKey(const Key('home-calendar')));
+    await tester.pumpAndSettle();
+    expect(find.byType(SegmentedButton<bool>), findsOneWidget);
+    final segmented = tester.widget<SegmentedButton<bool>>(
+      find.byType(SegmentedButton<bool>),
+    );
+    expect(segmented.selected, {true});
+  });
+
   testWidgets("can't train today postpones the workout one day", (
     tester,
   ) async {

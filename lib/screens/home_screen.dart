@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:gym_app/domain/dates.dart';
 import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/progression.dart';
@@ -16,11 +17,19 @@ import 'package:gym_app/widgets/skip_today.dart';
 import 'package:gym_app/widgets/ui.dart';
 import 'package:gym_app/widgets/workout_pick.dart';
 
-class HomeScreen extends ConsumerWidget {
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  /// Day picked in the week strip. Null shows today.
+  DateTime? _selected;
+
+  @override
+  Widget build(BuildContext context) {
     final home = ref.watch(homeProvider);
     return DatabaseView(
       value: home,
@@ -31,15 +40,33 @@ class HomeScreen extends ConsumerWidget {
         }
         final today = data.today;
         final week = _week(ref, data);
+        final picked = _selected;
+        final other = picked != null && picked != data.day ? picked : null;
         return Column(
           children: [
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
                 children: [
-                  PageHeading(
-                    eyebrow: s.longDate(data.day),
-                    title: data.routineName!,
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: PageHeading(
+                          eyebrow: s.longDate(data.day),
+                          title: data.routineName!,
+                        ),
+                      ),
+                      if (data.routineId != null)
+                        IconButton(
+                          key: const Key('home-calendar'),
+                          tooltip: s.text('Open calendar'),
+                          onPressed: () => context.push(
+                            '/routines/${data.routineId}?tab=1&view=calendar',
+                          ),
+                          icon: const Icon(Icons.calendar_month_outlined),
+                        ),
+                    ],
                   ),
                   if (data.routineId != null && data.missed.isNotEmpty) ...[
                     const SizedBox(height: 20),
@@ -51,14 +78,29 @@ class HomeScreen extends ConsumerWidget {
                   ],
                   if (data.routineId != null) ...[
                     const SizedBox(height: 20),
-                    WeekStrip(routineId: data.routineId!),
+                    WeekStrip(
+                      routineId: data.routineId!,
+                      selected: _selected,
+                      onSelect: (day) => setState(
+                        () => _selected = day == data.day ? null : day,
+                      ),
+                    ),
                   ],
                   const SizedBox(height: 20),
-                  ..._today(context, data, week),
+                  if (other != null && data.routineId != null)
+                    _OtherDay(
+                      routineId: data.routineId!,
+                      day: other,
+                      onBack: () => setState(() => _selected = null),
+                    )
+                  else
+                    ..._today(context, data, week),
                 ],
               ),
             ),
-            if (today is TodayWorkout && data.skippedToday)
+            if (other != null)
+              const SizedBox.shrink()
+            else if (today is TodayWorkout && data.skippedToday)
               SafeArea(
                 top: false,
                 child: Padding(
@@ -173,6 +215,127 @@ class HomeScreen extends ConsumerWidget {
         ],
       ],
     };
+  }
+}
+
+/// What the plan holds on a day of this week other than today.
+class _OtherDay extends ConsumerWidget {
+  const _OtherDay({
+    required this.routineId,
+    required this.day,
+    required this.onBack,
+  });
+
+  final int routineId;
+  final DateTime day;
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final view = ref.watch(
+      dayProvider((routineId: routineId, iso: formatIsoDate(day))),
+    );
+    final s = context.s;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return DatabaseView(
+      value: view,
+      builder: (context, today) {
+        final label = s.longDate(day);
+        return Column(
+          key: const Key('other-day'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ...switch (today) {
+              TodayNone() || TodayNoSession() => [
+                _Message(s.text('This plan has no session today.')),
+              ],
+              TodayRest() => [
+                HeroCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(label, style: theme.textTheme.labelLarge),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          const Icon(Icons.bedtime_outlined, size: 28),
+                          const SizedBox(width: 14),
+                          Text(
+                            s.text('Rest'),
+                            style: theme.textTheme.headlineSmall,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              TodayNeedsWorkout() => [
+                _Message(s.text('Choose the workout on that day.')),
+              ],
+              TodayWorkout() => [
+                HeroCard(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              label,
+                              style: theme.textTheme.labelLarge?.copyWith(
+                                color: scheme.onPrimaryContainer.withValues(
+                                  alpha: 0.8,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              s.workoutName(today.workoutName),
+                              style: theme.textTheme.headlineSmall?.copyWith(
+                                color: scheme.onPrimaryContainer,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            InfoPill(
+                              s.exerciseCount(today.exercises.length),
+                              tone: PillTone.onHero,
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (today.logged)
+                        InfoPill(s.text('Logged'), tone: PillTone.primary),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                for (final exercise in today.exercises) ...[
+                  ExerciseCard(
+                    kind: exercise.exercise.kind,
+                    title: s.exerciseName(exercise.exercise),
+                    subtitle: PrescriptionLines(exercise: exercise),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+              ],
+            },
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                key: const Key('back-to-today'),
+                onPressed: onBack,
+                icon: const Icon(Icons.today_outlined, size: 18),
+                label: Text(s.text('Back to today')),
+              ),
+            ),
+          ],
+        );
+      },
+    );
   }
 }
 
