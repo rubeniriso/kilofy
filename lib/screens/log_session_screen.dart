@@ -396,8 +396,13 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
       rpe: draft.rpe,
       askRpe: ref.read(advancedModeProvider).value ?? false,
       following: following.length,
+      canDelete: true,
     );
     if (!mounted || edited == null) {
+      return;
+    }
+    if (edited.deleted) {
+      await _deleteSet(form, seed, index);
       return;
     }
     setState(() {
@@ -417,6 +422,37 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
     if (draft.done) {
       await _saveSet(form, seed, index);
     }
+  }
+
+  /// Removes the set from this session. Logged sets after it move up.
+  Future<void> _deleteSet(
+    LogFormData form,
+    LogExerciseSeed seed,
+    int index,
+  ) async {
+    try {
+      await ref.mutate(
+        (repository) => repository.deleteStrengthSet(
+          routineId: form.routineId,
+          loggedOn: form.day,
+          exercise: _currentExercise(seed),
+          setIndex: index,
+        ),
+      );
+    } on ArgumentError catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() => _error = context.s.errorMessage(error));
+      return;
+    }
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _sets[seed.exercise]!.removeAt(index);
+      _error = null;
+    });
   }
 
   Future<void> _toggleSet(

@@ -2692,11 +2692,27 @@ class GymRepository {
     });
   }
 
+  /// Removes set [setIndex] of [exercise] from the session on [loggedOn].
+  /// The sets after it move up one place, so the log has no gap.
+  Future<void> deleteStrengthSet({
+    required int routineId,
+    required DateTime loggedOn,
+    required Exercise exercise,
+    required int setIndex,
+  }) => clearStrengthSet(
+    routineId: routineId,
+    loggedOn: loggedOn,
+    exercise: exercise,
+    setIndex: setIndex,
+    closeGap: true,
+  );
+
   Future<void> clearStrengthSet({
     required int routineId,
     required DateTime loggedOn,
     required Exercise exercise,
     required int setIndex,
+    bool closeGap = false,
   }) {
     final iso = formatIsoDate(loggedOn);
     return _db.transaction(() async {
@@ -2720,6 +2736,14 @@ class GymRepository {
                 row.setIndex.equals(setIndex),
           ))
           .go();
+      if (closeGap) {
+        await _db.customUpdate(
+          'UPDATE set_logs SET set_index = set_index - 1 '
+          'WHERE exercise_log_id = ? AND set_index > ?',
+          variables: [Variable.withInt(log.id), Variable.withInt(setIndex)],
+          updates: {_db.setLogs},
+        );
+      }
       final remaining = await (_db.select(
         _db.setLogs,
       )..where((row) => row.exerciseLogId.equals(log.id))).get();

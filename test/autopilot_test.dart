@@ -389,6 +389,48 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('a set can be deleted from the log after confirming', (
+    tester,
+  ) async {
+    _usePhone(tester);
+    final database = await _seed(restSeconds: 90);
+    await _pump(tester, database, anchor);
+
+    await tester.tap(find.text('Log session'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.longPress(find.byKey(const Key('set-squat-1')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, '3');
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const Key('set-squat-1')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    await tester.longPress(find.byKey(const Key('set-squat-0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('edit-set-delete')));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete this set?'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('edit-set-delete-confirm')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('set-squat-4')), findsNothing);
+    expect(find.byKey(const Key('set-squat-3')), findsOneWidget);
+
+    final form = await tester.runAsync(
+      () => GymRepository(database).loadLogForm(anchor),
+    );
+    final squat = form!.exercises.firstWhere(
+      (exercise) => exercise.exercise == Exercise.squat,
+    );
+    expect(squat.strengthSets.first.loggedReps, 3);
+    expect(squat.strengthSets.first.done, isTrue);
+  });
+
   testWidgets('swiping moves between sets', (tester) async {
     _usePhone(tester);
     final database = await _seed(restSeconds: 90);
