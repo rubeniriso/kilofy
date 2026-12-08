@@ -426,6 +426,19 @@ void main() {
     expect(tuesday.first.workoutName, 'Full body');
     expect(tuesday[1].isToday, isTrue);
     expect(tuesday[1].isRest, isTrue);
+
+    final january = await repository.planMonth(id, DateTime(2027, 1), anchor);
+    expect(january.first.date, DateTime(2026, 12, 28));
+    expect(january.last.date, DateTime(2027, 1, 31));
+    final monday = january.singleWhere(
+      (day) => day.date == DateTime(2027, 1, 11),
+    );
+    expect(monday.workoutName, 'Full body');
+    expect(monday.canLog, isFalse);
+    expect(
+      january.singleWhere((day) => day.date == DateTime(2027, 1, 12)).isRest,
+      isTrue,
+    );
   });
 
   test('jogging and sprinting keep their own pace log', () async {
