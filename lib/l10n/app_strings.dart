@@ -114,6 +114,12 @@ class AppStrings {
     return '$weekday, ${day.day} de $month de ${day.year}';
   }
 
+  String monthYear(DateTime value) {
+    final months = es ? _monthsEs : _monthsEn;
+    final name = months[value.month - 1];
+    return '${name[0].toUpperCase()}${name.substring(1)} ${value.year}';
+  }
+
   String chartDay(DateTime day) {
     final months = es ? _shortMonthsEs : _shortMonthsEn;
     return '${day.day} ${months[day.month - 1]}';
@@ -407,6 +413,21 @@ const _monthsEs = <String>[
   'diciembre',
 ];
 
+const _monthsEn = <String>[
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
 const _shortMonthsEn = <String>[
   'Jan',
   'Feb',
@@ -644,6 +665,8 @@ const _es = <String, String>{
   'Choose any workout for today. The next one is only a suggestion.': 'Elige cualquier entrenamiento para hoy. El siguiente es solo una sugerencia.',
   'Add a workout in Workouts.': 'Añade un entrenamiento en Entrenamientos.',
   'Today': 'Hoy',
+  'Previous month': 'Mes anterior',
+  'Next month': 'Mes siguiente',
   'Do today': 'Hacer hoy',
   'Starting weights': 'Pesos iniciales',
   'This routine is dynamic. Pick the workout each day.':

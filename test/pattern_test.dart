@@ -164,6 +164,20 @@ void main() {
     );
     expect(thursday.planRest, isTrue);
 
+    final month = await repository.activityMonth(
+      id,
+      DateTime(2026, 12),
+      monday,
+    );
+    expect(month, hasLength(5 * 7));
+    expect(month.first.date, DateTime(2026, 11, 30));
+    expect(month.last.date, DateTime(2027, 1, 3));
+    expect(month.where((day) => day.isToday), isEmpty);
+    expect(
+      month.singleWhere((day) => day.date == DateTime(2026, 12, 5)).showsPlan,
+      isTrue,
+    );
+
     await repository.setPatternStart(
       routineId: id,
       start: DateTime(2026, 11, 4),
@@ -388,6 +402,27 @@ void main() {
     await tester.tap(find.text('–').first);
     await tester.pump();
     expect(find.textContaining('· Rest'), findsOneWidget);
+
+    expect(find.text('November 2026'), findsOneWidget);
+    expect(find.byKey(const Key('calendar-today')), findsNothing);
+    await tester.tap(find.byKey(const Key('calendar-next-month')));
+    await tester.pumpAndSettle();
+    expect(find.text('December 2026'), findsOneWidget);
+    expect(find.text('31'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('calendar-previous-month')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('calendar-previous-month')));
+    await tester.pumpAndSettle();
+    expect(find.text('October 2026'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('calendar-today')));
+    await tester.pumpAndSettle();
+    expect(find.text('November 2026'), findsOneWidget);
+    await tester.drag(
+      find.byKey(const Key('calendar-months')),
+      const Offset(0, -400),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('December 2026'), findsOneWidget);
   });
 
   testWidgets('dragging a pattern day shifts the days in between', (

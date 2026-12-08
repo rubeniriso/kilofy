@@ -75,3 +75,14 @@ DateTime upcomingMonday(DateTime from) {
   final delta = (DateTime.monday - day.weekday) % 7;
   return addCalendarDays(day, delta);
 }
+
+/// First Monday on or before the 1st of [month], through the last Sunday on or
+/// after its last day.
+({DateTime start, DateTime end}) monthGridRange(DateTime month) {
+  final first = DateTime(month.year, month.month);
+  final last = DateTime(month.year, month.month + 1, 0);
+  return (
+    start: addCalendarDays(first, DateTime.monday - first.weekday),
+    end: addCalendarDays(last, DateTime.sunday - last.weekday),
+  );
+}

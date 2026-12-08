@@ -36,4 +36,13 @@ void main() {
     expect(templateWindow(anchor, after), TemplateWindow.after);
     expect(templateSequenceIndex(anchor, after), isNull);
   });
+
+  test('a month grid covers whole weeks', () {
+    final december = monthGridRange(DateTime(2026, 12, 8));
+    expect(december.start, DateTime(2026, 11, 30));
+    expect(december.end, DateTime(2027, 1, 3));
+    final february = monthGridRange(DateTime(2027, 2));
+    expect(february.start, DateTime(2027, 2, 1));
+    expect(february.end, DateTime(2027, 2, 28));
+  });
 }
