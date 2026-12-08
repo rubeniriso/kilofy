@@ -32,7 +32,7 @@ class RestCopy {
   const RestCopy({
     required this.title,
     required this.body,
-    required this.warningTitle,
+    required this.warningTemplate,
     required this.endTitle,
     required this.subtract,
     required this.add,
@@ -46,7 +46,13 @@ class RestCopy {
 
   /// What comes next, e.g. "Up next: Bench press, set 3".
   final String body;
-  final String warningTitle;
+
+  /// Title of a heads-up before the end, with `{s}` for the seconds left.
+  final String warningTemplate;
+
+  /// Title of the heads-up [seconds] before the end.
+  String warningTitle(int seconds) =>
+      warningTemplate.replaceAll('{s}', '$seconds');
   final String endTitle;
   final String subtract;
   final String add;
@@ -59,7 +65,7 @@ class RestCopy {
       other is RestCopy &&
       other.title == title &&
       other.body == body &&
-      other.warningTitle == warningTitle &&
+      other.warningTemplate == warningTemplate &&
       other.endTitle == endTitle &&
       other.subtract == subtract &&
       other.add == add &&
@@ -71,7 +77,7 @@ class RestCopy {
   int get hashCode => Object.hash(
     title,
     body,
-    warningTitle,
+    warningTemplate,
     endTitle,
     subtract,
     add,

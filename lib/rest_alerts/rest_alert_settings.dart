@@ -5,6 +5,17 @@ import 'package:flutter/foundation.dart';
 class RestAlertSettings extends ChangeNotifier {
   var _sound = true;
   var _vibration = true;
+  final _warnings = <int>{5};
+
+  /// Seconds before the end of a rest that each get a short heads-up.
+  Set<int> get warnings => Set.unmodifiable(_warnings);
+
+  void setWarning(int seconds, bool on) {
+    final changed = on ? _warnings.add(seconds) : _warnings.remove(seconds);
+    if (changed) {
+      notifyListeners();
+    }
+  }
 
   bool get sound => _sound;
   bool get vibration => _vibration;

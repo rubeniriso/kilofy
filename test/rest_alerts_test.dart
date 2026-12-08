@@ -32,9 +32,30 @@ void main() {
         RestAlertTime(
           RestAlertKind.warning,
           t0.add(const Duration(seconds: 85)),
+          secondsLeft: 5,
         ),
         RestAlertTime(RestAlertKind.end, endsAt),
       ]);
+    });
+
+    test('can warn several times, earliest first', () {
+      final endsAt = t0.add(const Duration(seconds: 45));
+      expect(
+        restAlertSchedule(endsAt: endsAt, now: t0, warnings: {5, 60, 30}),
+        [
+          RestAlertTime(
+            RestAlertKind.warning,
+            t0.add(const Duration(seconds: 15)),
+            secondsLeft: 30,
+          ),
+          RestAlertTime(
+            RestAlertKind.warning,
+            t0.add(const Duration(seconds: 40)),
+            secondsLeft: 5,
+          ),
+          RestAlertTime(RestAlertKind.end, endsAt),
+        ],
+      );
     });
 
     test('drops the warning when less than 5 s are left', () {
@@ -127,7 +148,8 @@ void main() {
     );
     expect(copy.title, 'Descanso · Sentadilla');
     expect(copy.body, 'Última serie');
-    expect(copy.warningTitle, 'El descanso acaba en 5 s');
+    expect(copy.warningTitle(5), 'El descanso acaba en 5 s');
+    expect(copy.warningTitle(30), 'El descanso acaba en 30 s');
     expect(copy.skip, 'Saltar');
     expect(copy.add, '+10 s');
   });
