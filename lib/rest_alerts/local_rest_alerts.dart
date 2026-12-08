@@ -20,7 +20,7 @@ const _restId = 4100;
 int _warningId(int secondsLeft) => 4101 + secondsLeft;
 
 const _timerChannelId = 'rest_timer';
-const _icon = 'ic_stat_rest';
+const _icon = 'ic_stat_kilo';
 
 /// Runs in a background isolate when a notification button is pressed while
 /// the app is not in front. It hands the button to the app's main isolate.
