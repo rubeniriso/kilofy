@@ -14,16 +14,112 @@ class ActivityCalendar extends ConsumerStatefulWidget {
   ConsumerState<ActivityCalendar> createState() => _ActivityCalendarState();
 }
 
+/// Months reachable before and after the current one.
+const _monthsBack = 120;
+const _monthsAhead = 24;
+
 class _ActivityCalendarState extends ConsumerState<ActivityCalendar> {
+  final _pages = PageController(initialPage: _monthsBack);
+  late final DateTime _thisMonth;
+  int _page = _monthsBack;
   DateTime? _selected;
 
   @override
+  void initState() {
+    super.initState();
+    final now = ref.read(clockProvider)();
+    _thisMonth = DateTime(now.year, now.month);
+  }
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  DateTime _monthAt(int page) =>
+      DateTime(_thisMonth.year, _thisMonth.month + page - _monthsBack);
+
+  void _goTo(int page) {
+    _pages.animateToPage(
+      page,
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOut,
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final days = ref.watch(activityCalendarProvider(widget.routineId));
+    final theme = Theme.of(context);
+    final s = context.s;
+    final month = _monthAt(_page);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              IconButton(
+                key: const Key('calendar-previous-month'),
+                tooltip: s.text('Previous month'),
+                onPressed: _page > 0 ? () => _goTo(_page - 1) : null,
+                icon: const Icon(Icons.keyboard_arrow_up),
+              ),
+              Expanded(
+                child: Text(
+                  s.monthYear(month),
+                  key: const Key('calendar-month'),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleMedium,
+                ),
+              ),
+              if (_page != _monthsBack)
+                TextButton(
+                  key: const Key('calendar-today'),
+                  onPressed: () => _goTo(_monthsBack),
+                  child: Text(s.text('Today')),
+                ),
+              IconButton(
+                key: const Key('calendar-next-month'),
+                tooltip: s.text('Next month'),
+                onPressed: _page < _monthsBack + _monthsAhead
+                    ? () => _goTo(_page + 1)
+                    : null,
+                icon: const Icon(Icons.keyboard_arrow_down),
+              ),
+            ],
+          ),
+          Expanded(
+            child: PageView.builder(
+              key: const Key('calendar-months'),
+              controller: _pages,
+              scrollDirection: Axis.vertical,
+              itemCount: _monthsBack + _monthsAhead + 1,
+              onPageChanged: (page) => setState(() => _page = page),
+              itemBuilder: (context, page) => _month(context, _monthAt(page)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _month(BuildContext context, DateTime month) {
+    final days = ref.watch(
+      activityMonthProvider((
+        routineId: widget.routineId,
+        year: month.year,
+        month: month.month,
+      )),
+    );
     return DatabaseView(
       value: days,
       builder: (context, items) {
-        final selected = _selectedDay(items);
+        final inMonth = [
+          for (final day in items)
+            if (day.date.month == month.month) day,
+        ];
+        final selected = _selectedDay(inMonth);
         final weeks = <List<ActivityDay>>[];
         for (var index = 0; index < items.length; index += 7) {
           final end = index + 7 > items.length ? items.length : index + 7;
@@ -31,8 +127,10 @@ class _ActivityCalendarState extends ConsumerState<ActivityCalendar> {
         }
         final theme = Theme.of(context);
         final s = context.s;
+        // The month pages scroll vertically, so the month itself does not.
         return ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          padding: EdgeInsets.zero,
+          physics: const NeverScrollableScrollPhysics(),
           children: [
             Text(
               selected == null
@@ -54,13 +152,17 @@ class _ActivityCalendarState extends ConsumerState<ActivityCalendar> {
               ],
             ),
             const SizedBox(height: 4),
-            for (final week in weeks.reversed)
+            for (final week in weeks)
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Row(
                   children: [
                     for (final day in week)
-                      Expanded(child: _cell(context, day, selected)),
+                      Expanded(
+                        child: day.date.month == month.month
+                            ? _cell(context, day, selected)
+                            : const SizedBox.shrink(),
+                      ),
                   ],
                 ),
               ),
@@ -87,7 +189,7 @@ class _ActivityCalendarState extends ConsumerState<ActivityCalendar> {
         return day;
       }
     }
-    return days.last;
+    return null;
   }
 
   String _caption(AppStrings s, ActivityDay day) {
@@ -111,6 +213,9 @@ class _ActivityCalendarState extends ConsumerState<ActivityCalendar> {
     final scheme = Theme.of(context).colorScheme;
     final isSelected = selected != null && selected.date == day.date;
     final showsPlan = day.showsPlan;
+    final labelStyle = Theme.of(context).textTheme.labelSmall?.copyWith(
+      color: day.logged ? scheme.onPrimary : scheme.onSurfaceVariant,
+    );
     return Padding(
       padding: const EdgeInsets.all(2),
       child: Material(
@@ -128,27 +233,26 @@ class _ActivityCalendarState extends ConsumerState<ActivityCalendar> {
           onTap: () => setState(() => _selected = day.date),
           borderRadius: BorderRadius.circular(4),
           child: SizedBox(
-            height: showsPlan ? 28 : 18,
-            child: showsPlan
-                ? Center(
-                    child: Text(
-                      patternCalendarLabel(
-                        isRest: day.planRest,
-                        needsWorkout: day.planNeedsWorkout,
-                        workoutName: day.planName == null
-                            ? null
-                            : context.s.workoutName(day.planName!),
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.clip,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: day.logged
-                            ? scheme.onPrimary
-                            : scheme.onSurfaceVariant,
-                      ),
+            height: showsPlan ? 40 : 28,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text('${day.date.day}', style: labelStyle),
+                if (showsPlan)
+                  Text(
+                    patternCalendarLabel(
+                      isRest: day.planRest,
+                      needsWorkout: day.planNeedsWorkout,
+                      workoutName: day.planName == null
+                          ? null
+                          : context.s.workoutName(day.planName!),
                     ),
-                  )
-                : null,
+                    maxLines: 1,
+                    overflow: TextOverflow.clip,
+                    style: labelStyle?.copyWith(fontSize: 10),
+                  ),
+              ],
+            ),
           ),
         ),
       ),

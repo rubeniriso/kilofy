@@ -126,6 +126,20 @@ final activityCalendarProvider = FutureProvider.family<List<ActivityDay>, int>((
   return repository.activityDays(id, ref.watch(clockProvider)());
 });
 
+final activityMonthProvider =
+    FutureProvider.family<
+      List<ActivityDay>,
+      ({int routineId, int year, int month})
+    >((ref, key) async {
+      ref.watch(dataRevisionProvider);
+      final repository = await ref.watch(repositoryProvider.future);
+      return repository.activityMonth(
+        key.routineId,
+        DateTime(key.year, key.month),
+        ref.watch(clockProvider)(),
+      );
+    });
+
 final dayProvider =
     FutureProvider.family<TodayView, ({int routineId, String iso})>((
       ref,

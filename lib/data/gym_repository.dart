@@ -3171,11 +3171,33 @@ class GymRepository {
     );
   }
 
-  Future<List<ActivityDay>> activityDays(int routineId, DateTime now) async {
+  Future<List<ActivityDay>> activityDays(int routineId, DateTime now) {
     final today = dateOnly(now);
     final thisMonday = addCalendarDays(today, DateTime.monday - today.weekday);
-    final start = addCalendarDays(thisMonday, -11 * 7);
-    final end = addCalendarDays(thisMonday, 6);
+    return _activityRange(
+      routineId,
+      today,
+      addCalendarDays(thisMonday, -11 * 7),
+      addCalendarDays(thisMonday, 6),
+    );
+  }
+
+  /// Whole weeks (Monday to Sunday) that cover the month of [month].
+  Future<List<ActivityDay>> activityMonth(
+    int routineId,
+    DateTime month,
+    DateTime now,
+  ) {
+    final range = monthGridRange(month);
+    return _activityRange(routineId, dateOnly(now), range.start, range.end);
+  }
+
+  Future<List<ActivityDay>> _activityRange(
+    int routineId,
+    DateTime today,
+    DateTime start,
+    DateTime end,
+  ) async {
     final rows = await _db
         .customSelect(
           '''
