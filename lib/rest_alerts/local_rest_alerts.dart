@@ -15,7 +15,9 @@ const _portName = 'kilo_rest_actions';
 /// The countdown and the end alert share this id, so the end alert replaces
 /// the countdown when the rest runs out.
 const _restId = 4100;
-const _warningId = 4101;
+
+/// Each heads-up gets its own id, so they do not replace each other.
+int _warningId(int secondsLeft) => 4101 + secondsLeft;
 
 const _timerChannelId = 'rest_timer';
 const _icon = 'ic_stat_rest';
@@ -85,8 +87,7 @@ class LocalRestAlerts implements RestAlerts {
     }
     final copy = rest.copy;
     final now = DateTime.now();
-    await _plugin.cancel(id: _restId);
-    await _plugin.cancel(id: _warningId);
+    await _cancelAll();
     await _plugin.show(
       id: _restId,
       title: copy.title,
@@ -127,12 +128,17 @@ class LocalRestAlerts implements RestAlerts {
         ),
       ),
     );
-    for (final alert in restAlertSchedule(endsAt: rest.endsAt, now: now)) {
+    final schedule = restAlertSchedule(
+      endsAt: rest.endsAt,
+      now: now,
+      warnings: settings.warnings,
+    );
+    for (final alert in schedule) {
       final warning = alert.kind == RestAlertKind.warning;
       await _plugin.zonedSchedule(
-        id: warning ? _warningId : _restId,
+        id: warning ? _warningId(alert.secondsLeft) : _restId,
         scheduledDate: tz.TZDateTime.from(alert.at, tz.UTC),
-        title: warning ? copy.warningTitle : copy.endTitle,
+        title: warning ? copy.warningTitle(alert.secondsLeft) : copy.endTitle,
         body: copy.body,
         androidScheduleMode: _exact
             ? AndroidScheduleMode.exactAllowWhileIdle
@@ -182,8 +188,14 @@ class LocalRestAlerts implements RestAlerts {
     if (_ready == null) {
       return;
     }
+    await _cancelAll();
+  }
+
+  Future<void> _cancelAll() async {
     await _plugin.cancel(id: _restId);
-    await _plugin.cancel(id: _warningId);
+    for (final seconds in restWarningChoices) {
+      await _plugin.cancel(id: _warningId(seconds));
+    }
   }
 }
 

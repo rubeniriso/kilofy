@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/rest_alerts/local_rest_alerts.dart';
+import 'package:gym_app/rest_alerts/rest_alert_schedule.dart';
 import 'package:gym_app/rest_alerts/rest_alert_settings.dart';
 import 'package:gym_app/rest_alerts/rest_alerts.dart';
 
@@ -21,7 +22,7 @@ RestCopy restCopy(AppStrings s, {required String exercise, String? upNext}) {
   return RestCopy(
     title: '${s.text('Rest')} · $exercise',
     body: upNext ?? s.text('Last set'),
-    warningTitle: s.text('Rest ends in 5 s'),
+    warningTemplate: s.text('Rest ends in {s} s'),
     endTitle: s.text('Rest is over'),
     subtract: '−$restNotificationStep s',
     add: '+$restNotificationStep s',
@@ -57,6 +58,26 @@ class RestAlertSettingsTiles extends ConsumerWidget {
             title: Text(s.text('Vibration')),
             value: settings.vibration,
             onChanged: settings.setVibration,
+          ),
+          ListTile(
+            leading: const Icon(Icons.notifications_active_outlined),
+            title: Text(s.text('Heads-up before the end')),
+            subtitle: Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final seconds in restWarningChoices)
+                    FilterChip(
+                      key: Key('rest-warning-$seconds'),
+                      label: Text('$seconds s'),
+                      selected: settings.warnings.contains(seconds),
+                      onSelected: (on) => settings.setWarning(seconds, on),
+                    ),
+                ],
+              ),
+            ),
           ),
         ],
       ),
