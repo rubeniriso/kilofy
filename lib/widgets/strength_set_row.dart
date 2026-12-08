@@ -298,7 +298,8 @@ class SetPill extends StatelessWidget {
 
 typedef EditedSet = ({double weightKg, int reps, double? rpe});
 
-/// Edits one set. With [askRpe] the dialog also takes the set's RPE.
+/// Edits one set in a sheet from the bottom. With [askRpe] it also takes
+/// the set's RPE.
 Future<EditedSet?> editStrengthSet(
   BuildContext context, {
   required double weightKg,
@@ -307,9 +308,12 @@ Future<EditedSet?> editStrengthSet(
   double? rpe,
   bool askRpe = false,
 }) {
-  return showDialog<EditedSet>(
+  return showModalBottomSheet<EditedSet>(
     context: context,
-    builder: (context) => _EditSetDialog(
+    isScrollControlled: true,
+    showDragHandle: true,
+    useSafeArea: true,
+    builder: (context) => _EditSetSheet(
       weightKg: weightKg,
       reps: reps,
       title: title,
@@ -319,8 +323,11 @@ Future<EditedSet?> editStrengthSet(
   );
 }
 
-class _EditSetDialog extends StatefulWidget {
-  const _EditSetDialog({
+/// Kilograms the − and + buttons of the weight move.
+const _weightStep = 2.5;
+
+class _EditSetSheet extends StatefulWidget {
+  const _EditSetSheet({
     required this.weightKg,
     required this.reps,
     required this.title,
@@ -335,10 +342,10 @@ class _EditSetDialog extends StatefulWidget {
   final bool askRpe;
 
   @override
-  State<_EditSetDialog> createState() => _EditSetDialogState();
+  State<_EditSetSheet> createState() => _EditSetSheetState();
 }
 
-class _EditSetDialogState extends State<_EditSetDialog> {
+class _EditSetSheetState extends State<_EditSetSheet> {
   late final TextEditingController _weight;
   late final TextEditingController _reps;
   late final TextEditingController _rpe;
@@ -360,6 +367,24 @@ class _EditSetDialogState extends State<_EditSetDialog> {
     _reps.dispose();
     _rpe.dispose();
     super.dispose();
+  }
+
+  void _stepWeight(int sign) {
+    final now = tryParseKg(_weight.text) ?? widget.weightKg;
+    final next = now + sign * _weightStep;
+    setState(() {
+      _weight.text = formatKg(next < 0 ? 0 : next);
+      _error = null;
+    });
+  }
+
+  void _stepReps(int sign) {
+    final now = int.tryParse(_reps.text.trim()) ?? widget.reps;
+    final next = now + sign;
+    setState(() {
+      _reps.text = '${next < 0 ? 0 : next}';
+      _error = null;
+    });
   }
 
   void _submit() {
@@ -386,64 +411,119 @@ class _EditSetDialogState extends State<_EditSetDialog> {
     ));
   }
 
+  Widget _stepper({
+    required String key,
+    required int sign,
+    required VoidCallback onPressed,
+  }) {
+    return IconButton.filledTonal(
+      key: Key('edit-set-$key-${sign < 0 ? 'minus' : 'plus'}'),
+      onPressed: onPressed,
+      icon: Icon(sign < 0 ? Icons.remove : Icons.add),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = context.s;
-    return AlertDialog(
-      title: Text(s.text(widget.title)),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TextField(
-            controller: _weight,
-            autofocus: true,
-            decoration: InputDecoration(
-              labelText: s.text('Weight (kg)'),
-              errorText: _error == null ? null : s.text(_error!),
-              border: const OutlineInputBorder(),
-            ),
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
-            ],
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _reps,
-            decoration: InputDecoration(
-              labelText: s.text('Reps'),
-              border: const OutlineInputBorder(),
-            ),
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          ),
-          if (widget.askRpe) ...[
-            const SizedBox(height: 12),
-            TextField(
-              key: const Key('edit-set-rpe'),
-              controller: _rpe,
-              decoration: InputDecoration(
-                labelText: 'RPE',
-                helperText: s.text('Optional, 1 to 10'),
-                border: const OutlineInputBorder(),
-              ),
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+    final theme = Theme.of(context);
+    final bigNumber = theme.textTheme.headlineSmall?.copyWith(
+      fontWeight: FontWeight.w600,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(s.text(widget.title), style: theme.textTheme.titleLarge),
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                _stepper(
+                  key: 'weight',
+                  sign: -1,
+                  onPressed: () => _stepWeight(-1),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextField(
+                    controller: _weight,
+                    textAlign: TextAlign.center,
+                    style: bigNumber,
+                    decoration: InputDecoration(
+                      labelText: s.text('Weight (kg)'),
+                      errorText: _error == null ? null : s.text(_error!),
+                      border: const OutlineInputBorder(),
+                    ),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                _stepper(
+                  key: 'weight',
+                  sign: 1,
+                  onPressed: () => _stepWeight(1),
+                ),
               ],
             ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                _stepper(key: 'reps', sign: -1, onPressed: () => _stepReps(-1)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextField(
+                    controller: _reps,
+                    textAlign: TextAlign.center,
+                    style: bigNumber,
+                    decoration: InputDecoration(
+                      labelText: s.text('Reps'),
+                      border: const OutlineInputBorder(),
+                    ),
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                _stepper(key: 'reps', sign: 1, onPressed: () => _stepReps(1)),
+              ],
+            ),
+            if (widget.askRpe) ...[
+              const SizedBox(height: 16),
+              TextField(
+                key: const Key('edit-set-rpe'),
+                controller: _rpe,
+                decoration: InputDecoration(
+                  labelText: 'RPE',
+                  helperText: s.text('Optional, 1 to 10'),
+                  border: const OutlineInputBorder(),
+                ),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                ],
+              ),
+            ],
+            const SizedBox(height: 24),
+            FilledButton(
+              key: const Key('edit-set-save'),
+              onPressed: _submit,
+              child: Text(s.text('Save')),
+            ),
           ],
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(s.text('Cancel')),
         ),
-        TextButton(onPressed: _submit, child: Text(s.text('Save'))),
-      ],
+      ),
     );
   }
 }
