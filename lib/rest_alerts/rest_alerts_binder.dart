@@ -8,8 +8,8 @@ import 'package:gym_app/rest_alerts/rest_alert_providers.dart';
 import 'package:gym_app/rest_alerts/rest_alerts.dart';
 import 'package:gym_app/widgets/strength_set_row.dart';
 
-/// Mirrors the autopilot rest in the notification shade and sends the
-/// notification's −/+/skip buttons back to the autopilot.
+/// Mirrors Train mode in the notification shade, during sets and rests, and
+/// sends the notification's −/+/skip buttons back to it.
 ///
 /// It sits above every route, so it keeps working while the lifter browses
 /// the app or has it in the background.
@@ -54,17 +54,34 @@ class _RestAlertsBinderState extends ConsumerState<RestAlertsBinder> {
   }
 
   RestSnapshot? _snapshot(AutopilotSession? session) {
-    final endsAt = session?.restEndsAt;
-    if (session == null || endsAt == null) {
+    if (session == null) {
       return null;
     }
     final s = context.s;
+    final endsAt = session.restEndsAt;
+    if (endsAt == null) {
+      final step = session.current;
+      final finished = session.phase == AutopilotPhase.finished;
+      return RestSnapshot(
+        endsAt: null,
+        copy: setCopy(
+          s,
+          title: finished
+              ? s.workoutName(session.form.workoutName)
+              : '${s.exerciseName(step.exercise)} · '
+                    '${s.plannedSetOf(warmup: step.warmup, number: step.number, total: step.workCount)}',
+          body: finished
+              ? s.text('Done')
+              : strengthSetLabel(step.displayKg, step.displayReps),
+        ),
+      );
+    }
     final upcoming = session.upcoming;
     return RestSnapshot(
       endsAt: endsAt,
       copy: restCopy(
         s,
-        exercise: s.exerciseName(session.current.exercise),
+        endsAt: endsAt,
         upNext: upcoming == null
             ? null
             : '${s.text('Up next')}: ${s.upNext(s.exerciseName(upcoming.exercise), upcoming.setIndex + 1, strengthSetLabel(upcoming.displayKg, upcoming.displayReps))}',

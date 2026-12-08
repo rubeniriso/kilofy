@@ -12,8 +12,11 @@ import 'package:timezone/timezone.dart' as tz;
 
 const _portName = 'kilo_rest_actions';
 
-/// The countdown and the end alert share this id, so the end alert replaces
-/// the countdown when the rest runs out.
+/// The notification that stays while Train mode runs: the set being done or
+/// the rest countdown.
+const _ongoingId = 4099;
+
+/// The sound at the end of a rest.
 const _restId = 4100;
 
 /// Each heads-up gets its own id, so they do not replace each other.
@@ -21,6 +24,10 @@ int _warningId(int secondsLeft) => 4101 + secondsLeft;
 
 const _timerChannelId = 'rest_timer';
 const _icon = 'ic_stat_kilo';
+
+/// The app logo, shown large in the notification.
+const _logo = 'notification_logo';
+const _brandColor = Color(0xFF1E6FD9);
 
 /// Runs in a background isolate when a notification button is pressed while
 /// the app is not in front. It hands the button to the app's main isolate.
@@ -87,9 +94,9 @@ class LocalRestAlerts implements RestAlerts {
     }
     final copy = rest.copy;
     final now = DateTime.now();
-    await _cancelAll();
+    final endsAt = rest.endsAt;
     await _plugin.show(
-      id: _restId,
+      id: _ongoingId,
       title: copy.title,
       body: copy.body,
       notificationDetails: NotificationDetails(
@@ -104,32 +111,47 @@ class LocalRestAlerts implements RestAlerts {
           ongoing: true,
           autoCancel: false,
           onlyAlertOnce: true,
-          requestPromotedOngoing: true,
-          category: AndroidNotificationCategory.stopwatch,
+          // The media layout is the large one, like a music player: the
+          // logo as artwork, a big title and the buttons.
+          styleInformation: const MediaStyleInformation(),
+          largeIcon: const DrawableResourceAndroidBitmap(_logo),
+          color: _brandColor,
+          category: endsAt == null
+              ? AndroidNotificationCategory.workout
+              : AndroidNotificationCategory.stopwatch,
           visibility: NotificationVisibility.public,
-          showWhen: true,
-          when: rest.endsAt.millisecondsSinceEpoch,
-          usesChronometer: true,
-          chronometerCountDown: true,
-          timeoutAfter: rest.endsAt.difference(now).inMilliseconds + 1000,
-          actions: [
-            AndroidNotificationAction(
-              RestAction.subtract.id,
-              copy.subtract,
-              cancelNotification: false,
-            ),
-            AndroidNotificationAction(
-              RestAction.add.id,
-              copy.add,
-              cancelNotification: false,
-            ),
-            AndroidNotificationAction(RestAction.skip.id, copy.skip),
-          ],
+          showWhen: endsAt != null,
+          when: endsAt?.millisecondsSinceEpoch,
+          usesChronometer: endsAt != null,
+          chronometerCountDown: endsAt != null,
+          actions: endsAt == null
+              ? const []
+              : [
+                  AndroidNotificationAction(
+                    RestAction.subtract.id,
+                    copy.subtract,
+                    cancelNotification: false,
+                  ),
+                  AndroidNotificationAction(
+                    RestAction.add.id,
+                    copy.add,
+                    cancelNotification: false,
+                  ),
+                  AndroidNotificationAction(
+                    RestAction.skip.id,
+                    copy.skip,
+                    cancelNotification: false,
+                  ),
+                ],
         ),
       ),
     );
+    if (endsAt == null) {
+      return;
+    }
+    await cancelAlerts();
     final schedule = restAlertSchedule(
-      endsAt: rest.endsAt,
+      endsAt: endsAt,
       now: now,
       warnings: settings.warnings,
     );
@@ -188,10 +210,15 @@ class LocalRestAlerts implements RestAlerts {
     if (_ready == null) {
       return;
     }
-    await _cancelAll();
+    await _plugin.cancel(id: _ongoingId);
+    await cancelAlerts();
   }
 
-  Future<void> _cancelAll() async {
+  @override
+  Future<void> cancelAlerts() async {
+    if (_ready == null) {
+      return;
+    }
     await _plugin.cancel(id: _restId);
     for (final seconds in restWarningChoices) {
       await _plugin.cancel(id: _warningId(seconds));

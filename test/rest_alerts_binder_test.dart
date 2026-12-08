@@ -22,6 +22,11 @@ class _FakeAlerts implements RestAlerts {
     shown.add(rest);
   }
 
+  var alertCancels = 0;
+
+  @override
+  Future<void> cancelAlerts() async => alertCancels++;
+
   @override
   Future<void> cancel() async => cancels++;
 }
@@ -49,12 +54,18 @@ void main() {
     expect(alerts.shown, isEmpty);
     await tester.tap(find.byKey(const Key('autopilot-start')));
     await tester.pump();
+    // The set being done shows too.
+    expect(alerts.shown, hasLength(1));
+    expect(alerts.shown.single.endsAt, isNull);
+    expect(alerts.shown.single.copy.title, 'Squat · Set 1 of 5');
+    expect(alerts.shown.single.copy.body, '20 kg × 5');
+    alerts.shown.clear();
 
     await tester.tap(find.text('Next'));
     await tester.pump();
     expect(alerts.shown, hasLength(1));
     final first = alerts.shown.single;
-    expect(first.copy.title, 'Rest · Squat');
+    expect(first.copy.title, startsWith('Rest until '));
     expect(first.copy.body, startsWith('Up next: Squat · set 2'));
 
     // Ticking the countdown does not reschedule anything.
@@ -66,7 +77,7 @@ void main() {
     await _tick(tester);
     expect(find.text('of 1:40'), findsOneWidget);
     expect(
-      alerts.shown.last.endsAt.difference(first.endsAt),
+      alerts.shown.last.endsAt!.difference(first.endsAt!),
       const Duration(seconds: 10),
     );
 
@@ -79,14 +90,15 @@ void main() {
     await tester.tap(find.byKey(const Key('rest-minus-30')));
     await tester.pump();
     expect(
-      first.endsAt.difference(alerts.shown.last.endsAt),
+      first.endsAt!.difference(alerts.shown.last.endsAt!),
       const Duration(seconds: 30),
     );
 
     alerts.buttons.add(RestAction.skip);
     await _tick(tester);
     expect(find.text('Set 2 of 5'), findsOneWidget);
-    expect(alerts.cancels, 1);
+    expect(alerts.alertCancels, 1);
+    expect(alerts.shown.last.endsAt, isNull);
 
     await tester.tap(find.byKey(const Key('autopilot-end')));
     await tester.pumpAndSettle();

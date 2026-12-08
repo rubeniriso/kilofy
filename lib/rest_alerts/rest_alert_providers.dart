@@ -16,12 +16,25 @@ final restAlertSettingsProvider = Provider<RestAlertSettings>((ref) {
 /// version that does nothing.
 final restAlertsProvider = Provider<RestAlerts>((ref) => platformRestAlerts());
 
-/// Text for the rest notification. [exercise] is the set that was just done
-/// and [upNext] the line about what comes next, if anything.
-RestCopy restCopy(AppStrings s, {required String exercise, String? upNext}) {
-  return RestCopy(
-    title: '${s.text('Rest')} · $exercise',
+/// Text for the Train notification during a rest that ends at [endsAt].
+/// [upNext] is the line about what comes next, if anything.
+RestCopy restCopy(AppStrings s, {required DateTime endsAt, String? upNext}) {
+  return _copy(
+    s,
+    title: s.restUntil(endsAt),
     body: upNext ?? s.text('Last set'),
+  );
+}
+
+/// Text for the Train notification while a set is being done.
+RestCopy setCopy(AppStrings s, {required String title, required String body}) {
+  return _copy(s, title: title, body: body);
+}
+
+RestCopy _copy(AppStrings s, {required String title, required String body}) {
+  return RestCopy(
+    title: title,
+    body: body,
     warningTemplate: s.text('Rest ends in {s} s'),
     endTitle: s.text('Rest is over'),
     subtract: '−$restNotificationStep s',

@@ -334,6 +334,14 @@ class AppStrings {
       ? 'Hecha · $name · serie $set de $total'
       : 'Just done · $name · set $set of $total';
 
+  /// Title of the rest notification, e.g. "Rest until 16:42".
+  String restUntil(DateTime endsAt) {
+    final clock =
+        '${endsAt.hour.toString().padLeft(2, '0')}:'
+        '${endsAt.minute.toString().padLeft(2, '0')}';
+    return es ? 'Descanso hasta las $clock' : 'Rest until $clock';
+  }
+
   String upNext(String name, int set, String label) =>
       es ? '$name · serie $set · $label' : '$name · set $set · $label';
 

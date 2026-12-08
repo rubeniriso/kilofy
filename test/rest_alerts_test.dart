@@ -18,6 +18,11 @@ class _FakeAlerts implements RestAlerts {
     shown.add(rest);
   }
 
+  var alertCancels = 0;
+
+  @override
+  Future<void> cancelAlerts() async => alertCancels++;
+
   @override
   Future<void> cancel() async => cancels++;
 }
@@ -77,8 +82,16 @@ void main() {
     late RestAlertsSync sync;
     final copy = restCopy(
       const AppStrings(Locale('es')),
-      exercise: 'Press banca',
+      endsAt: t0,
       upNext: 'Press banca, serie 2',
+    );
+    final doing = RestSnapshot(
+      endsAt: null,
+      copy: setCopy(
+        const AppStrings(Locale('es')),
+        title: 'Press banca · Serie 2 de 5',
+        body: '60 kg × 5',
+      ),
     );
     RestSnapshot rest(int seconds) => RestSnapshot(
       endsAt: t0.add(Duration(seconds: seconds)),
@@ -106,17 +119,28 @@ void main() {
       ]);
     });
 
-    test('a skipped rest removes the notification', () async {
-      await sync.update(rest(90));
-      now = t0.add(const Duration(seconds: 30));
+    test('a set shows too, and stays until the workout ends', () async {
+      await sync.update(doing);
+      await sync.update(doing);
+      expect(alerts.shown, [doing]);
       await sync.update(null);
       expect(alerts.cancels, 1);
+    });
+
+    test('a skipped rest drops its alerts and shows the next set', () async {
+      await sync.update(rest(90));
+      now = t0.add(const Duration(seconds: 30));
+      await sync.update(doing);
+      expect(alerts.alertCancels, 1);
+      expect(alerts.cancels, 0);
+      expect(alerts.shown.last, doing);
     });
 
     test('a rest that runs out keeps its end alert', () async {
       await sync.update(rest(90));
       now = t0.add(const Duration(seconds: 90));
-      await sync.update(null);
+      await sync.update(doing);
+      expect(alerts.alertCancels, 0);
       expect(alerts.cancels, 0);
     });
 
@@ -144,9 +168,9 @@ void main() {
   test('notification copy is localized', () {
     final copy = restCopy(
       const AppStrings(Locale('es')),
-      exercise: 'Sentadilla',
+      endsAt: DateTime(2026, 12, 8, 16, 5),
     );
-    expect(copy.title, 'Descanso · Sentadilla');
+    expect(copy.title, 'Descanso hasta las 16:05');
     expect(copy.body, 'Última serie');
     expect(copy.warningTitle(5), 'El descanso acaba en 5 s');
     expect(copy.warningTitle(30), 'El descanso acaba en 30 s');
