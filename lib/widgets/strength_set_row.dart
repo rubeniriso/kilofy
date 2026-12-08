@@ -297,12 +297,13 @@ class SetPill extends StatelessWidget {
 }
 
 /// What the set editor returns. [applyToFollowing] asks to give the same
-/// weight to the sets after this one.
+/// weight to the sets after this one. [deleted] asks to remove the set.
 typedef EditedSet = ({
   double weightKg,
   int reps,
   double? rpe,
   bool applyToFollowing,
+  bool deleted,
 });
 
 /// Edits one set in a sheet from the bottom. With [askRpe] it also takes
@@ -315,6 +316,7 @@ Future<EditedSet?> editStrengthSet(
   double? rpe,
   bool askRpe = false,
   int following = 0,
+  bool canDelete = false,
 }) {
   return showModalBottomSheet<EditedSet>(
     context: context,
@@ -328,6 +330,7 @@ Future<EditedSet?> editStrengthSet(
       rpe: rpe,
       askRpe: askRpe,
       following: following,
+      canDelete: canDelete,
     ),
   );
 }
@@ -343,7 +346,11 @@ class _EditSetSheet extends StatefulWidget {
     this.rpe,
     this.askRpe = false,
     this.following = 0,
+    this.canDelete = false,
   });
+
+  /// Shows a bin button that removes the set, after asking.
+  final bool canDelete;
 
   final double weightKg;
   final int reps;
@@ -423,6 +430,39 @@ class _EditSetSheetState extends State<_EditSetSheet> {
       reps: reps,
       rpe: widget.askRpe ? rpe : widget.rpe,
       applyToFollowing: widget.following > 0 && _applyToFollowing,
+      deleted: false,
+    ));
+  }
+
+  Future<void> _delete() async {
+    final s = context.s;
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(s.text('Delete this set?')),
+        content: Text(s.text('It is removed from this session.')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(s.text('Cancel')),
+          ),
+          TextButton(
+            key: const Key('edit-set-delete-confirm'),
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(s.text('Delete')),
+          ),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) {
+      return;
+    }
+    Navigator.pop(context, (
+      weightKg: widget.weightKg,
+      reps: widget.reps,
+      rpe: widget.rpe,
+      applyToFollowing: false,
+      deleted: true,
     ));
   }
 
@@ -454,7 +494,24 @@ class _EditSetSheetState extends State<_EditSetSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(s.text(widget.title), style: theme.textTheme.titleLarge),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    s.text(widget.title),
+                    style: theme.textTheme.titleLarge,
+                  ),
+                ),
+                if (widget.canDelete)
+                  IconButton(
+                    key: const Key('edit-set-delete'),
+                    tooltip: s.text('Delete set'),
+                    onPressed: _delete,
+                    color: theme.colorScheme.error,
+                    icon: const Icon(Icons.delete_outline),
+                  ),
+              ],
+            ),
             const SizedBox(height: 20),
             Row(
               children: [
