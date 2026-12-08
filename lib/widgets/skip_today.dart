@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gym_app/domain/models.dart';
+import 'package:gym_app/domain/routine_kind.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/providers.dart';
+import 'package:gym_app/widgets/database_view.dart';
 
 /// Picks how many days to push the plan.
 class DayStepper extends StatelessWidget {
@@ -312,6 +314,51 @@ class PullNextWorkoutButton extends ConsumerWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Today's calendar options for a routine, for screens that show its plan:
+/// postpone or skip an open workout, bring the next one forward on a rest
+/// day, or undo a skip. Shows nothing when none applies.
+class TodayOptions extends ConsumerWidget {
+  const TodayOptions({super.key, required this.routineId});
+
+  final int routineId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final home = ref.watch(routineHomeProvider(routineId));
+    return DatabaseView(
+      value: home,
+      builder: (context, data) {
+        final today = data.today;
+        final Widget child;
+        if (data.kind == null || data.kind == RoutineKind.dynamicDay) {
+          return const SizedBox.shrink();
+        } else if (today is TodayWorkout && data.skippedToday) {
+          child = SkippedTodayBar(routineId: routineId, day: data.day);
+        } else if (today is TodayWorkout && !today.logged) {
+          child = CantTrainTodayButton(
+            routineId: routineId,
+            day: data.day,
+            next: data.nextWorkout,
+          );
+        } else if (today is TodayRest && data.nextWorkout != null) {
+          child = PullNextWorkoutButton(
+            routineId: routineId,
+            day: data.day,
+            next: data.nextWorkout!,
+          );
+        } else {
+          return const SizedBox.shrink();
+        }
+        return Padding(
+          key: const Key('today-options'),
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Align(alignment: Alignment.centerLeft, child: child),
+        );
+      },
     );
   }
 }

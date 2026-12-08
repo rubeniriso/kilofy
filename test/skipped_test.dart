@@ -184,8 +184,13 @@ void main() {
       final byDay = {for (final day in plan) formatIsoDate(day.date): day};
       expect(byDay['2026-11-06']!.workoutName, 'Workout B');
       expect(byDay['2026-11-08']!.workoutName, 'Workout A');
-      // The 12 weeks end two days later.
-      expect(plan, hasLength(84 + 2));
+      // The 12 weeks end two days later, shown as whole weeks.
+      expect(plan, hasLength(91));
+      expect(byDay['2026-11-02']!.workoutName, 'Workout A');
+      expect(
+        byDay[formatIsoDate(addCalendarDays(monday, 83))]!.isRest,
+        isFalse,
+      );
     });
 
     test('answering twice does nothing more', () async {

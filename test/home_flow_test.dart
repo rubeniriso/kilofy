@@ -194,6 +194,41 @@ void main() {
     expect(find.text('You skipped today.'), findsNothing);
   });
 
+  testWidgets('the plan tab can bring the next workout forward', (
+    tester,
+  ) async {
+    _usePhone(tester);
+    final database = await _seed();
+    await _pump(tester, database, DateTime(2026, 11, 3));
+
+    await tester.tap(find.byTooltip('Open menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'Routines'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('StrongLifts').hitTestable());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Plan'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('today-options')), findsOneWidget);
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('today-options')),
+        matching: find.byKey(const Key('pull-next-workout')),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('today-options')),
+        matching: find.byKey(const Key('cant-train-today')),
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('home says rest inside the plan and nothing after it', (
     tester,
   ) async {

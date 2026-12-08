@@ -471,6 +471,7 @@ class _PlanTab extends ConsumerWidget {
           key: const Key('plan-list'),
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
           children: [
+            TodayOptions(routineId: routine.id),
             if (routine.isTemplate) ...[
               Text(context.s.weekOneStarts(routine.anchorMonday!)),
               const SizedBox(height: 12),
@@ -1104,6 +1105,7 @@ class _PatternPlan extends ConsumerWidget {
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
           children: [
+            TodayOptions(routineId: routine.id),
             Text(s.text('Pattern'), style: theme.textTheme.titleMedium),
             const SizedBox(height: 4),
             Text(
