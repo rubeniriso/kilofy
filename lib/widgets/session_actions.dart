@@ -35,7 +35,7 @@ class SessionActions extends StatelessWidget {
           FilledButton.tonalIcon(
             onPressed: onAutopilot,
             icon: const Icon(Icons.play_arrow_rounded),
-            label: Text(s.text('Autopilot')),
+            label: Text(s.text('Train')),
           ),
         ],
       ],

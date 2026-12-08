@@ -240,7 +240,7 @@ String _title(AppStrings s, String location) {
     return s.text('Log session');
   }
   if (location == '/autopilot' || location.endsWith('/autopilot')) {
-    return s.text('Autopilot');
+    return s.text('Train');
   }
   if (location.contains('/days/')) {
     return s.text('Day');

@@ -40,7 +40,7 @@ class AutopilotFab extends ConsumerWidget {
     return FloatingActionButton.extended(
       key: const Key('autopilot-fab'),
       heroTag: 'autopilot-fab',
-      tooltip: s.text('Back to autopilot'),
+      tooltip: s.text('Back to training'),
       onPressed: () => context.push(session.path),
       icon: Icon(icon, key: Key('autopilot-fab-${session.phase.name}')),
       label: Text(
