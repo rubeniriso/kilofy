@@ -2,4 +2,4 @@
 <!-- The rest alert sounds and icon are only named from Dart, so keep them
      from resource shrinking. -->
 <resources xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@raw/rest_warning,@raw/rest_end,@drawable/ic_stat_kilo" />
+    tools:keep="@raw/rest_warning,@raw/rest_end,@drawable/ic_stat_kilo,@drawable/notification_logo" />

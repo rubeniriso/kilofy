@@ -41,10 +41,11 @@ class RestCopy {
     required this.alertChannel,
   });
 
-  /// Title of the countdown, e.g. "Rest · Bench press".
+  /// Title, e.g. "Rest until 16:42" during a rest or "Bench press · Set 2
+  /// of 5" during a set.
   final String title;
 
-  /// What comes next, e.g. "Up next: Bench press, set 3".
+  /// More detail, e.g. "Up next: Bench press, set 3" or "60 kg × 5".
   final String body;
 
   /// Title of a heads-up before the end, with `{s}` for the seconds left.
@@ -87,12 +88,15 @@ class RestCopy {
   );
 }
 
-/// A rest in progress.
+/// Where a workout in Train mode is: a rest that ends at [endsAt], or a set
+/// being done when [endsAt] is null.
 class RestSnapshot {
   const RestSnapshot({required this.endsAt, required this.copy});
 
-  final DateTime endsAt;
+  final DateTime? endsAt;
   final RestCopy copy;
+
+  bool get resting => endsAt != null;
 
   @override
   bool operator ==(Object other) =>
@@ -102,16 +106,21 @@ class RestSnapshot {
   int get hashCode => Object.hash(endsAt, copy);
 }
 
-/// Shows the rest countdown outside the app and plays its alerts, even with
-/// the app in the background or the screen locked.
+/// Shows the workout outside the app while Train mode runs: the set being
+/// done, or the rest countdown with its alerts, which sound even with the
+/// app in the background or the screen locked.
 abstract class RestAlerts {
   /// Buttons pressed on the notification.
   Stream<RestAction> get actions;
 
-  /// Shows or updates the countdown and (re)schedules its alerts.
+  /// Shows or updates the notification. For a rest it also (re)schedules
+  /// the alerts.
   Future<void> show(RestSnapshot rest, RestAlertSettings settings);
 
-  /// Removes the countdown and any pending alert.
+  /// Removes the alerts still to come, and leaves the notification.
+  Future<void> cancelAlerts();
+
+  /// Removes the notification and any pending alert.
   Future<void> cancel();
 }
 
@@ -125,17 +134,21 @@ class NoopRestAlerts implements RestAlerts {
   Future<void> show(RestSnapshot rest, RestAlertSettings settings) async {}
 
   @override
+  Future<void> cancelAlerts() async {}
+
+  @override
   Future<void> cancel() async {}
 }
 
 DateTime _now() => clock.now();
 
-/// Keeps [RestAlerts] in step with the rest state of the autopilot.
+/// Keeps [RestAlerts] in step with Train mode.
 ///
-/// Call [update] with the current rest (or null when not resting) every time
-/// it changes. A rest that runs out on its own keeps its end alert, so the
-/// sound is not cut. A rest that is skipped, and leaving the autopilot
-/// ([dispose]), remove everything.
+/// Call [update] with the current snapshot every time it changes, and with
+/// null once the workout ends. A rest that runs out on its own keeps its end
+/// alert, so the sound is not cut. A rest that is skipped loses the alerts
+/// still to come. Ending the workout ([update] with null, or [dispose])
+/// removes everything.
 class RestAlertsSync {
   RestAlertsSync(this.alerts, this.settings, {DateTime Function()? clock})
     : _clock = clock ?? _now {
@@ -147,6 +160,11 @@ class RestAlertsSync {
   final DateTime Function() _clock;
   RestSnapshot? _last;
 
+  bool _restAhead(RestSnapshot? rest) {
+    final endsAt = rest?.endsAt;
+    return endsAt != null && endsAt.isAfter(_clock());
+  }
+
   Future<void> update(RestSnapshot? rest) async {
     final last = _last;
     if (rest == null) {
@@ -154,25 +172,28 @@ class RestAlertsSync {
         return;
       }
       _last = null;
-      if (_clock().isBefore(last.endsAt)) {
-        await alerts.cancel();
-      }
+      await alerts.cancel();
       return;
     }
     if (rest == last) {
       return;
     }
-    _last = rest;
-    if (!rest.endsAt.isAfter(_clock())) {
+    if (rest.resting && !_restAhead(rest)) {
+      // A rest cut to zero: the next set comes right up.
       return;
+    }
+    _last = rest;
+    if (!rest.resting && _restAhead(last)) {
+      // The rest was skipped: its alerts must not sound.
+      await alerts.cancelAlerts();
     }
     await alerts.show(rest, settings);
   }
 
   void _onSettings() {
     final last = _last;
-    if (last != null && last.endsAt.isAfter(_clock())) {
-      unawaited(alerts.show(last, settings));
+    if (_restAhead(last)) {
+      unawaited(alerts.show(last!, settings));
     }
   }
 
