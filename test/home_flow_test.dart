@@ -166,6 +166,35 @@ void main() {
     expect(find.text('Log session'), findsOneWidget);
   });
 
+  testWidgets('a training day skips to the next workout with its own button', (
+    tester,
+  ) async {
+    _usePhone(tester);
+    final database = await _seed();
+    await _pump(tester, database, anchor);
+
+    await tester.tap(find.byKey(const Key('cant-train-today')));
+    await tester.pumpAndSettle();
+    expect(find.text('Skip to next workout'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text('Skip to next workout'),
+      ),
+      findsNothing,
+    );
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('pull-next-instead')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('pull-next-confirm')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    expect(find.text('Next workout moved to today.'), findsOneWidget);
+  });
+
   testWidgets('the routine summary can skip today', (tester) async {
     _usePhone(tester);
     final database = await _seed();
@@ -178,9 +207,9 @@ void main() {
     await tester.tap(find.text('StrongLifts').hitTestable());
     await tester.pumpAndSettle();
 
+    expect(find.byKey(const Key('pull-next-instead')), findsOneWidget);
     await tester.tap(find.byKey(const Key('cant-train-today')));
     await tester.pumpAndSettle();
-    expect(find.text('Skip to next workout'), findsOneWidget);
     await tester.tap(find.byKey(const Key('skip-today')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
