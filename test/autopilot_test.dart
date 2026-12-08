@@ -458,6 +458,38 @@ void main() {
     expect(tester.getTopLeft(bench).dy, lessThan(tester.getTopLeft(squat).dy));
   });
 
+  testWidgets('exercises can be dragged into another order before starting', (
+    tester,
+  ) async {
+    _usePhone(tester);
+    final database = await _seed(restSeconds: 90);
+    await _pump(tester, database, anchor);
+
+    await tester.tap(find.text('Train'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byKey(const Key('overview-drag-0'))),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    for (var step = 0; step < 12; step++) {
+      await gesture.moveBy(const Offset(0, 30));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('autopilot-start')));
+    await tester.pump();
+    expect(find.text('Bench Press'), findsOneWidget);
+    expect(find.text('Set 1 of 5'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('autopilot-end')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('swiping moves between sets', (tester) async {
     _usePhone(tester);
     final database = await _seed(restSeconds: 90);
