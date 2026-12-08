@@ -271,6 +271,10 @@ class AppStrings {
       : workoutName(next.workoutName!);
 
   /// "Next: Workout B · Thu 10".
+  /// Button that goes back to rest, e.g. "Rest +30 s".
+  String extraRest(int seconds) =>
+      es ? 'Descansar +$seconds s' : 'Rest +$seconds s';
+
   String nextWorkoutLine(MissedWorkout next) => es
       ? 'Siguiente: ${_nextName(next)} · ${shortDay(next.date)}'
       : 'Next: ${_nextName(next)} · ${shortDay(next.date)}';
@@ -586,7 +590,8 @@ const _es = <String, String>{
   'Edit log': 'Editar registro',
   'Train': 'Entrenar',
   'Autopilot': 'Autopilot',
-  'Runs on its own: logs each set and moves on when the rest ends.': 'Va solo: registra cada serie y pasa a la siguiente al acabar el descanso.',
+  'Runs on its own: logs each set as shown when you finish it.':
+      'Va solo: registra cada serie tal como está al terminarla.',
   'Day': 'Día',
   'Workout': 'Entrenamiento',
   'Progress': 'Progreso',
