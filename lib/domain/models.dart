@@ -639,6 +639,7 @@ class LoggedLift {
     this.targetReps,
     this.setWeights,
     this.setRpe,
+    this.setIndexes,
     this.warmupCount = 0,
     this.speedKmh,
     this.durationSeconds,
@@ -661,6 +662,10 @@ class LoggedLift {
 
   /// One RPE per set, when entered.
   final List<double?>? setRpe;
+
+  /// The place of each set in the session, as logged. Sets can be logged
+  /// out of order, so a set left open leaves a gap. Null means 0, 1, 2…
+  final List<int>? setIndexes;
 
   /// Rep target of the planned slot, so 4-rep and 8-rep logs stay apart.
   final int? targetReps;
