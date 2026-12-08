@@ -252,7 +252,7 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
             padding: const EdgeInsets.all(24),
             child: Text(
               s.text(
-                'Autopilot is for strength sets. Intervals stay on the log.',
+                'Train mode is for strength sets. Intervals stay on the log.',
               ),
               textAlign: TextAlign.center,
             ),
@@ -374,7 +374,7 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
           top: false,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-            child: switch (phase) {
+            child: _withAutopilotTick(session, switch (phase) {
               _ when session.viewIndex != null => FilledButton.tonalIcon(
                 key: const Key('autopilot-back-live'),
                 onPressed: _controller.backToLive,
@@ -418,9 +418,34 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
                   ),
                 ],
               ),
-            },
+            }),
           ),
         ),
+      ],
+    );
+  }
+
+  /// Puts the autopilot tick beside the main button while sets remain.
+  Widget _withAutopilotTick(AutopilotSession session, Widget button) {
+    if (session.phase == AutopilotPhase.finished) {
+      return button;
+    }
+    final s = context.s;
+    return Row(
+      children: [
+        Tooltip(
+          message: s.text(
+            'Runs on its own: logs each set and moves on when the rest ends.',
+          ),
+          child: FilterChip(
+            key: const Key('autopilot-toggle'),
+            label: Text(s.text('Autopilot')),
+            selected: session.autopilot,
+            onSelected: _controller.setAutopilot,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(child: button),
       ],
     );
   }

@@ -687,7 +687,7 @@ void main() {
     await repository.setRestSeconds(routine.id, 3);
     await _pump(tester, database, anchor);
 
-    await tester.tap(find.text('Autopilot'));
+    await tester.tap(find.text('Train'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.byKey(const Key('autopilot-start')));

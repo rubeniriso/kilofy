@@ -43,7 +43,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Autopilot'));
+    await tester.tap(find.text('Train'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(alerts.shown, isEmpty);

@@ -90,6 +90,10 @@ class AutopilotSession {
   final int? routineId;
   final List<AutopilotStep> steps;
   var index = 0;
+
+  /// Runs on its own: each set is logged as shown when the lifter finishes
+  /// it, and the next set starts when the rest runs out.
+  var autopilot = false;
   AutopilotPhase phase;
 
   /// Error from the last save, shown under the set.
@@ -198,6 +202,9 @@ void renumberSteps(List<AutopilotStep> steps) {
 class AutopilotController extends Notifier<AutopilotSession?> {
   Timer? _ticker;
 
+  /// The last autopilot choice, kept for the next workout of this run.
+  var _autopilot = false;
+
   @override
   AutopilotSession? build() {
     ref.onDispose(_stopTicker);
@@ -220,7 +227,7 @@ class AutopilotController extends Notifier<AutopilotSession?> {
       form: form,
       routineId: routineId,
       steps: AutopilotSession.stepsFor(form),
-    );
+    )..autopilot = _autopilot;
     // Sets already logged today are done: pick up at the first open one.
     final open = session.steps.indexWhere((step) => !step.done);
     if (open < 0) {
@@ -237,11 +244,34 @@ class AutopilotController extends Notifier<AutopilotSession?> {
     state = null;
   }
 
-  /// The lifter finished the current set: start the rest.
-  void finishSet() {
+  /// Turns autopilot on or off for this and later workouts.
+  void setAutopilot(bool value) {
+    _autopilot = value;
+    final session = state;
+    if (session == null) {
+      return;
+    }
+    session.autopilot = value;
+    _emit();
+    if (value && session.restOver && session.viewIndex == null) {
+      goToNextSet();
+    }
+  }
+
+  /// The lifter finished the current set: start the rest. With autopilot
+  /// the set is logged as shown.
+  Future<void> finishSet() async {
     final session = state;
     if (session == null || session.phase != AutopilotPhase.perform) {
       return;
+    }
+    if (session.autopilot && !session.current.done) {
+      await logSet(session.current);
+      if (state != session ||
+          session.phase != AutopilotPhase.perform ||
+          !session.current.done) {
+        return;
+      }
     }
     session
       ..phase = AutopilotPhase.rest
@@ -610,7 +640,11 @@ class AutopilotController extends Notifier<AutopilotSession?> {
       return;
     }
     // The rest keeps counting past zero: the lifter moves on with
-    // goToNextSet when ready.
+    // goToNextSet when ready, or autopilot does it.
+    if (session.autopilot && session.restOver && session.viewIndex == null) {
+      goToNextSet();
+      return;
+    }
     _emit();
   }
 }

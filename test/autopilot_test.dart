@@ -96,6 +96,33 @@ void main() {
     expect(find.text('Set 2 of 5'), findsOneWidget);
   });
 
+  testWidgets('the autopilot tick logs each set and moves on by itself', (
+    tester,
+  ) async {
+    _usePhone(tester);
+    final database = await _seed(restSeconds: 30);
+    await _pump(tester, database, anchor);
+
+    await _openAutopilot(tester);
+    await tester.tap(find.byKey(const Key('autopilot-toggle')));
+    await tester.pump();
+    await tester.tap(find.text('Next'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('Rest'), findsOneWidget);
+    expect(find.text('1/15'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 31));
+    await tester.pump();
+    expect(find.text('Set 2 of 5'), findsOneWidget);
+    expect(find.text('Next'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('autopilot-end')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('the rest shows what comes next', (tester) async {
     _usePhone(tester);
     final database = await _seed(restSeconds: 90);
@@ -145,7 +172,7 @@ void main() {
     final database = await _seed(restSeconds: 90);
     await _pump(tester, database, anchor);
 
-    await tester.tap(find.text('Autopilot'));
+    await tester.tap(find.text('Train'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('3 exercises · 15 sets'), findsOneWidget);
@@ -489,7 +516,7 @@ void main() {
 }
 
 Future<void> _openAutopilot(WidgetTester tester) async {
-  await tester.tap(find.text('Autopilot'));
+  await tester.tap(find.text('Train'));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 400));
   await tester.tap(find.byKey(const Key('autopilot-start')));

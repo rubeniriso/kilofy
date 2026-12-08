@@ -232,7 +232,7 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
                           );
                         },
                         icon: const Icon(Icons.play_arrow_rounded, size: 20),
-                        label: Text(s.text('Autopilot')),
+                        label: Text(s.text('Train')),
                       ),
                     ],
                   ],
