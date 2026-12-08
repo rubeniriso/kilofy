@@ -489,16 +489,44 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
           ),
         ),
       const SizedBox(height: 32),
-      Text(
-        strengthSetLabel(
-          step.displayKg,
-          step.displayReps,
-          repsMax: step.edited ? null : step.placeholderRepsMax,
-        ),
-        textAlign: TextAlign.center,
-        style: theme.textTheme.displaySmall?.copyWith(
-          fontWeight: FontWeight.w500,
-          fontFeatures: const [FontFeature.tabularFigures()],
+      // Tap the weight to change it, or the reps, before doing the set.
+      Align(
+        child: Material(
+          color: theme.colorScheme.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(24),
+          child: InkWell(
+            key: const Key('autopilot-perform-edit'),
+            borderRadius: BorderRadius.circular(24),
+            onTap: () => _edit(step),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 10, 14, 10),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      strengthSetLabel(
+                        step.displayKg,
+                        step.displayReps,
+                        repsMax: step.edited ? null : step.placeholderRepsMax,
+                      ),
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.displaySmall?.copyWith(
+                        fontWeight: FontWeight.w500,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Icon(
+                    Icons.edit_outlined,
+                    semanticLabel: s.text('Edit set'),
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
       const SizedBox(height: 28),
