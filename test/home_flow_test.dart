@@ -269,6 +269,26 @@ void main() {
     );
     expect(find.text('A'), findsWidgets);
     expect(find.text('B'), findsWidgets);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('calendar-next-month')),
+      300,
+      scrollable: find
+          .descendant(
+            of: find.byKey(const Key('plan-list')),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.ensureVisible(find.byKey(const Key('calendar-next-month')));
+    await tester.pumpAndSettle();
+    expect(find.text('November 2026'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('calendar-next-month')));
+    await tester.pumpAndSettle();
+    expect(find.text('December 2026'), findsOneWidget);
+    expect(find.byKey(const Key('plan-grid-2026-12-31')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('calendar-today')));
+    await tester.pumpAndSettle();
+    expect(find.text('November 2026'), findsOneWidget);
 
     expect(
       find.descendant(
@@ -623,10 +643,12 @@ void main() {
 }
 
 Future<void> _openPlanDay(WidgetTester tester, String iso) async {
-  final scrollable = find.descendant(
-    of: find.byKey(const Key('plan-list')),
-    matching: find.byType(Scrollable),
-  );
+  final scrollable = find
+      .descendant(
+        of: find.byKey(const Key('plan-list')),
+        matching: find.byType(Scrollable),
+      )
+      .first;
   tester.state<ScrollableState>(scrollable).position.jumpTo(0);
   await tester.pump();
   final day = find.byKey(Key('plan-$iso'));

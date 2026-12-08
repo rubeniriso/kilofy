@@ -2637,6 +2637,68 @@ class GymRepository {
     return lifts;
   }
 
+  /// Plan for the whole weeks (Monday to Sunday) that cover [month].
+  Future<List<PlanDay>> planMonth(
+    int routineId,
+    DateTime month,
+    DateTime now,
+  ) async {
+    final routine = await routineDetails(routineId);
+    final today = dateOnly(now);
+    final loggedOn = await _loggedIsoDates(routineId);
+    final range = monthGridRange(month);
+    final dates = [
+      for (
+        var date = range.start;
+        !date.isAfter(range.end);
+        date = addCalendarDays(date, 1)
+      )
+        date,
+    ];
+    if (routine.isPattern) {
+      return [
+        for (final date in dates)
+          _patternPlanDay(
+            routine: routine,
+            date: date,
+            today: today,
+            logged: loggedOn.contains(formatIsoDate(date)),
+          ),
+      ];
+    }
+    return _weeklyPlanDays(routine, dates, today, loggedOn);
+  }
+
+  Future<List<PlanDay>> _weeklyPlanDays(
+    RoutineDetails routine,
+    List<DateTime> dates,
+    DateTime today,
+    Set<String> loggedOn,
+  ) async {
+    final names = {
+      for (final workout in routine.workouts) workout.id: workout.name,
+    };
+    final byWeekday = {for (final day in routine.days) day.weekday: day};
+    final slotWorkouts = <int, int>{};
+    if (routine.anchorMonday != null) {
+      for (final slot in await trainingSlots(routine.id)) {
+        slotWorkouts[slot.sequenceIndex] = slot.workoutId;
+      }
+    }
+    return [
+      for (final date in dates)
+        _planDay(
+          routine: routine,
+          date: date,
+          today: today,
+          weekday: byWeekday[routine.scheduleDay(date)?.weekday],
+          names: names,
+          slotWorkouts: slotWorkouts,
+          logged: loggedOn.contains(formatIsoDate(date)),
+        ),
+    ];
+  }
+
   Future<List<PlanDay>> planDays(int routineId, DateTime now) async {
     final routine = await routineDetails(routineId);
     final today = dateOnly(now);
@@ -2644,17 +2706,6 @@ class GymRepository {
     if (routine.isPattern) {
       return _patternPlanDays(routine, today, loggedOn);
     }
-    final names = {
-      for (final workout in routine.workouts) workout.id: workout.name,
-    };
-    final byWeekday = {for (final day in routine.days) day.weekday: day};
-    final slotWorkouts = <int, int>{};
-    if (routine.anchorMonday != null) {
-      for (final slot in await trainingSlots(routineId)) {
-        slotWorkouts[slot.sequenceIndex] = slot.workoutId;
-      }
-    }
-
     final shifted = routine.shifts.fold<int>(
       0,
       (sum, shift) => sum + shift.days,
@@ -2677,18 +2728,7 @@ class GymRepository {
               addCalendarDays(routine.anchorMonday!, offset),
           ];
 
-    return [
-      for (final date in dates)
-        _planDay(
-          routine: routine,
-          date: date,
-          today: today,
-          weekday: byWeekday[routine.scheduleDay(date)?.weekday],
-          names: names,
-          slotWorkouts: slotWorkouts,
-          logged: loggedOn.contains(formatIsoDate(date)),
-        ),
-    ];
+    return _weeklyPlanDays(routine, dates, today, loggedOn);
   }
 
   PlanDay _planDay({
