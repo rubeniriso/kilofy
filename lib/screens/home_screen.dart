@@ -113,6 +113,14 @@ class HomeScreen extends ConsumerWidget {
             ],
           ),
         ),
+        if (data.nextWorkout != null && data.routineId != null) ...[
+          const SizedBox(height: 8),
+          PullNextWorkoutButton(
+            routineId: data.routineId!,
+            day: data.day,
+            next: data.nextWorkout!,
+          ),
+        ],
       ],
       TodayNoSession() => [_Message(s.text('This plan has no session today.'))],
       TodayNeedsWorkout() => [
@@ -150,6 +158,7 @@ class HomeScreen extends ConsumerWidget {
             child: CantTrainTodayButton(
               routineId: data.routineId!,
               day: data.day,
+              next: data.nextWorkout,
             ),
           ),
         const SizedBox(height: 16),

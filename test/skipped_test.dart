@@ -285,6 +285,63 @@ void main() {
       );
     });
 
+    test('a rest day can pull the next workout to today', () async {
+      final (repository, id) = await started();
+      final tuesday = DateTime(2026, 11, 3);
+      final rest = await repository.loadHome(tuesday);
+      expect(rest.today, isA<TodayRest>());
+      expect(rest.nextWorkout?.date, wednesday);
+      expect(rest.nextWorkout?.workoutName, 'Workout B');
+
+      await repository.pullNextWorkout(routineId: id, now: tuesday);
+      final pulled = await repository.loadHome(tuesday);
+      expect((pulled.today as TodayWorkout).workoutName, 'Workout B');
+      // Friday's A comes one day closer, to Thursday.
+      expect(
+        ((await repository.loadHome(DateTime(2026, 11, 5))).today
+                as TodayWorkout)
+            .workoutName,
+        'Workout A',
+      );
+      expect((await repository.loadHome(wednesday)).today, isA<TodayRest>());
+
+      await repository.undoPullNextWorkout(routineId: id, now: tuesday);
+      expect((await repository.loadHome(tuesday)).today, isA<TodayRest>());
+    });
+
+    test(
+      'pulling on a workout day drops today and keeps the weights',
+      () async {
+        final (repository, id) = await started();
+        await repository.skipToday(routineId: id, now: wednesday);
+        await repository.pullNextWorkout(routineId: id, now: wednesday);
+        final home = await repository.loadHome(wednesday);
+        expect(home.skippedToday, isFalse);
+        final today = home.today as TodayWorkout;
+        expect(today.workoutName, 'Workout A');
+        expect(bench(today), 62.5);
+        // Nothing was logged on Wednesday, so its pulled A counts as missed.
+        final missed = (await repository.loadHome(friday)).missed.single;
+        expect(missed.date, wednesday);
+        expect(missed.workoutName, 'Workout A');
+      },
+    );
+
+    test('pulling needs a workout coming and an open day', () async {
+      final (repository, id) = await started();
+      expect(
+        () => repository.pullNextWorkout(routineId: id, now: monday),
+        throwsArgumentError,
+      );
+      expect(
+        () => repository.pullNextWorkout(
+          routineId: id,
+          now: DateTime(2027, 6, 1),
+        ),
+        throwsArgumentError,
+      );
+    });
+
     test('rows saved before postponing keep their meaning', () async {
       final database = AppDatabase.memory();
       addTearDown(database.close);

@@ -260,6 +260,20 @@ class AppStrings {
       ? '$count ${count == 1 ? 'día' : 'días'}'
       : '$count ${count == 1 ? 'day' : 'days'}';
 
+  String _nextName(MissedWorkout next) => next.workoutName == null
+      ? text('Workout')
+      : workoutName(next.workoutName!);
+
+  /// "Next: Workout B · Thu 10".
+  String nextWorkoutLine(MissedWorkout next) => es
+      ? 'Siguiente: ${_nextName(next)} · ${shortDay(next.date)}'
+      : 'Next: ${_nextName(next)} · ${shortDay(next.date)}';
+
+  String pullNextHint(MissedWorkout next) => es
+      ? 'Hoy haces ${_nextName(next)} (${shortDay(next.date)}) y el de hoy se salta. El resto de la rutina se adelanta.'
+      : 'Do ${_nextName(next)} (${shortDay(next.date)}) today and drop '
+            "today's workout. The rest of the plan comes closer.";
+
   String missedCount(int count) => es
       ? (count == 1
             ? 'Te saltaste 1 entrenamiento'
@@ -498,6 +512,9 @@ const _exerciseEs = <String, String>{
 const _es = <String, String>{
   'Shift the plan': 'Desplazar la rutina',
   "Can't train today": 'Hoy no puedo entrenar',
+  'Skip to next workout': 'Adelantar el siguiente entrenamiento',
+  'Do the next workout today': 'Hacer hoy el siguiente',
+  'Next workout moved to today.': 'El siguiente entrenamiento pasa a hoy.',
   'Postpone': 'Desplazar',
   "Today's workout and the rest of the plan move later. The days in between are rest.": 'El entrenamiento de hoy y el resto de la rutina se mueven más adelante. Los días intermedios son de descanso.',
   'Skip today': 'Saltar hoy',
