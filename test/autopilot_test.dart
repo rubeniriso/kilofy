@@ -14,7 +14,7 @@ void main() {
     await _pump(tester, database, anchor);
 
     await _openAutopilot(tester);
-    expect(find.byKey(const Key('autopilot-fab')), findsNothing);
+    expect(find.byKey(const Key('autopilot-header')), findsNothing);
     await tester.tap(find.text('Next'));
     await tester.pump();
     expect(find.text('Rest'), findsOneWidget);
@@ -23,19 +23,19 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Home'), findsOneWidget);
-    expect(find.byKey(const Key('autopilot-fab')), findsOneWidget);
-    expect(find.byKey(const Key('autopilot-fab-rest')), findsOneWidget);
+    expect(find.byKey(const Key('autopilot-header')), findsOneWidget);
+    expect(find.byKey(const Key('autopilot-header-rest')), findsOneWidget);
     expect(find.text('1:30'), findsOneWidget);
 
     await tester.pump(const Duration(seconds: 10));
     expect(find.text('1:20'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('autopilot-fab')));
+    await tester.tap(find.byKey(const Key('autopilot-header')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Rest'), findsOneWidget);
     expect(find.text('1:20'), findsOneWidget);
-    expect(find.byKey(const Key('autopilot-fab')), findsNothing);
+    expect(find.byKey(const Key('autopilot-header')), findsNothing);
 
     await tester.tap(find.text('Skip'));
     await tester.pump();
@@ -44,11 +44,11 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.byKey(const Key('autopilot-fab-perform')), findsOneWidget);
+    expect(find.byKey(const Key('autopilot-header-perform')), findsOneWidget);
     expect(find.text('Squat · 2/5'), findsOneWidget);
   });
 
-  testWidgets('ending the workout hides the floating button', (tester) async {
+  testWidgets('ending the workout hides the workout header', (tester) async {
     _usePhone(tester);
     final database = await _seed(restSeconds: 90);
     await _pump(tester, database, anchor);
@@ -63,7 +63,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Home'), findsOneWidget);
-    expect(find.byKey(const Key('autopilot-fab')), findsNothing);
+    expect(find.byKey(const Key('autopilot-header')), findsNothing);
   });
 
   testWidgets('the next set comes up when the rest ends and can wait more', (
@@ -181,7 +181,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('3 exercises · 15 sets'), findsOneWidget);
     expect(find.text('Set 1 of 5'), findsNothing);
-    expect(find.byKey(const Key('autopilot-fab')), findsNothing);
+    expect(find.byKey(const Key('autopilot-header')), findsNothing);
     expect(
       find.byKey(const Key('summary-set-squat-0-pending')),
       findsOneWidget,
