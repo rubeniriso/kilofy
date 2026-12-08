@@ -380,6 +380,7 @@ class SkipToNextWorkoutButton extends ConsumerWidget {
     messenger.showSnackBar(
       SnackBar(
         content: Text(done),
+        persist: false,
         action: SnackBarAction(
           label: undo,
           onPressed: () => ref.mutate(

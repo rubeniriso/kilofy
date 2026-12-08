@@ -164,6 +164,17 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Workout B'), findsOneWidget);
     expect(find.text('Log session'), findsOneWidget);
+
+    // The undo bar closes with its X.
+    expect(find.text('Next workout moved to today.'), findsOneWidget);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(SnackBar),
+        matching: find.byIcon(Icons.close),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Next workout moved to today.'), findsNothing);
   });
 
   testWidgets('a training day skips to the next workout with its own button', (

@@ -982,6 +982,7 @@ class _ReorderableDays extends ConsumerWidget {
       ..showSnackBar(
         SnackBar(
           content: Text(s.text('Day moved')),
+          persist: false,
           action: SnackBarAction(
             label: s.text('Undo'),
             onPressed: () {
@@ -1292,6 +1293,7 @@ class _PatternDayEditor extends ConsumerWidget {
       ..showSnackBar(
         SnackBar(
           content: Text(s.text('Day removed')),
+          persist: false,
           action: SnackBarAction(
             label: s.text('Undo'),
             onPressed: () {
