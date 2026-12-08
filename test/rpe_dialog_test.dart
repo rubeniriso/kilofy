@@ -43,4 +43,32 @@ void main() {
     expect(advanced!.rpe, 8.5);
     expect(advanced.weightKg, 60);
   });
+
+  testWidgets('the set sheet steps weight and reps with − and +', (
+    tester,
+  ) async {
+    EditedSet? result;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              result = await editStrengthSet(context, weightKg: 60, reps: 5);
+            },
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
+    await tester.tap(find.byKey(const Key('edit-set-weight-plus')));
+    await tester.tap(find.byKey(const Key('edit-set-reps-minus')));
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(result!.weightKg, 62.5);
+    expect(result!.reps, 4);
+  });
 }
