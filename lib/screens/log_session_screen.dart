@@ -35,6 +35,9 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
   final _completed = <Exercise, List<LoggedInterval>>{};
   final _swapped = <Exercise, Exercise>{};
 
+  /// The order the lifter dragged the exercises into, for this session.
+  List<LogExerciseSeed>? _order;
+
   @override
   void initState() {
     super.initState();
@@ -264,26 +267,51 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
                   ),
                 ],
                 const SizedBox(height: 20),
-                for (final exercise in form.exercises) ...[
-                  _ExerciseLogCard(
-                    title: s.exerciseName(_currentExercise(exercise)),
-                    caption:
-                        !_swapped.containsKey(exercise.exercise) &&
-                            exercise.previousKg != null &&
-                            exercise.previousReps != null
-                        ? s.lastTime(
-                            exercise.previousKg!,
-                            exercise.previousReps!,
-                          )
-                        : null,
-                    complete: _complete(exercise),
-                    onSwap: exercise.exercise.kind == ExerciseKind.strength
-                        ? () => _changeExercise(form, exercise)
-                        : null,
-                    children: _fields(form, exercise),
-                  ),
-                  const SizedBox(height: 12),
-                ],
+                // Drag the handle of a card to do that exercise earlier or
+                // later in this session.
+                ReorderableListView(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  buildDefaultDragHandles: false,
+                  onReorderItem: _reorder,
+                  children: [
+                    for (final (position, exercise) in _ordered(form).indexed)
+                      Padding(
+                        key: ValueKey(exercise.exercise),
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: _ExerciseLogCard(
+                          title: s.exerciseName(_currentExercise(exercise)),
+                          caption:
+                              !_swapped.containsKey(exercise.exercise) &&
+                                  exercise.previousKg != null &&
+                                  exercise.previousReps != null
+                              ? s.lastTime(
+                                  exercise.previousKg!,
+                                  exercise.previousReps!,
+                                )
+                              : null,
+                          complete: _complete(exercise),
+                          onSwap:
+                              exercise.exercise.kind == ExerciseKind.strength
+                              ? () => _changeExercise(form, exercise)
+                              : null,
+                          dragHandle: ReorderableDragStartListener(
+                            key: Key('reorder-${exercise.exercise.storageKey}'),
+                            index: position,
+                            child: Padding(
+                              padding: const EdgeInsets.all(8),
+                              child: Icon(
+                                Icons.drag_indicator,
+                                semanticLabel: s.text('Move'),
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                          children: _fields(form, exercise),
+                        ),
+                      ),
+                  ],
+                ),
                 if (hasStrength && done > 0) ...[
                   Center(
                     child: OutlinedButton.icon(
@@ -332,6 +360,16 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
           ),
       ],
     );
+  }
+
+  List<LogExerciseSeed> _ordered(LogFormData form) =>
+      _order ??= [...form.exercises];
+
+  void _reorder(int from, int to) {
+    setState(() {
+      final order = _order!;
+      order.insert(to, order.removeAt(from));
+    });
   }
 
   bool _complete(LogExerciseSeed exercise) {
@@ -713,7 +751,11 @@ class _ExerciseLogCard extends StatelessWidget {
     required this.complete,
     required this.onSwap,
     required this.children,
+    this.dragHandle,
   });
+
+  /// Grip to drag the card to another place.
+  final Widget? dragHandle;
 
   final String title;
   final String? caption;
@@ -738,6 +780,7 @@ class _ExerciseLogCard extends StatelessWidget {
           children: [
             Row(
               children: [
+                ?dragHandle,
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

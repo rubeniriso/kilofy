@@ -862,6 +862,7 @@ const _es = <String, String>{
   'Delete this set?': '¿Eliminar esta serie?',
   'It is removed from this session.': 'Se quita de esta sesión.',
   'Delete set': 'Eliminar serie',
+  'Move': 'Mover',
   'Rest over': 'Descanso terminado',
   'Previous set': 'Serie anterior',
   'Back to the current set': 'Volver a la serie actual',
