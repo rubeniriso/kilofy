@@ -13,6 +13,9 @@ import 'package:gym_app/theme.dart';
 import 'package:gym_app/widgets/adjust_next_sheet.dart';
 import 'package:gym_app/widgets/strength_set_row.dart';
 
+/// Fling speed, in logical pixels per second, that turns the set.
+const _swipeVelocity = 250.0;
+
 class AutopilotScreen extends ConsumerStatefulWidget {
   const AutopilotScreen({super.key, this.routineId});
 
@@ -342,32 +345,45 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
               IconButton(
                 key: const Key('autopilot-forward'),
                 tooltip: s.text('Next set'),
-                onPressed: session.viewIndex == null
-                    ? null
-                    : _controller.viewNext,
+                onPressed: _controller.canViewNext
+                    ? _controller.viewNext
+                    : null,
                 icon: const Icon(Icons.chevron_right),
               ),
             ],
           ),
         ),
         Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
-            children: [
-              if (session.viewIndex != null)
-                ..._review(session, session.steps[session.viewIndex!])
-              else if (phase == AutopilotPhase.perform)
-                ..._perform(session.current)
-              else
-                ..._confirm(session),
-              if (session.error != null) ...[
-                const SizedBox(height: 12),
-                Text(
-                  s.errorMessage(session.error!),
-                  style: TextStyle(color: scheme.error),
-                ),
+          // Swipe left for the next set, right for the previous one.
+          child: GestureDetector(
+            key: const Key('autopilot-swipe'),
+            behavior: HitTestBehavior.translucent,
+            onHorizontalDragEnd: (details) {
+              final velocity = details.primaryVelocity ?? 0;
+              if (velocity < -_swipeVelocity) {
+                _controller.viewNext();
+              } else if (velocity > _swipeVelocity) {
+                _controller.viewPrevious();
+              }
+            },
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+              children: [
+                if (session.viewIndex != null)
+                  ..._review(session, session.steps[session.viewIndex!])
+                else if (phase == AutopilotPhase.perform)
+                  ..._perform(session.current)
+                else
+                  ..._confirm(session),
+                if (session.error != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    s.errorMessage(session.error!),
+                    style: TextStyle(color: scheme.error),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
         SafeArea(
