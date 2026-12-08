@@ -431,6 +431,33 @@ void main() {
     expect(squat.strengthSets.first.done, isTrue);
   });
 
+  testWidgets('exercises in the log can be dragged into another order', (
+    tester,
+  ) async {
+    _usePhone(tester);
+    final database = await _seed(restSeconds: 90);
+    await _pump(tester, database, anchor);
+
+    await tester.tap(find.text('Log session'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final squat = find.text('Squat');
+    final bench = find.text('Bench Press');
+    expect(tester.getTopLeft(squat).dy, lessThan(tester.getTopLeft(bench).dy));
+
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byKey(const Key('reorder-squat'))),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    for (var step = 0; step < 10; step++) {
+      await gesture.moveBy(const Offset(0, 30));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(bench).dy, lessThan(tester.getTopLeft(squat).dy));
+  });
+
   testWidgets('swiping moves between sets', (tester) async {
     _usePhone(tester);
     final database = await _seed(restSeconds: 90);
