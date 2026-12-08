@@ -18,6 +18,7 @@ import 'package:gym_app/widgets/plan_day_card.dart';
 import 'package:gym_app/widgets/plan_summary.dart';
 import 'package:gym_app/widgets/prescription_lines.dart';
 import 'package:gym_app/widgets/session_actions.dart';
+import 'package:gym_app/widgets/skip_today.dart';
 import 'package:gym_app/widgets/ui.dart';
 import 'package:gym_app/widgets/next_adjustments_list.dart';
 import 'package:gym_app/widgets/rpe_settings_dialog.dart';
@@ -378,15 +379,39 @@ class _SummaryTab extends ConsumerWidget {
               ],
               TodayRest() => [
                 Text(s.text('Rest'), style: theme.textTheme.headlineMedium),
+                if (data.nextWorkout != null) ...[
+                  const SizedBox(height: 8),
+                  PullNextWorkoutButton(
+                    routineId: routine.id,
+                    day: data.day,
+                    next: data.nextWorkout!,
+                  ),
+                ],
               ],
               TodayNeedsWorkout() => [
                 Text(s.text('Add a workout, then choose it for today.')),
               ],
               TodayWorkout() => [
-                Text(
-                  s.workoutName(today.workoutName),
-                  style: theme.textTheme.headlineSmall,
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        s.workoutName(today.workoutName),
+                        style: theme.textTheme.headlineSmall,
+                      ),
+                    ),
+                    if (data.skippedToday) InfoPill(s.text('Skipped')),
+                  ],
                 ),
+                if (!today.logged && !data.skippedToday && !routine.isDynamic)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: CantTrainTodayButton(
+                      routineId: routine.id,
+                      day: data.day,
+                      next: data.nextWorkout,
+                    ),
+                  ),
                 if (today.choices.length > 1 && !today.logged) ...[
                   const SizedBox(height: 12),
                   WorkoutPick(
@@ -406,13 +431,16 @@ class _SummaryTab extends ConsumerWidget {
                   const SizedBox(height: 10),
                 ],
                 const SizedBox(height: 14),
-                SessionActions(
-                  logged: today.logged,
-                  autopilot: today.hasStrength,
-                  onLog: () => context.push('/routines/${routine.id}/log'),
-                  onAutopilot: () =>
-                      context.push('/routines/${routine.id}/autopilot'),
-                ),
+                if (data.skippedToday)
+                  SkippedTodayBar(routineId: routine.id, day: data.day)
+                else
+                  SessionActions(
+                    logged: today.logged,
+                    autopilot: today.hasStrength,
+                    onLog: () => context.push('/routines/${routine.id}/log'),
+                    onAutopilot: () =>
+                        context.push('/routines/${routine.id}/autopilot'),
+                  ),
               ],
             },
           ],

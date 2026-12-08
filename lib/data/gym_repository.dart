@@ -440,7 +440,7 @@ class GymRepository {
             .get();
     return [
       for (final row in rows)
-        if (row.shiftDays > 0)
+        if (row.shiftDays != 0)
           ScheduleShift(
             // Rows from before postponing stored the day the user answered.
             // Their gap ends there.
@@ -602,6 +602,83 @@ class GymRepository {
               ..limit(1))
             .getSingleOrNull();
     return row != null;
+  }
+
+  /// First planned workout after [now], looking up to [horizon] days ahead.
+  Future<MissedWorkout?> nextWorkout(
+    int routineId,
+    DateTime now, {
+    int horizon = 60,
+  }) async {
+    final routine = await routineDetails(routineId);
+    if (routine.isDynamic) {
+      return null;
+    }
+    final slotWorkouts = await _slotWorkouts(routine);
+    final names = {
+      for (final workout in routine.workouts) workout.id: workout.name,
+    };
+    final today = dateOnly(now);
+    for (var offset = 1; offset <= horizon; offset++) {
+      final day = addCalendarDays(today, offset);
+      final plan = routine.scheduleDay(day);
+      if (plan == null) {
+        continue;
+      }
+      final workoutId = _plannedWorkoutId(routine, plan, slotWorkouts);
+      if (workoutId != null) {
+        return MissedWorkout(date: day, workoutName: names[workoutId]);
+      }
+    }
+    return null;
+  }
+
+  /// Brings the next planned workout to today, and the rest of the plan
+  /// with it. A workout planned for today is dropped.
+  Future<void> pullNextWorkout({
+    required int routineId,
+    required DateTime now,
+  }) async {
+    final today = dateOnly(now);
+    if (await _sessionOn(routineId, formatIsoDate(today)) != null) {
+      throw ArgumentError('Today is already logged.');
+    }
+    final next = await nextWorkout(routineId, today);
+    if (next == null) {
+      throw ArgumentError('There is no workout coming up.');
+    }
+    // Skipping today first would leave a row that hides today's plan.
+    await undoSkipToday(routineId: routineId, now: today);
+    await _addAdjustment(
+      routineId,
+      today,
+      -calendarDaysBetween(today, next.date),
+      _pullKind,
+    );
+  }
+
+  /// Takes back [pullNextWorkout] for today.
+  Future<void> undoPullNextWorkout({
+    required int routineId,
+    required DateTime now,
+  }) async {
+    await (_db.delete(_db.scheduleAdjustments)..where(
+          (row) =>
+              row.routineId.equals(routineId) &
+              row.fromDay.equals(formatIsoDate(dateOnly(now))) &
+              row.kind.equals(_pullKind),
+        ))
+        .go();
+  }
+
+  Future<Map<int, int>> _slotWorkouts(RoutineDetails routine) async {
+    if (routine.anchorMonday == null) {
+      return const {};
+    }
+    return {
+      for (final slot in await trainingSlots(routine.id))
+        slot.sequenceIndex: slot.workoutId,
+    };
   }
 
   Future<void> _requireOpenToday(int routineId, DateTime today) async {
@@ -2772,6 +2849,7 @@ class GymRepository {
       kind: routine.kind,
       missed: await missedWorkouts(routine.id, day),
       skippedToday: await _skippedToday(routine.id, day),
+      nextWorkout: await nextWorkout(routine.id, day),
     );
   }
 
@@ -3917,5 +3995,6 @@ int _asInt(Object? value) {
 /// Rows written before postponing: the gap ended on the stored day.
 const _legacyShiftKind = 'shift';
 const _postponeKind = 'postpone';
+const _pullKind = 'pull';
 const _skipKind = 'skip';
 const _skipTodayKind = 'skip_today';

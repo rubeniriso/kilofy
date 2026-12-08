@@ -20,10 +20,13 @@ enum SkippedChoice {
   }
 }
 
-/// A gap in the calendar that pushes the rest of the plan forward.
+/// A change that moves the rest of the plan along the calendar.
 ///
-/// The real days from [from] for [days] days are rest. Each later day takes
-/// the plan of the day [days] earlier, so the workouts keep their order.
+/// With positive [days] it is a gap: the real days from [from] for [days]
+/// days are rest, and each later day takes the plan of the day [days]
+/// earlier. With negative [days] the plan is pulled closer: from [from] on,
+/// each day takes the plan of the day [days] later, and the plan days in
+/// between are dropped.
 class ScheduleShift {
   const ScheduleShift({required this.from, required this.days});
 
@@ -31,8 +34,8 @@ class ScheduleShift {
   final DateTime from;
   final int days;
 
-  /// First real day after the gap.
-  DateTime get end => addCalendarDays(from, days);
+  /// First real day after the gap, or [from] when the plan is pulled.
+  DateTime get end => days > 0 ? addCalendarDays(from, days) : dateOnly(from);
 }
 
 /// Calendar date whose plan applies on the real [day], after [shifts].

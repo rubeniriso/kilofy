@@ -586,6 +586,7 @@ class HomeData {
     this.kind,
     this.missed = const [],
     this.skippedToday = false,
+    this.nextWorkout,
   });
 
   final DateTime day;
@@ -599,9 +600,13 @@ class HomeData {
 
   /// The user chose to skip today's workout and keep the calendar.
   final bool skippedToday;
+
+  /// First planned workout after today, when the calendar has one soon.
+  final MissedWorkout? nextWorkout;
 }
 
-/// A planned workout day that passed without a logged session.
+/// A planned workout on a real day: one that passed without a session, or
+/// the next one coming.
 class MissedWorkout {
   const MissedWorkout({required this.date, this.workoutName});
 

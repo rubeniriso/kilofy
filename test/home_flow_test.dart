@@ -152,6 +152,48 @@ void main() {
     expect(find.text('Log session'), findsOneWidget);
   });
 
+  testWidgets('a rest day can skip to the next workout', (tester) async {
+    _usePhone(tester);
+    final database = await _seed();
+    await _pump(tester, database, DateTime(2026, 11, 3));
+    expect(find.text('Rest'), findsOneWidget);
+    expect(find.text('Next: Workout B · Wed 4'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('pull-next-workout')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Workout B'), findsOneWidget);
+    expect(find.text('Log session'), findsOneWidget);
+  });
+
+  testWidgets('the routine summary can skip today', (tester) async {
+    _usePhone(tester);
+    final database = await _seed();
+    await _pump(tester, database, anchor);
+
+    await tester.tap(find.byTooltip('Open menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'Routines'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('StrongLifts').hitTestable());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('cant-train-today')));
+    await tester.pumpAndSettle();
+    expect(find.text('Skip to next workout'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('skip-today')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+
+    expect(find.text('You skipped today.'), findsOneWidget);
+    expect(find.text('Skipped'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('undo-skip-today')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('You skipped today.'), findsNothing);
+  });
+
   testWidgets('home says rest inside the plan and nothing after it', (
     tester,
   ) async {
