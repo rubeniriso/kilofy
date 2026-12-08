@@ -66,34 +66,38 @@ void main() {
     expect(find.byKey(const Key('autopilot-fab')), findsNothing);
   });
 
-  testWidgets('the rest waits for the lifter when it runs out', (tester) async {
+  testWidgets('the next set comes up when the rest ends and can wait more', (
+    tester,
+  ) async {
     _usePhone(tester);
     final database = await _seed(restSeconds: 90);
     await _pump(tester, database, anchor);
 
     await _openAutopilot(tester);
+    expect(find.byKey(const Key('autopilot-extra-rest')), findsNothing);
     await tester.tap(find.text('Next'));
     await tester.pump();
-    expect(find.byKey(const Key('autopilot-next-set')), findsNothing);
 
-    await tester.pump(const Duration(seconds: 95));
-    expect(find.text('Rest over'), findsOneWidget);
-    expect(find.text('+0:05'), findsOneWidget);
-    expect(find.text('Set 1 of 5'), findsOneWidget);
-    expect(find.text('Skip'), findsNothing);
-
-    await tester.binding.handlePopRoute();
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(find.byKey(const Key('autopilot-fab-rest')), findsOneWidget);
-    expect(find.byIcon(Icons.alarm_on), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('autopilot-fab')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.byKey(const Key('autopilot-next-set')));
+    await tester.pump(const Duration(seconds: 91));
     await tester.pump();
     expect(find.text('Set 2 of 5'), findsOneWidget);
+    expect(find.text('Next'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('autopilot-extra-rest')));
+    await tester.pump();
+    expect(find.text('Rest'), findsOneWidget);
+    expect(find.text('of 0:30'), findsOneWidget);
+    expect(find.byKey(const Key('autopilot-extra-rest')), findsNothing);
+
+    await tester.pump(const Duration(seconds: 31));
+    await tester.pump();
+    expect(find.text('Set 2 of 5'), findsOneWidget);
+    expect(find.text('Next'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('autopilot-end')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('the autopilot tick logs each set and moves on by itself', (

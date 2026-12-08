@@ -11,6 +11,7 @@ import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/widgets/exercise_picker.dart';
 import 'package:gym_app/theme.dart';
 import 'package:gym_app/widgets/adjust_next_sheet.dart';
+import 'package:gym_app/widgets/extra_rest_icon.dart';
 import 'package:gym_app/widgets/strength_set_row.dart';
 
 /// Fling speed, in logical pixels per second, that turns the set.
@@ -451,7 +452,7 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
       children: [
         Tooltip(
           message: s.text(
-            'Runs on its own: logs each set and moves on when the rest ends.',
+            'Runs on its own: logs each set as shown when you finish it.',
           ),
           child: FilterChip(
             key: const Key('autopilot-toggle'),
@@ -551,6 +552,13 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
         spacing: 10,
         runSpacing: 10,
         children: [
+          if (ref.read(autopilotProvider)?.canExtendRest ?? false)
+            OutlinedButton.icon(
+              key: const Key('autopilot-extra-rest'),
+              onPressed: _controller.extendRest,
+              icon: const ExtraRestIcon(),
+              label: Text(s.extraRest(extraRestSeconds)),
+            ),
           OutlinedButton.icon(
             key: const Key('autopilot-swap'),
             onPressed: () => _swap(step),

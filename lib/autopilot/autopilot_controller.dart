@@ -75,6 +75,9 @@ class AutopilotStep {
 
 enum AutopilotPhase { perform, rest, finished }
 
+/// Seconds the extra-rest button gives back once the rest ran out.
+const extraRestSeconds = 30;
+
 /// A workout running in autopilot. It lives in [autopilotProvider], outside
 /// any screen, so the lifter can browse the app and come back to it.
 class AutopilotSession {
@@ -92,8 +95,11 @@ class AutopilotSession {
   var index = 0;
 
   /// Runs on its own: each set is logged as shown when the lifter finishes
-  /// it, and the next set starts when the rest runs out.
+  /// it, without stopping to check it.
   var autopilot = false;
+
+  /// The rest that just ended can be stretched from the next set's screen.
+  var canExtendRest = false;
   AutopilotPhase phase;
 
   /// Error from the last save, shown under the set.
@@ -253,9 +259,6 @@ class AutopilotController extends Notifier<AutopilotSession?> {
     }
     session.autopilot = value;
     _emit();
-    if (value && session.restOver && session.viewIndex == null) {
-      goToNextSet();
-    }
   }
 
   /// The lifter finished the current set: start the rest. With autopilot
@@ -275,7 +278,29 @@ class AutopilotController extends Notifier<AutopilotSession?> {
     }
     session
       ..phase = AutopilotPhase.rest
+      ..canExtendRest = false
       ..restBudget = Duration(seconds: session.current.restSeconds)
+      .._restStartedAt = clock.now();
+    _startTicker();
+    _emit();
+  }
+
+  /// From the next set's screen, goes back to rest for [seconds] more.
+  void extendRest([int seconds = extraRestSeconds]) {
+    final session = state;
+    if (session == null ||
+        !session.canExtendRest ||
+        session.phase != AutopilotPhase.perform ||
+        session.index == 0) {
+      return;
+    }
+    session
+      ..index -= 1
+      ..phase = AutopilotPhase.rest
+      ..viewIndex = null
+      ..error = null
+      ..canExtendRest = false
+      ..restBudget = Duration(seconds: seconds)
       .._restStartedAt = clock.now();
     _startTicker();
     _emit();
@@ -409,6 +434,7 @@ class AutopilotController extends Notifier<AutopilotSession?> {
     if (session == null) {
       return;
     }
+    final fromRest = session.phase == AutopilotPhase.rest;
     _stopTicker();
     session
       .._restStartedAt = null
@@ -417,7 +443,8 @@ class AutopilotController extends Notifier<AutopilotSession?> {
     if (session.index < session.steps.length - 1) {
       session
         ..index += 1
-        ..phase = AutopilotPhase.perform;
+        ..phase = AutopilotPhase.perform
+        ..canExtendRest = fromRest;
     } else {
       session.phase = AutopilotPhase.finished;
     }
@@ -657,9 +684,9 @@ class AutopilotController extends Notifier<AutopilotSession?> {
       _stopTicker();
       return;
     }
-    // The rest keeps counting past zero: the lifter moves on with
-    // goToNextSet when ready, or autopilot does it.
-    if (session.autopilot && session.restOver && session.viewIndex == null) {
+    // When the rest runs out the next set comes up. While the lifter looks
+    // at another set the rest keeps counting past zero and waits.
+    if (session.restOver && session.viewIndex == null) {
       goToNextSet();
       return;
     }
