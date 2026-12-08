@@ -318,10 +318,28 @@ class AutopilotController extends Notifier<AutopilotSession?> {
     }
   }
 
+  /// Whether there is a set after the one on screen to look at.
+  bool get canViewNext {
+    final session = state;
+    if (session == null) {
+      return false;
+    }
+    return session.viewIndex != null ||
+        session.liveIndex + 1 < session.steps.length;
+  }
+
+  /// Moves to the set after the one on screen. From the live set it shows
+  /// the next one coming up; past the last it goes back to the live set.
   void viewNext() {
     final session = state;
-    final from = session?.viewIndex;
-    if (session == null || from == null) {
+    if (session == null) {
+      return;
+    }
+    final from = session.viewIndex;
+    if (from == null) {
+      if (session.liveIndex + 1 < session.steps.length) {
+        viewStep(session.liveIndex + 1);
+      }
       return;
     }
     if (from + 1 >= session.steps.length) {
