@@ -29,9 +29,20 @@ import 'package:gym_app/widgets/increment_picker.dart';
 import 'package:gym_app/widgets/workout_pick.dart';
 
 class RoutineEditorScreen extends ConsumerStatefulWidget {
-  const RoutineEditorScreen({super.key, required this.routineId});
+  const RoutineEditorScreen({
+    super.key,
+    required this.routineId,
+    this.initialTab = 0,
+    this.initialCalendar = false,
+  });
 
   final int routineId;
+
+  /// Tab to open first: 0 summary, 1 progress, 2 plan, 3 workouts.
+  final int initialTab;
+
+  /// Opens the progress tab on its calendar instead of the charts.
+  final bool initialCalendar;
 
   @override
   ConsumerState<RoutineEditorScreen> createState() =>
@@ -39,8 +50,8 @@ class RoutineEditorScreen extends ConsumerStatefulWidget {
 }
 
 class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
-  var _tab = 0;
-  var _calendar = false;
+  late var _tab = widget.initialTab;
+  late var _calendar = widget.initialCalendar;
 
   @override
   Widget build(BuildContext context) {
