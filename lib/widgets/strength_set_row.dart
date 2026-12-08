@@ -18,7 +18,14 @@ class StrengthSetRow extends StatelessWidget {
     required this.onToggle,
     this.caption,
     this.suggested,
+    this.warmup = false,
+    this.onWarmup,
   });
+
+  /// Whether the set is a warm-up. With [onWarmup] a button turns it into
+  /// one, or back into a work set.
+  final bool warmup;
+  final VoidCallback? onWarmup;
 
   final String exerciseKey;
   final int setIndex;
@@ -84,6 +91,21 @@ class StrengthSetRow extends StatelessWidget {
                 ],
               ),
             ),
+            if (onWarmup != null)
+              IconButton(
+                key: const Key('autopilot-mark-warmup'),
+                tooltip: s.text('Warm-up set'),
+                isSelected: warmup,
+                onPressed: onWarmup,
+                style: IconButton.styleFrom(
+                  backgroundColor: warmup
+                      ? WarmupPalette.background(theme.brightness)
+                      : null,
+                ),
+                color: WarmupPalette.border(theme.brightness),
+                icon: const Icon(Icons.local_fire_department_outlined),
+                selectedIcon: const Icon(Icons.local_fire_department),
+              ),
             IconButton(
               key: Key('edit-set-$exerciseKey-$setIndex'),
               tooltip: s.text('Edit set'),

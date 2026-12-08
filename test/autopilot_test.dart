@@ -325,6 +325,43 @@ void main() {
     },
   );
 
+  testWidgets('the set just done can become a warm-up during the rest', (
+    tester,
+  ) async {
+    _usePhone(tester);
+    final database = await _seed(restSeconds: 90);
+    await _pump(tester, database, anchor);
+
+    await _openAutopilot(tester);
+    await tester.tap(find.text('Next'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('set-squat-0')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tap(find.byKey(const Key('autopilot-mark-warmup')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('Warm-up 1'), findsOneWidget);
+
+    await tester.tap(find.text('Skip'));
+    await tester.pump();
+    expect(find.text('Set 1 of 4'), findsOneWidget);
+
+    final form = await tester.runAsync(
+      () => GymRepository(database).loadLogForm(anchor),
+    );
+    final squat = form!.exercises.firstWhere(
+      (exercise) => exercise.exercise == Exercise.squat,
+    );
+    expect(squat.strengthSets.first.warmup, isTrue);
+    expect(squat.strengthSets.first.done, isTrue);
+
+    await tester.tap(find.byKey(const Key('autopilot-end')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('swiping moves between sets', (tester) async {
     _usePhone(tester);
     final database = await _seed(restSeconds: 90);

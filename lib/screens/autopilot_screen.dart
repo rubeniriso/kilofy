@@ -771,6 +771,10 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
         done: confirming.done,
         onEdit: () => _edit(confirming),
         onToggle: () => _controller.toggleSet(confirming),
+        warmup: confirming.warmup,
+        onWarmup: resting
+            ? () => _controller.setWarmup(confirming, !confirming.warmup)
+            : null,
       ),
       if (!confirming.warmup &&
           (ref.watch(advancedModeProvider).value ?? false)) ...[
