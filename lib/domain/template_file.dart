@@ -17,6 +17,7 @@ class TemplateFile {
     this.volume = const VolumeSettings(),
     this.rpe = const RpeSettings(),
     this.anchorMonday,
+    this.weekStart = DateTime.monday,
     this.startWeightsKg = const {},
     this.customExercises = const [],
     this.weekdays = const [],
@@ -34,6 +35,9 @@ class TemplateFile {
   final VolumeSettings volume;
   final RpeSettings rpe;
   final String? anchorMonday;
+
+  /// Weekday a weekly routine's week starts on.
+  final int weekStart;
   final Map<Exercise, double> startWeightsKg;
   final List<Exercise> customExercises;
   final List<TemplateWeekday> weekdays;
@@ -183,6 +187,12 @@ TemplateFile decodeTemplate(String source) {
           : 1,
     ),
     anchorMonday: map['anchorMonday'] as String?,
+    weekStart:
+        map['weekStart'] is int &&
+            (map['weekStart']! as int) >= DateTime.monday &&
+            (map['weekStart']! as int) <= DateTime.sunday
+        ? map['weekStart']! as int
+        : DateTime.monday,
     startWeightsKg: _weights(map['startWeightsKg']),
     customExercises: customExercises,
     weekdays: [
@@ -229,6 +239,7 @@ Map<String, Object?> _toMap(TemplateFile file) {
     'rpeKgPerPoint': file.rpe.kgPerPoint,
     'rpeRepsPerPoint': file.rpe.repsPerPoint,
     'anchorMonday': file.anchorMonday,
+    if (file.weekStart != DateTime.monday) 'weekStart': file.weekStart,
     if (file.customExercises.isNotEmpty)
       'customExercises': [
         for (final exercise in file.customExercises)

@@ -618,6 +618,46 @@ class _WorkoutsTab extends ConsumerWidget {
     ];
   }
 
+  Future<void> _pickWeekStart(BuildContext context, WidgetRef ref) async {
+    final picked = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                child: Text(
+                  context.s.text('The week starts on'),
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              for (var weekday = 1; weekday <= 7; weekday++)
+                ListTile(
+                  key: Key('week-start-$weekday'),
+                  leading: Icon(
+                    weekday == routine.weekStart
+                        ? Icons.radio_button_checked
+                        : Icons.radio_button_off,
+                  ),
+                  title: Text(context.s.weekday(weekday)),
+                  onTap: () => Navigator.pop(context, weekday),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (picked == null || picked == routine.weekStart || !context.mounted) {
+      return;
+    }
+    await ref.mutate(
+      (repository) => repository.setWeekStart(routine.id, picked),
+    );
+  }
+
   Future<void> _editRpe(BuildContext context, WidgetRef ref) async {
     final picked = await showDialog<RpeSettings>(
       context: context,
@@ -799,7 +839,23 @@ class _WorkoutsTab extends ConsumerWidget {
             ),
           const SizedBox(height: 8),
         ],
-        Text(context.s.text('Week'), style: theme.textTheme.titleMedium),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                context.s.text('Week'),
+                style: theme.textTheme.titleMedium,
+              ),
+            ),
+            if (!routine.isTemplate)
+              TextButton.icon(
+                key: const Key('week-start'),
+                onPressed: () => _pickWeekStart(context, ref),
+                icon: const Icon(Icons.first_page, size: 18),
+                label: Text(context.s.weekStartsOn(routine.weekStart)),
+              ),
+          ],
+        ),
         const SizedBox(height: 8),
         _ReorderableDays(
           routineId: routine.id,

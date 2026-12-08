@@ -280,6 +280,10 @@ class AppStrings {
       : 'Do ${_nextName(next)} (${shortDay(next.date)}) today and drop '
             "today's workout. The rest of the plan comes closer.";
 
+  String weekStartsOn(int weekday) => es
+      ? 'Empieza el ${_weekdaysEs[weekday - 1]}'
+      : 'Starts on ${weekdayLabel(weekday)}';
+
   String missedCount(int count) => es
       ? (count == 1
             ? 'Te saltaste 1 entrenamiento'
@@ -533,6 +537,7 @@ const _exerciseEs = <String, String>{
 const _es = <String, String>{
   'Shift the plan': 'Desplazar la rutina',
   "Can't train today": 'Hoy no puedo entrenar',
+  'The week starts on': 'La semana empieza el',
   'Skip to next workout': 'Adelantar el siguiente entrenamiento',
   'Do the next workout today': 'Hacer hoy el siguiente',
   'Next workout moved to today.': 'El siguiente entrenamiento pasa a hoy.',

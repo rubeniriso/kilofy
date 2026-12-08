@@ -74,3 +74,13 @@ int patternIndex({
   final remainder = offset % length;
   return remainder < 0 ? remainder + length : remainder;
 }
+
+/// Place of [weekday] in a week that starts on [weekStart], from 0.
+int weekOrder(int weekday, int weekStart) => (weekday - weekStart) % 7;
+
+/// First day of the week holding [day], for a week that starts on
+/// [weekStart].
+DateTime startOfWeek(DateTime day, int weekStart) {
+  final current = dateOnly(day);
+  return addCalendarDays(current, -weekOrder(current.weekday, weekStart));
+}

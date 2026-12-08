@@ -45,6 +45,9 @@ class Routines extends Table {
   /// Default rest between strength sets, in seconds.
   IntColumn get restSeconds => integer().withDefault(const Constant(90))();
 
+  /// Weekday (1 Monday … 7 Sunday) a weekly routine's week starts on.
+  IntColumn get weekStart => integer().withDefault(const Constant(1))();
+
   /// Default rest after the last set of an exercise, before the next one.
   IntColumn get exerciseRestSeconds =>
       integer().withDefault(const Constant(120))();
@@ -320,7 +323,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 15;
+  int get schemaVersion => 16;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -433,6 +436,9 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 15) {
         await migrator.createTable(nextAdjustments);
+      }
+      if (from < 16) {
+        await migrator.addColumn(routines, routines.weekStart);
       }
     },
     beforeOpen: (details) async {
