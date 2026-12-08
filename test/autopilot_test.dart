@@ -321,6 +321,26 @@ void main() {
     },
   );
 
+  testWidgets('the current set can be edited before doing it', (tester) async {
+    _usePhone(tester);
+    final database = await _seed(restSeconds: 90);
+    await _pump(tester, database, anchor);
+
+    await _openAutopilot(tester);
+    await tester.tap(find.byKey(const Key('autopilot-perform-edit')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, '25');
+    await tester.enterText(find.byType(TextField).last, '4');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('25 kg × 4'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('autopilot-end')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('warm-ups can be added when an exercise starts', (tester) async {
     _usePhone(tester);
     final database = await _seed(restSeconds: 90);
