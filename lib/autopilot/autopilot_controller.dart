@@ -43,8 +43,9 @@ class AutopilotStep {
   final int restSeconds;
   final int targetReps;
 
-  /// Warm-up sets do not count for progression.
-  final bool warmup;
+  /// Warm-up sets do not count for progression. A set just done can be
+  /// turned into a warm-up during its rest.
+  bool warmup;
 
   /// Warm-ups planned before the working sets of this exercise.
   final int warmupCount;
@@ -578,6 +579,25 @@ class AutopilotController extends Notifier<AutopilotSession?> {
       ..reps = reps
       ..rpe = rpe
       ..edited = true;
+    session.error = null;
+    _emit();
+    if (step.done) {
+      await logSet(step);
+    }
+  }
+
+  /// Turns [step] into a warm-up or back into a work set. Saves it when the
+  /// set is done.
+  Future<void> setWarmup(AutopilotStep step, bool warmup) async {
+    final session = state;
+    if (session == null || step.warmup == warmup) {
+      return;
+    }
+    step.warmup = warmup;
+    if (warmup) {
+      step.rpe = null;
+    }
+    renumberSteps(session.steps);
     session.error = null;
     _emit();
     if (step.done) {
