@@ -115,15 +115,20 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
   }
 
   Future<void> _edit(AutopilotStep step) async {
+    final following = _controller.followingSets(step);
     final edited = await editStrengthSet(
       context,
       weightKg: step.displayKg,
       reps: step.displayReps,
       rpe: step.rpe,
       askRpe: ref.read(advancedModeProvider).value ?? false,
+      following: following.length,
     );
     if (!mounted || edited == null) {
       return;
+    }
+    if (edited.applyToFollowing) {
+      _controller.setWeight(following, edited.weightKg);
     }
     await _controller.editSet(
       step,

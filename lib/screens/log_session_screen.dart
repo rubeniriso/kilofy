@@ -382,18 +382,32 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
     LogExerciseSeed seed,
     int index,
   ) async {
-    final draft = _sets[seed.exercise]![index];
+    final drafts = _sets[seed.exercise]!;
+    final draft = drafts[index];
+    // Later sets of the same kind, still to do, can take the new weight.
+    final following = [
+      for (final other in drafts.skip(index + 1))
+        if (other.warmup == draft.warmup && !other.done) other,
+    ];
     final edited = await editStrengthSet(
       context,
       weightKg: draft.displayKg,
       reps: draft.displayReps,
       rpe: draft.rpe,
       askRpe: ref.read(advancedModeProvider).value ?? false,
+      following: following.length,
     );
     if (!mounted || edited == null) {
       return;
     }
     setState(() {
+      if (edited.applyToFollowing) {
+        for (final other in following) {
+          other
+            ..weight = edited.weightKg
+            ..edited = true;
+        }
+      }
       draft.weight = edited.weightKg;
       draft.reps = edited.reps;
       draft.rpe = edited.rpe;

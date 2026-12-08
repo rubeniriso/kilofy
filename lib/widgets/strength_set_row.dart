@@ -296,7 +296,14 @@ class SetPill extends StatelessWidget {
   }
 }
 
-typedef EditedSet = ({double weightKg, int reps, double? rpe});
+/// What the set editor returns. [applyToFollowing] asks to give the same
+/// weight to the sets after this one.
+typedef EditedSet = ({
+  double weightKg,
+  int reps,
+  double? rpe,
+  bool applyToFollowing,
+});
 
 /// Edits one set in a sheet from the bottom. With [askRpe] it also takes
 /// the set's RPE.
@@ -307,6 +314,7 @@ Future<EditedSet?> editStrengthSet(
   String title = 'Edit set',
   double? rpe,
   bool askRpe = false,
+  int following = 0,
 }) {
   return showModalBottomSheet<EditedSet>(
     context: context,
@@ -319,6 +327,7 @@ Future<EditedSet?> editStrengthSet(
       title: title,
       rpe: rpe,
       askRpe: askRpe,
+      following: following,
     ),
   );
 }
@@ -333,6 +342,7 @@ class _EditSetSheet extends StatefulWidget {
     required this.title,
     this.rpe,
     this.askRpe = false,
+    this.following = 0,
   });
 
   final double weightKg;
@@ -340,6 +350,9 @@ class _EditSetSheet extends StatefulWidget {
   final String title;
   final double? rpe;
   final bool askRpe;
+
+  /// Sets after this one, still to do, that can take its new weight.
+  final int following;
 
   @override
   State<_EditSetSheet> createState() => _EditSetSheetState();
@@ -350,6 +363,7 @@ class _EditSetSheetState extends State<_EditSetSheet> {
   late final TextEditingController _reps;
   late final TextEditingController _rpe;
   String? _error;
+  var _applyToFollowing = false;
 
   @override
   void initState() {
@@ -408,6 +422,7 @@ class _EditSetSheetState extends State<_EditSetSheet> {
       weightKg: weight,
       reps: reps,
       rpe: widget.askRpe ? rpe : widget.rpe,
+      applyToFollowing: widget.following > 0 && _applyToFollowing,
     ));
   }
 
@@ -513,6 +528,16 @@ class _EditSetSheetState extends State<_EditSetSheet> {
                 inputFormatters: [
                   FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
                 ],
+              ),
+            ],
+            if (widget.following > 0) ...[
+              const SizedBox(height: 8),
+              SwitchListTile(
+                key: const Key('edit-set-apply-following'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(s.applyWeightToFollowing(widget.following)),
+                value: _applyToFollowing,
+                onChanged: (value) => setState(() => _applyToFollowing = value),
               ),
             ],
             const SizedBox(height: 24),
