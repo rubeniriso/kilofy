@@ -377,6 +377,17 @@ class GymRepository {
         ? null
         : parseIsoDate(routine.anchorMonday!);
     final shifts = await _scheduleShifts(id);
+    final weekStart = kind == RoutineKind.staticWeek && storedStart == null
+        ? routine.weekStart
+        : DateTime.monday;
+    if (!pattern) {
+      days.sort(
+        (a, b) => weekOrder(
+          a.weekday,
+          weekStart,
+        ).compareTo(weekOrder(b.weekday, weekStart)),
+      );
+    }
 
     return RoutineDetails(
       id: routine.id,
@@ -391,6 +402,7 @@ class GymRepository {
       ),
       restSeconds: routine.restSeconds,
       exerciseRestSeconds: routine.exerciseRestSeconds,
+      weekStart: weekStart,
       progressionMode: ProgressionMode.fromStorage(routine.progressionMode),
       volume: _volumeOf(routine),
       rpe: _rpeOf(routine),
@@ -933,6 +945,14 @@ class GymRepository {
                 ..where((row) => row.routineId.equals(routineId))
                 ..orderBy([(row) => OrderingTerm.asc(row.weekday)]))
               .get();
+      if (kind == RoutineKind.staticWeek) {
+        rows.sort(
+          (a, b) => weekOrder(
+            a.weekday,
+            routine.weekStart,
+          ).compareTo(weekOrder(b.weekday, routine.weekStart)),
+        );
+      }
       final positions = [for (final row in rows) row.weekday];
       final fromIndex = positions.indexOf(from);
       final toIndex = positions.indexOf(to);
@@ -959,6 +979,30 @@ class GymRepository {
             );
       }
     });
+  }
+
+  /// Starts a weekly routine's week on [weekday] (1 Monday … 7 Sunday).
+  ///
+  /// Each day keeps its workout. Only the order the week is shown in
+  /// changes.
+  Future<void> setWeekStart(int routineId, int weekday) async {
+    if (weekday < DateTime.monday || weekday > DateTime.sunday) {
+      throw ArgumentError('Choose a day of the week.');
+    }
+    final routine = await (_db.select(
+      _db.routines,
+    )..where((row) => row.id.equals(routineId))).getSingleOrNull();
+    if (routine == null) {
+      throw ArgumentError('That routine is gone.');
+    }
+    if (RoutineKind.fromStorage(routine.kind) != RoutineKind.staticWeek ||
+        routine.anchorMonday != null) {
+      throw ArgumentError(
+        'Only a weekly routine can start its week on another day.',
+      );
+    }
+    await (_db.update(_db.routines)..where((row) => row.id.equals(routineId)))
+        .write(RoutinesCompanion(weekStart: Value(weekday)));
   }
 
   Future<void> setPatternStart({
@@ -1832,6 +1876,7 @@ class GymRepository {
         anchorMonday: details.anchorMonday == null
             ? null
             : formatIsoDate(details.anchorMonday!),
+        weekStart: details.weekStart,
         startWeightsKg: details.startWeightsKg,
         customExercises: customExercises,
         weekdays: [
@@ -1885,6 +1930,11 @@ class GymRepository {
             : parseIsoDate(file.patternStart!),
       );
       await setExerciseRestSeconds(id, file.exerciseRestSeconds);
+      if (file.kind == RoutineKind.staticWeek &&
+          file.anchorMonday == null &&
+          file.weekStart != DateTime.monday) {
+        await setWeekStart(id, file.weekStart);
+      }
       final idsByName = <String, int>{};
       for (final workout in file.workouts) {
         final workoutId = await createWorkout(
@@ -2662,10 +2712,7 @@ class GymRepository {
     final dates = routine.anchorMonday == null
         ? [
             for (var offset = 0; offset < 7; offset++)
-              addCalendarDays(
-                addCalendarDays(today, DateTime.monday - today.weekday),
-                offset,
-              ),
+              addCalendarDays(startOfWeek(today, routine.weekStart), offset),
           ]
         : [
             // Whole weeks, so the plan grid never cuts a week short.

@@ -229,6 +229,38 @@ void main() {
     );
   });
 
+  testWidgets('a weekly routine can start its week on Wednesday', (
+    tester,
+  ) async {
+    _usePhone(tester);
+    final database = await _seed();
+    await GymRepository(database).createRoutine('Week');
+    await _pump(tester, database, anchor);
+
+    await tester.tap(find.byTooltip('Open menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'Routines'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Week').hitTestable());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Workouts'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Starts on Monday'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('week-start')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('week-start-3')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Starts on Wednesday'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.byKey(const Key('day-3'))).dy,
+      lessThan(tester.getTopLeft(find.byKey(const Key('day-1'))).dy),
+    );
+  });
+
   testWidgets('home says rest inside the plan and nothing after it', (
     tester,
   ) async {

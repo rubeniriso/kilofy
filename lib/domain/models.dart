@@ -235,6 +235,7 @@ class RoutineDetails {
     this.patternStart,
     this.pattern = const [],
     this.shifts = const [],
+    this.weekStart = DateTime.monday,
   });
 
   final int id;
@@ -265,6 +266,10 @@ class RoutineDetails {
   /// First calendar day of a custom pattern. Null for other routines.
   final DateTime? patternStart;
   final List<PatternDayRow> pattern;
+
+  /// Weekday the week starts on. Days are listed from it. A 12-week
+  /// template always starts on Monday.
+  final int weekStart;
 
   /// Answers to skipped workouts that moved the calendar forward.
   final List<ScheduleShift> shifts;

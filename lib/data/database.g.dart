@@ -114,6 +114,18 @@ class $RoutinesTable extends Routines with TableInfo<$RoutinesTable, Routine> {
     requiredDuringInsert: false,
     defaultValue: const Constant(90),
   );
+  static const VerificationMeta _weekStartMeta = const VerificationMeta(
+    'weekStart',
+  );
+  @override
+  late final GeneratedColumn<int> weekStart = GeneratedColumn<int>(
+    'week_start',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
   static const VerificationMeta _exerciseRestSecondsMeta =
       const VerificationMeta('exerciseRestSeconds');
   @override
@@ -231,6 +243,7 @@ class $RoutinesTable extends Routines with TableInfo<$RoutinesTable, Routine> {
     incrementAmount,
     incrementUnit,
     restSeconds,
+    weekStart,
     exerciseRestSeconds,
     progressionMode,
     volumeTarget,
@@ -319,6 +332,12 @@ class $RoutinesTable extends Routines with TableInfo<$RoutinesTable, Routine> {
           data['rest_seconds']!,
           _restSecondsMeta,
         ),
+      );
+    }
+    if (data.containsKey('week_start')) {
+      context.handle(
+        _weekStartMeta,
+        weekStart.isAcceptableOrUnknown(data['week_start']!, _weekStartMeta),
       );
     }
     if (data.containsKey('exercise_rest_seconds')) {
@@ -438,6 +457,10 @@ class $RoutinesTable extends Routines with TableInfo<$RoutinesTable, Routine> {
         DriftSqlType.int,
         data['${effectivePrefix}rest_seconds'],
       )!,
+      weekStart: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}week_start'],
+      )!,
       exerciseRestSeconds: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}exercise_rest_seconds'],
@@ -505,6 +528,9 @@ class Routine extends DataClass implements Insertable<Routine> {
   /// Default rest between strength sets, in seconds.
   final int restSeconds;
 
+  /// Weekday (1 Monday … 7 Sunday) a weekly routine's week starts on.
+  final int weekStart;
+
   /// Default rest after the last set of an exercise, before the next one.
   final int exerciseRestSeconds;
 
@@ -531,6 +557,7 @@ class Routine extends DataClass implements Insertable<Routine> {
     required this.incrementAmount,
     required this.incrementUnit,
     required this.restSeconds,
+    required this.weekStart,
     required this.exerciseRestSeconds,
     required this.progressionMode,
     required this.volumeTarget,
@@ -555,6 +582,7 @@ class Routine extends DataClass implements Insertable<Routine> {
     map['increment_amount'] = Variable<double>(incrementAmount);
     map['increment_unit'] = Variable<String>(incrementUnit);
     map['rest_seconds'] = Variable<int>(restSeconds);
+    map['week_start'] = Variable<int>(weekStart);
     map['exercise_rest_seconds'] = Variable<int>(exerciseRestSeconds);
     map['progression_mode'] = Variable<String>(progressionMode);
     map['volume_target'] = Variable<String>(volumeTarget);
@@ -582,6 +610,7 @@ class Routine extends DataClass implements Insertable<Routine> {
       incrementAmount: Value(incrementAmount),
       incrementUnit: Value(incrementUnit),
       restSeconds: Value(restSeconds),
+      weekStart: Value(weekStart),
       exerciseRestSeconds: Value(exerciseRestSeconds),
       progressionMode: Value(progressionMode),
       volumeTarget: Value(volumeTarget),
@@ -611,6 +640,7 @@ class Routine extends DataClass implements Insertable<Routine> {
       incrementAmount: serializer.fromJson<double>(json['incrementAmount']),
       incrementUnit: serializer.fromJson<String>(json['incrementUnit']),
       restSeconds: serializer.fromJson<int>(json['restSeconds']),
+      weekStart: serializer.fromJson<int>(json['weekStart']),
       exerciseRestSeconds: serializer.fromJson<int>(
         json['exerciseRestSeconds'],
       ),
@@ -637,6 +667,7 @@ class Routine extends DataClass implements Insertable<Routine> {
       'incrementAmount': serializer.toJson<double>(incrementAmount),
       'incrementUnit': serializer.toJson<String>(incrementUnit),
       'restSeconds': serializer.toJson<int>(restSeconds),
+      'weekStart': serializer.toJson<int>(weekStart),
       'exerciseRestSeconds': serializer.toJson<int>(exerciseRestSeconds),
       'progressionMode': serializer.toJson<String>(progressionMode),
       'volumeTarget': serializer.toJson<String>(volumeTarget),
@@ -659,6 +690,7 @@ class Routine extends DataClass implements Insertable<Routine> {
     double? incrementAmount,
     String? incrementUnit,
     int? restSeconds,
+    int? weekStart,
     int? exerciseRestSeconds,
     String? progressionMode,
     String? volumeTarget,
@@ -678,6 +710,7 @@ class Routine extends DataClass implements Insertable<Routine> {
     incrementAmount: incrementAmount ?? this.incrementAmount,
     incrementUnit: incrementUnit ?? this.incrementUnit,
     restSeconds: restSeconds ?? this.restSeconds,
+    weekStart: weekStart ?? this.weekStart,
     exerciseRestSeconds: exerciseRestSeconds ?? this.exerciseRestSeconds,
     progressionMode: progressionMode ?? this.progressionMode,
     volumeTarget: volumeTarget ?? this.volumeTarget,
@@ -711,6 +744,7 @@ class Routine extends DataClass implements Insertable<Routine> {
       restSeconds: data.restSeconds.present
           ? data.restSeconds.value
           : this.restSeconds,
+      weekStart: data.weekStart.present ? data.weekStart.value : this.weekStart,
       exerciseRestSeconds: data.exerciseRestSeconds.present
           ? data.exerciseRestSeconds.value
           : this.exerciseRestSeconds,
@@ -749,6 +783,7 @@ class Routine extends DataClass implements Insertable<Routine> {
           ..write('incrementAmount: $incrementAmount, ')
           ..write('incrementUnit: $incrementUnit, ')
           ..write('restSeconds: $restSeconds, ')
+          ..write('weekStart: $weekStart, ')
           ..write('exerciseRestSeconds: $exerciseRestSeconds, ')
           ..write('progressionMode: $progressionMode, ')
           ..write('volumeTarget: $volumeTarget, ')
@@ -773,6 +808,7 @@ class Routine extends DataClass implements Insertable<Routine> {
     incrementAmount,
     incrementUnit,
     restSeconds,
+    weekStart,
     exerciseRestSeconds,
     progressionMode,
     volumeTarget,
@@ -796,6 +832,7 @@ class Routine extends DataClass implements Insertable<Routine> {
           other.incrementAmount == this.incrementAmount &&
           other.incrementUnit == this.incrementUnit &&
           other.restSeconds == this.restSeconds &&
+          other.weekStart == this.weekStart &&
           other.exerciseRestSeconds == this.exerciseRestSeconds &&
           other.progressionMode == this.progressionMode &&
           other.volumeTarget == this.volumeTarget &&
@@ -817,6 +854,7 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
   final Value<double> incrementAmount;
   final Value<String> incrementUnit;
   final Value<int> restSeconds;
+  final Value<int> weekStart;
   final Value<int> exerciseRestSeconds;
   final Value<String> progressionMode;
   final Value<String> volumeTarget;
@@ -836,6 +874,7 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
     this.incrementAmount = const Value.absent(),
     this.incrementUnit = const Value.absent(),
     this.restSeconds = const Value.absent(),
+    this.weekStart = const Value.absent(),
     this.exerciseRestSeconds = const Value.absent(),
     this.progressionMode = const Value.absent(),
     this.volumeTarget = const Value.absent(),
@@ -856,6 +895,7 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
     this.incrementAmount = const Value.absent(),
     this.incrementUnit = const Value.absent(),
     this.restSeconds = const Value.absent(),
+    this.weekStart = const Value.absent(),
     this.exerciseRestSeconds = const Value.absent(),
     this.progressionMode = const Value.absent(),
     this.volumeTarget = const Value.absent(),
@@ -876,6 +916,7 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
     Expression<double>? incrementAmount,
     Expression<String>? incrementUnit,
     Expression<int>? restSeconds,
+    Expression<int>? weekStart,
     Expression<int>? exerciseRestSeconds,
     Expression<String>? progressionMode,
     Expression<String>? volumeTarget,
@@ -896,6 +937,7 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
       if (incrementAmount != null) 'increment_amount': incrementAmount,
       if (incrementUnit != null) 'increment_unit': incrementUnit,
       if (restSeconds != null) 'rest_seconds': restSeconds,
+      if (weekStart != null) 'week_start': weekStart,
       if (exerciseRestSeconds != null)
         'exercise_rest_seconds': exerciseRestSeconds,
       if (progressionMode != null) 'progression_mode': progressionMode,
@@ -919,6 +961,7 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
     Value<double>? incrementAmount,
     Value<String>? incrementUnit,
     Value<int>? restSeconds,
+    Value<int>? weekStart,
     Value<int>? exerciseRestSeconds,
     Value<String>? progressionMode,
     Value<String>? volumeTarget,
@@ -939,6 +982,7 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
       incrementAmount: incrementAmount ?? this.incrementAmount,
       incrementUnit: incrementUnit ?? this.incrementUnit,
       restSeconds: restSeconds ?? this.restSeconds,
+      weekStart: weekStart ?? this.weekStart,
       exerciseRestSeconds: exerciseRestSeconds ?? this.exerciseRestSeconds,
       progressionMode: progressionMode ?? this.progressionMode,
       volumeTarget: volumeTarget ?? this.volumeTarget,
@@ -980,6 +1024,9 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
     }
     if (restSeconds.present) {
       map['rest_seconds'] = Variable<int>(restSeconds.value);
+    }
+    if (weekStart.present) {
+      map['week_start'] = Variable<int>(weekStart.value);
     }
     if (exerciseRestSeconds.present) {
       map['exercise_rest_seconds'] = Variable<int>(exerciseRestSeconds.value);
@@ -1023,6 +1070,7 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
           ..write('incrementAmount: $incrementAmount, ')
           ..write('incrementUnit: $incrementUnit, ')
           ..write('restSeconds: $restSeconds, ')
+          ..write('weekStart: $weekStart, ')
           ..write('exerciseRestSeconds: $exerciseRestSeconds, ')
           ..write('progressionMode: $progressionMode, ')
           ..write('volumeTarget: $volumeTarget, ')
@@ -7391,6 +7439,7 @@ typedef $$RoutinesTableCreateCompanionBuilder = RoutinesCompanion Function({
   Value<double> incrementAmount,
   Value<String> incrementUnit,
   Value<int> restSeconds,
+  Value<int> weekStart,
   Value<int> exerciseRestSeconds,
   Value<String> progressionMode,
   Value<String> volumeTarget,
@@ -7411,6 +7460,7 @@ typedef $$RoutinesTableUpdateCompanionBuilder = RoutinesCompanion Function({
   Value<double> incrementAmount,
   Value<String> incrementUnit,
   Value<int> restSeconds,
+  Value<int> weekStart,
   Value<int> exerciseRestSeconds,
   Value<String> progressionMode,
   Value<String> volumeTarget,
@@ -7653,6 +7703,11 @@ class $$RoutinesTableFilterComposer
 
   ColumnFilters<int> get restSeconds => $composableBuilder(
     column: $table.restSeconds,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get weekStart => $composableBuilder(
+    column: $table.weekStart,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -7981,6 +8036,11 @@ class $$RoutinesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get weekStart => $composableBuilder(
+    column: $table.weekStart,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get exerciseRestSeconds => $composableBuilder(
     column: $table.exerciseRestSeconds,
     builder: (column) => ColumnOrderings(column),
@@ -8072,6 +8132,9 @@ class $$RoutinesTableAnnotationComposer
     column: $table.restSeconds,
     builder: (column) => column,
   );
+
+  GeneratedColumn<int> get weekStart =>
+      $composableBuilder(column: $table.weekStart, builder: (column) => column);
 
   GeneratedColumn<int> get exerciseRestSeconds => $composableBuilder(
     column: $table.exerciseRestSeconds,
@@ -8388,6 +8451,7 @@ class $$RoutinesTableTableManager
                 Value<double> incrementAmount = const Value.absent(),
                 Value<String> incrementUnit = const Value.absent(),
                 Value<int> restSeconds = const Value.absent(),
+                Value<int> weekStart = const Value.absent(),
                 Value<int> exerciseRestSeconds = const Value.absent(),
                 Value<String> progressionMode = const Value.absent(),
                 Value<String> volumeTarget = const Value.absent(),
@@ -8407,6 +8471,7 @@ class $$RoutinesTableTableManager
                 incrementAmount: incrementAmount,
                 incrementUnit: incrementUnit,
                 restSeconds: restSeconds,
+                weekStart: weekStart,
                 exerciseRestSeconds: exerciseRestSeconds,
                 progressionMode: progressionMode,
                 volumeTarget: volumeTarget,
@@ -8428,6 +8493,7 @@ class $$RoutinesTableTableManager
                 Value<double> incrementAmount = const Value.absent(),
                 Value<String> incrementUnit = const Value.absent(),
                 Value<int> restSeconds = const Value.absent(),
+                Value<int> weekStart = const Value.absent(),
                 Value<int> exerciseRestSeconds = const Value.absent(),
                 Value<String> progressionMode = const Value.absent(),
                 Value<String> volumeTarget = const Value.absent(),
@@ -8447,6 +8513,7 @@ class $$RoutinesTableTableManager
                 incrementAmount: incrementAmount,
                 incrementUnit: incrementUnit,
                 restSeconds: restSeconds,
+                weekStart: weekStart,
                 exerciseRestSeconds: exerciseRestSeconds,
                 progressionMode: progressionMode,
                 volumeTarget: volumeTarget,
