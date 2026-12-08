@@ -53,8 +53,9 @@ class DayStepper extends StatelessWidget {
   }
 }
 
-/// Opens the choice to postpone or skip today's workout.
-class CantTrainTodayButton extends ConsumerWidget {
+/// Options for an open training day: postpone or skip it, and, as its own
+/// button, do the next planned workout today instead.
+class CantTrainTodayButton extends StatelessWidget {
   const CantTrainTodayButton({
     super.key,
     required this.routineId,
@@ -69,15 +70,39 @@ class CantTrainTodayButton extends ConsumerWidget {
   final MissedWorkout? next;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: 4,
+      children: [
+        _CantTrainButton(routineId: routineId, day: day),
+        if (next != null)
+          SkipToNextWorkoutButton(
+            key: const Key('pull-next-instead'),
+            routineId: routineId,
+            day: day,
+            confirm: next,
+          ),
+      ],
+    );
+  }
+}
+
+/// Opens the choice to postpone or skip today's workout.
+class _CantTrainButton extends StatelessWidget {
+  const _CantTrainButton({required this.routineId, required this.day});
+
+  final int routineId;
+  final DateTime day;
+
+  @override
+  Widget build(BuildContext context) {
     return TextButton.icon(
       key: const Key('cant-train-today'),
       onPressed: () => showModalBottomSheet<void>(
         context: context,
         showDragHandle: true,
         isScrollControlled: true,
-        builder: (context) =>
-            _CantTrainSheet(routineId: routineId, day: day, next: next),
+        builder: (context) => _CantTrainSheet(routineId: routineId, day: day),
       ),
       icon: const Icon(Icons.event_repeat_outlined),
       label: Text(context.s.text("Can't train today")),
@@ -86,15 +111,10 @@ class CantTrainTodayButton extends ConsumerWidget {
 }
 
 class _CantTrainSheet extends ConsumerStatefulWidget {
-  const _CantTrainSheet({
-    required this.routineId,
-    required this.day,
-    this.next,
-  });
+  const _CantTrainSheet({required this.routineId, required this.day});
 
   final int routineId;
   final DateTime day;
-  final MissedWorkout? next;
 
   @override
   ConsumerState<_CantTrainSheet> createState() => _CantTrainSheetState();
@@ -190,36 +210,6 @@ class _CantTrainSheetState extends ConsumerState<_CantTrainSheet> {
                 child: Text(s.text('Skip today')),
               ),
             ),
-            if (widget.next != null) ...[
-              const Divider(height: 40),
-              Text(
-                s.text('Do the next workout today'),
-                style: theme.textTheme.titleMedium,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                s.pullNextHint(widget.next!),
-                style: theme.textTheme.bodySmall,
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton(
-                  key: const Key('pull-next-instead'),
-                  onPressed: _busy
-                      ? null
-                      : () => _run(
-                          () => ref.mutate(
-                            (repository) => repository.pullNextWorkout(
-                              routineId: widget.routineId,
-                              now: widget.day,
-                            ),
-                          ),
-                        ),
-                  child: Text(s.text('Skip to next workout')),
-                ),
-              ),
-            ],
           ],
         ),
       ),
@@ -278,33 +268,10 @@ class PullNextWorkoutButton extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        TextButton.icon(
+        SkipToNextWorkoutButton(
           key: const Key('pull-next-workout'),
-          onPressed: () async {
-            final messenger = ScaffoldMessenger.of(context);
-            final undo = s.text('Undo');
-            final done = s.text('Next workout moved to today.');
-            await ref.mutate(
-              (repository) =>
-                  repository.pullNextWorkout(routineId: routineId, now: day),
-            );
-            messenger.showSnackBar(
-              SnackBar(
-                content: Text(done),
-                action: SnackBarAction(
-                  label: undo,
-                  onPressed: () => ref.mutate(
-                    (repository) => repository.undoPullNextWorkout(
-                      routineId: routineId,
-                      now: day,
-                    ),
-                  ),
-                ),
-              ),
-            );
-          },
-          icon: const Icon(Icons.fast_forward_outlined),
-          label: Text(s.text('Skip to next workout')),
+          routineId: routineId,
+          day: day,
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -359,6 +326,78 @@ class TodayOptions extends ConsumerWidget {
           child: Align(alignment: Alignment.centerLeft, child: child),
         );
       },
+    );
+  }
+}
+
+/// Brings the next planned workout to today, with an undo. With [confirm]
+/// (a training day), asks first, since today's workout is dropped.
+class SkipToNextWorkoutButton extends ConsumerWidget {
+  const SkipToNextWorkoutButton({
+    super.key,
+    required this.routineId,
+    required this.day,
+    this.confirm,
+  });
+
+  final int routineId;
+  final DateTime day;
+  final MissedWorkout? confirm;
+
+  Future<void> _pull(BuildContext context, WidgetRef ref) async {
+    final s = context.s;
+    final next = confirm;
+    if (next != null) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(s.text('Do the next workout today')),
+          content: Text(s.pullNextHint(next)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(s.text('Cancel')),
+            ),
+            TextButton(
+              key: const Key('pull-next-confirm'),
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(s.text('Skip to next workout')),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !context.mounted) {
+        return;
+      }
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    final undo = s.text('Undo');
+    final done = s.text('Next workout moved to today.');
+    await ref.mutate(
+      (repository) =>
+          repository.pullNextWorkout(routineId: routineId, now: day),
+    );
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(done),
+        persist: false,
+        action: SnackBarAction(
+          label: undo,
+          onPressed: () => ref.mutate(
+            (repository) =>
+                repository.undoPullNextWorkout(routineId: routineId, now: day),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return TextButton.icon(
+      onPressed: () => _pull(context, ref),
+      icon: const Icon(Icons.fast_forward_outlined),
+      label: Text(context.s.text('Skip to next workout')),
     );
   }
 }

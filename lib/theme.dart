@@ -102,6 +102,12 @@ ThemeData buildAppTheme(Brightness brightness) {
       ),
     ),
     dividerTheme: DividerThemeData(color: scheme.outlineVariant),
+    // Undo bars can be closed with the X or swiped away sideways.
+    snackBarTheme: const SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      showCloseIcon: true,
+      dismissDirection: DismissDirection.horizontal,
+    ),
   );
 }
 
