@@ -2668,9 +2668,10 @@ class GymRepository {
               ),
           ]
         : [
+            // Whole weeks, so the plan grid never cuts a week short.
             for (
               var offset = 0;
-              offset < templateLengthDays + shifted;
+              offset < _wholeWeeks(templateLengthDays + shifted);
               offset++
             )
               addCalendarDays(routine.anchorMonday!, offset),
@@ -4020,3 +4021,6 @@ const _postponeKind = 'postpone';
 const _pullKind = 'pull';
 const _skipKind = 'skip';
 const _skipTodayKind = 'skip_today';
+
+/// [days] rounded up to whole weeks, at least one.
+int _wholeWeeks(int days) => days <= 7 ? 7 : (days + 6) ~/ 7 * 7;
