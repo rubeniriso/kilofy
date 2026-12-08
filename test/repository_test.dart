@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gym_app/data/database.dart';
 import 'package:gym_app/data/gym_repository.dart';
@@ -998,6 +1000,56 @@ void main() {
     );
     expect(
       days.singleWhere((day) => day.date == DateTime(2026, 11, 3)).logged,
+      isFalse,
+    );
+  });
+
+  test('a routine exports and imports with its logs', () async {
+    final repository = await _open();
+    final original = await repository.createFromTemplate(
+      name: 'StrongLifts',
+      anchorMonday: anchor,
+      startWeightsKg: _weights(),
+    );
+    await repository.logSession(
+      routineId: original,
+      loggedOn: anchor,
+      workoutId: ((await repository.loadDay(
+        original,
+        anchor,
+      )) as TodayWorkout).workoutId,
+      lifts: [
+        LoggedLift(
+          exercise: Exercise.squat,
+          weightKg: 60,
+          reps: const [5, 5, 5, 4],
+          warmupCount: 1,
+          setWeights: const [20, 60, 60, 60],
+          setRpe: const [null, 7, 8, 9.5],
+        ),
+        _lift(Exercise.benchPress, 40, [5, 5, 5]),
+      ],
+    );
+    final wednesday = addCalendarDays(anchor, 2);
+    await repository.skipToday(routineId: original, now: wednesday);
+
+    final plain = await repository.exportRoutine(original);
+    expect(jsonDecode(plain), isNot(contains('history')));
+
+    final full = await repository.exportRoutine(original, withLogs: true);
+    final history = (jsonDecode(full) as Map)['history'] as Map;
+    expect(history['sessions'], hasLength(1));
+    expect(history['scheduleAdjustments'], hasLength(1));
+
+    final copy = await repository.importRoutine(full);
+    final monday = await repository.loadDay(copy, anchor) as TodayWorkout;
+    expect(monday.logged, isTrue);
+    final again = await repository.exportRoutine(copy, withLogs: true);
+    expect((jsonDecode(again) as Map)['history'], history);
+
+    final empty = await repository.importRoutine(plain);
+    expect(
+      (await repository.loadDay(empty, anchor) as TodayWorkout).logged,
       isFalse,
     );
   });

@@ -206,15 +206,53 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
   }
 
   Future<void> _export(RoutineDetails routine) async {
+    final withLogs = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        final s = context.s;
+        return SimpleDialog(
+          title: Text(s.text('Export')),
+          children: [
+            ListTile(
+              key: const Key('export-routine-only'),
+              leading: const Icon(Icons.description_outlined),
+              title: Text(s.text('Routine only')),
+              subtitle: Text(s.text('The plan, without your logged workouts.')),
+              onTap: () => Navigator.pop(context, false),
+            ),
+            ListTile(
+              key: const Key('export-routine-logs'),
+              leading: const Icon(Icons.history),
+              title: Text(s.text('Routine and logs')),
+              subtitle: Text(
+                s.text(
+                  'The plan plus every logged workout, skip and adjustment.',
+                ),
+              ),
+              onTap: () => Navigator.pop(context, true),
+            ),
+          ],
+        );
+      },
+    );
+    if (withLogs == null || !mounted) {
+      return;
+    }
     final repository = await ref.read(repositoryProvider.future);
-    final json = await repository.exportRoutine(routine.id);
+    final json = await repository.exportRoutine(routine.id, withLogs: withLogs);
     await Clipboard.setData(ClipboardData(text: json));
     if (!mounted) {
       return;
     }
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(context.s.text('Template copied.'))));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          context.s.text(
+            withLogs ? 'Routine and logs copied.' : 'Template copied.',
+          ),
+        ),
+      ),
+    );
   }
 }
 

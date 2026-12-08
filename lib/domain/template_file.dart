@@ -24,6 +24,7 @@ class TemplateFile {
     this.slots = const [],
     this.patternStart,
     this.pattern = const [],
+    this.history,
   });
 
   final String name;
@@ -49,6 +50,125 @@ class TemplateFile {
   /// First calendar day of a custom pattern.
   final String? patternStart;
   final List<TemplatePatternDay> pattern;
+
+  /// Logged training, when the file was exported with it. Null otherwise.
+  final TemplateHistory? history;
+}
+
+/// Everything the user logged on a routine: sessions with their sets, skipped
+/// or postponed days, workouts picked by hand and next-session tweaks.
+class TemplateHistory {
+  const TemplateHistory({
+    this.sessions = const [],
+    this.scheduleAdjustments = const [],
+    this.dayPicks = const [],
+    this.nextAdjustments = const [],
+  });
+
+  final List<TemplateSession> sessions;
+  final List<TemplateScheduleAdjustment> scheduleAdjustments;
+  final List<TemplateDayPick> dayPicks;
+  final List<TemplateNextAdjustment> nextAdjustments;
+
+  bool get isEmpty =>
+      sessions.isEmpty &&
+      scheduleAdjustments.isEmpty &&
+      dayPicks.isEmpty &&
+      nextAdjustments.isEmpty;
+}
+
+class TemplateSession {
+  const TemplateSession({
+    required this.day,
+    required this.workoutName,
+    required this.lifts,
+    this.slotIndex,
+  });
+
+  /// YYYY-MM-DD.
+  final String day;
+  final String workoutName;
+
+  /// Position in [TemplateFile.slots] it was logged against, if any.
+  final int? slotIndex;
+  final List<TemplateLift> lifts;
+}
+
+class TemplateLift {
+  const TemplateLift({
+    required this.exercise,
+    required this.weightKg,
+    required this.sets,
+    this.targetReps,
+  });
+
+  final Exercise exercise;
+  final double weightKg;
+  final int? targetReps;
+  final List<TemplateLoggedSet> sets;
+}
+
+class TemplateLoggedSet {
+  const TemplateLoggedSet({
+    required this.setIndex,
+    required this.reps,
+    this.weightKg,
+    this.speedKmh,
+    this.durationSeconds,
+    this.durationUnit,
+    this.warmup = false,
+    this.rpe,
+  });
+
+  final int setIndex;
+  final int reps;
+  final double? weightKg;
+  final double? speedKmh;
+  final int? durationSeconds;
+
+  /// Storage key of a [DurationUnit].
+  final String? durationUnit;
+  final bool warmup;
+  final double? rpe;
+}
+
+class TemplateScheduleAdjustment {
+  const TemplateScheduleAdjustment({
+    required this.fromDay,
+    required this.shiftDays,
+    required this.kind,
+  });
+
+  final String fromDay;
+  final int shiftDays;
+  final String kind;
+}
+
+class TemplateDayPick {
+  const TemplateDayPick({required this.day, required this.workoutName});
+
+  final String day;
+  final String workoutName;
+}
+
+class TemplateNextAdjustment {
+  const TemplateNextAdjustment({
+    required this.workoutName,
+    required this.exercise,
+    required this.afterDay,
+    required this.instances,
+    this.deltaKg = 0,
+    this.deltaSets = 0,
+    this.deltaReps = 0,
+  });
+
+  final String workoutName;
+  final Exercise exercise;
+  final String afterDay;
+  final int instances;
+  final double deltaKg;
+  final int deltaSets;
+  final int deltaReps;
 }
 
 class TemplateWeekday {
@@ -216,6 +336,9 @@ TemplateFile decodeTemplate(String source) {
         for (final workout in workouts)
           if (workout is Map) _workout(Map<String, Object?>.from(workout)),
     ],
+    history: map['history'] is Map
+        ? _history(Map<String, Object?>.from(map['history']! as Map))
+        : null,
   );
 }
 
@@ -319,7 +442,157 @@ Map<String, Object?> _toMap(TemplateFile file) {
           ],
         },
     ],
+    if (file.history != null) 'history': _historyToMap(file.history!),
   };
+}
+
+Map<String, Object?> _historyToMap(TemplateHistory history) {
+  return {
+    'sessions': [
+      for (final session in history.sessions)
+        {
+          'day': session.day,
+          'workout': session.workoutName,
+          'slot': ?session.slotIndex,
+          'lifts': [
+            for (final lift in session.lifts)
+              {
+                'exercise': lift.exercise.storageKey,
+                'weightKg': lift.weightKg,
+                'targetReps': ?lift.targetReps,
+                'sets': [
+                  for (final set in lift.sets)
+                    {
+                      'index': set.setIndex,
+                      'reps': set.reps,
+                      'weightKg': ?set.weightKg,
+                      'speedKmh': ?set.speedKmh,
+                      'durationSeconds': ?set.durationSeconds,
+                      'durationUnit': ?set.durationUnit,
+                      if (set.warmup) 'warmup': true,
+                      'rpe': ?set.rpe,
+                    },
+                ],
+              },
+          ],
+        },
+    ],
+    'scheduleAdjustments': [
+      for (final adjustment in history.scheduleAdjustments)
+        {
+          'fromDay': adjustment.fromDay,
+          'shiftDays': adjustment.shiftDays,
+          'kind': adjustment.kind,
+        },
+    ],
+    'dayPicks': [
+      for (final pick in history.dayPicks)
+        {'day': pick.day, 'workout': pick.workoutName},
+    ],
+    'nextAdjustments': [
+      for (final adjustment in history.nextAdjustments)
+        {
+          'workout': adjustment.workoutName,
+          'exercise': adjustment.exercise.storageKey,
+          'afterDay': adjustment.afterDay,
+          'instances': adjustment.instances,
+          'deltaKg': adjustment.deltaKg,
+          'deltaSets': adjustment.deltaSets,
+          'deltaReps': adjustment.deltaReps,
+        },
+    ],
+  };
+}
+
+List<Map<String, Object?>> _maps(Object? value) {
+  return [
+    if (value is List)
+      for (final item in value)
+        if (item is Map) Map<String, Object?>.from(item),
+  ];
+}
+
+double? _double(Object? value) => value is num ? value.toDouble() : null;
+
+TemplateHistory _history(Map<String, Object?> map) {
+  return TemplateHistory(
+    sessions: [
+      for (final session in _maps(map['sessions']))
+        if (session['day'] is String && session['workout'] is String)
+          TemplateSession(
+            day: session['day']! as String,
+            workoutName: session['workout']! as String,
+            slotIndex: session['slot'] is int ? session['slot']! as int : null,
+            lifts: [
+              for (final lift in _maps(session['lifts']))
+                if (lift['exercise'] is String)
+                  TemplateLift(
+                    exercise: Exercise.fromStorage(lift['exercise']! as String),
+                    weightKg: _double(lift['weightKg']) ?? 0,
+                    targetReps: lift['targetReps'] is int
+                        ? lift['targetReps']! as int
+                        : null,
+                    sets: [
+                      for (final set in _maps(lift['sets']))
+                        TemplateLoggedSet(
+                          setIndex: set['index'] is int
+                              ? set['index']! as int
+                              : 0,
+                          reps: set['reps'] is int ? set['reps']! as int : 0,
+                          weightKg: _double(set['weightKg']),
+                          speedKmh: _double(set['speedKmh']),
+                          durationSeconds: set['durationSeconds'] is int
+                              ? set['durationSeconds']! as int
+                              : null,
+                          durationUnit: set['durationUnit'] as String?,
+                          warmup: set['warmup'] == true,
+                          rpe: _double(set['rpe']),
+                        ),
+                    ],
+                  ),
+            ],
+          ),
+    ],
+    scheduleAdjustments: [
+      for (final adjustment in _maps(map['scheduleAdjustments']))
+        if (adjustment['fromDay'] is String &&
+            adjustment['shiftDays'] is int &&
+            adjustment['kind'] is String)
+          TemplateScheduleAdjustment(
+            fromDay: adjustment['fromDay']! as String,
+            shiftDays: adjustment['shiftDays']! as int,
+            kind: adjustment['kind']! as String,
+          ),
+    ],
+    dayPicks: [
+      for (final pick in _maps(map['dayPicks']))
+        if (pick['day'] is String && pick['workout'] is String)
+          TemplateDayPick(
+            day: pick['day']! as String,
+            workoutName: pick['workout']! as String,
+          ),
+    ],
+    nextAdjustments: [
+      for (final adjustment in _maps(map['nextAdjustments']))
+        if (adjustment['workout'] is String &&
+            adjustment['exercise'] is String &&
+            adjustment['afterDay'] is String &&
+            adjustment['instances'] is int)
+          TemplateNextAdjustment(
+            workoutName: adjustment['workout']! as String,
+            exercise: Exercise.fromStorage(adjustment['exercise']! as String),
+            afterDay: adjustment['afterDay']! as String,
+            instances: adjustment['instances']! as int,
+            deltaKg: _double(adjustment['deltaKg']) ?? 0,
+            deltaSets: adjustment['deltaSets'] is int
+                ? adjustment['deltaSets']! as int
+                : 0,
+            deltaReps: adjustment['deltaReps'] is int
+                ? adjustment['deltaReps']! as int
+                : 0,
+          ),
+    ],
+  );
 }
 
 List<Exercise> _customExercises(Object? value) {

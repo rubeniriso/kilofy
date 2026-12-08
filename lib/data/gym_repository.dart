@@ -1805,7 +1805,9 @@ class GymRepository {
         );
   }
 
-  Future<String> exportRoutine(int id) async {
+  /// The routine as a template file. With [withLogs] it also carries
+  /// everything logged on it, so importing it brings the history along.
+  Future<String> exportRoutine(int id, {bool withLogs = false}) async {
     await loadCatalog();
     final details = await routineDetails(id);
     final workouts = <TemplateWorkout>[];
@@ -1861,6 +1863,17 @@ class GymRepository {
     for (final exercise in details.startWeightsKg.keys) {
       take(exercise);
     }
+    final history = withLogs ? await _exportHistory(id, names) : null;
+    if (history != null) {
+      for (final session in history.sessions) {
+        for (final lift in session.lifts) {
+          take(lift.exercise);
+        }
+      }
+      for (final adjustment in history.nextAdjustments) {
+        take(adjustment.exercise);
+      }
+    }
     final customExercises = custom.values.toList()
       ..sort((a, b) => a.storageKey.compareTo(b.storageKey));
     return encodeTemplate(
@@ -1903,8 +1916,240 @@ class GymRepository {
               workoutName: day.workoutName,
             ),
         ],
+        history: history,
       ),
     );
+  }
+
+  Future<TemplateHistory> _exportHistory(
+    int routineId,
+    Map<int, String> workoutNames,
+  ) async {
+    final slots =
+        await (_db.select(_db.trainingSlots)
+              ..where((row) => row.routineId.equals(routineId))
+              ..orderBy([(row) => OrderingTerm.asc(row.sequenceIndex)]))
+            .get();
+    final slotIndexes = <int, int>{};
+    var index = 0;
+    for (final slot in slots) {
+      if (workoutNames.containsKey(slot.workoutId)) {
+        slotIndexes[slot.id] = index++;
+      }
+    }
+    final sessions =
+        await (_db.select(_db.sessions)
+              ..where((row) => row.routineId.equals(routineId))
+              ..orderBy([(row) => OrderingTerm.asc(row.loggedOn)]))
+            .get();
+    final exported = <TemplateSession>[];
+    for (final session in sessions) {
+      final workoutName = workoutNames[session.workoutId];
+      if (workoutName == null) {
+        continue;
+      }
+      final logs =
+          await (_db.select(_db.exerciseLogs)
+                ..where((row) => row.sessionId.equals(session.id))
+                ..orderBy([(row) => OrderingTerm.asc(row.id)]))
+              .get();
+      final lifts = <TemplateLift>[];
+      for (final log in logs) {
+        final sets =
+            await (_db.select(_db.setLogs)
+                  ..where((row) => row.exerciseLogId.equals(log.id))
+                  ..orderBy([(row) => OrderingTerm.asc(row.setIndex)]))
+                .get();
+        lifts.add(
+          TemplateLift(
+            exercise: log.exercise,
+            weightKg: log.weightKg,
+            targetReps: log.targetReps,
+            sets: [
+              for (final set in sets)
+                TemplateLoggedSet(
+                  setIndex: set.setIndex,
+                  reps: set.reps,
+                  weightKg: set.weightKg,
+                  speedKmh: set.speedKmh,
+                  durationSeconds: set.durationSeconds,
+                  durationUnit: set.durationUnit,
+                  warmup: set.isWarmup,
+                  rpe: set.rpe,
+                ),
+            ],
+          ),
+        );
+      }
+      exported.add(
+        TemplateSession(
+          day: session.loggedOn,
+          workoutName: workoutName,
+          slotIndex: session.trainingSlotId == null
+              ? null
+              : slotIndexes[session.trainingSlotId!],
+          lifts: lifts,
+        ),
+      );
+    }
+    final adjustments =
+        await (_db.select(_db.scheduleAdjustments)
+              ..where((row) => row.routineId.equals(routineId))
+              ..orderBy([(row) => OrderingTerm.asc(row.id)]))
+            .get();
+    final picks =
+        await (_db.select(_db.dayPicks)
+              ..where((row) => row.routineId.equals(routineId))
+              ..orderBy([(row) => OrderingTerm.asc(row.day)]))
+            .get();
+    final nexts =
+        await (_db.select(_db.nextAdjustments)
+              ..where((row) => row.routineId.equals(routineId))
+              ..orderBy([(row) => OrderingTerm.asc(row.id)]))
+            .get();
+    return TemplateHistory(
+      sessions: exported,
+      scheduleAdjustments: [
+        for (final adjustment in adjustments)
+          TemplateScheduleAdjustment(
+            fromDay: adjustment.fromDay,
+            shiftDays: adjustment.shiftDays,
+            kind: adjustment.kind,
+          ),
+      ],
+      dayPicks: [
+        for (final pick in picks)
+          if (workoutNames.containsKey(pick.workoutId))
+            TemplateDayPick(
+              day: pick.day,
+              workoutName: workoutNames[pick.workoutId]!,
+            ),
+      ],
+      nextAdjustments: [
+        for (final next in nexts)
+          if (workoutNames.containsKey(next.workoutId))
+            TemplateNextAdjustment(
+              workoutName: workoutNames[next.workoutId]!,
+              exercise: next.exercise,
+              afterDay: next.afterDay,
+              instances: next.instances,
+              deltaKg: next.deltaKg,
+              deltaSets: next.deltaSets,
+              deltaReps: next.deltaReps,
+            ),
+      ],
+    );
+  }
+
+  Future<void> _importHistory(
+    int routineId,
+    TemplateHistory history,
+    Map<String, int> workoutIds,
+    List<int> slotIds,
+  ) async {
+    for (final session in history.sessions) {
+      final workoutId = workoutIds[session.workoutName];
+      if (workoutId == null) {
+        continue;
+      }
+      final slotIndex = session.slotIndex;
+      final sessionId = await _db
+          .into(_db.sessions)
+          .insert(
+            SessionsCompanion.insert(
+              routineId: routineId,
+              loggedOn: session.day,
+              trainingSlotId: Value(
+                slotIndex != null &&
+                        slotIndex >= 0 &&
+                        slotIndex < slotIds.length
+                    ? slotIds[slotIndex]
+                    : null,
+              ),
+              workoutId: workoutId,
+            ),
+            mode: InsertMode.insertOrIgnore,
+          );
+      if (sessionId == 0) {
+        continue;
+      }
+      for (final lift in session.lifts) {
+        final logId = await _db
+            .into(_db.exerciseLogs)
+            .insert(
+              ExerciseLogsCompanion.insert(
+                sessionId: sessionId,
+                exercise: lift.exercise,
+                weightKg: lift.weightKg,
+                targetReps: Value(lift.targetReps),
+              ),
+            );
+        for (final set in lift.sets) {
+          await _db
+              .into(_db.setLogs)
+              .insert(
+                SetLogsCompanion.insert(
+                  exerciseLogId: logId,
+                  setIndex: set.setIndex,
+                  reps: set.reps,
+                  weightKg: Value(set.weightKg),
+                  speedKmh: Value(set.speedKmh),
+                  durationSeconds: Value(set.durationSeconds),
+                  durationUnit: Value(set.durationUnit),
+                  isWarmup: Value(set.warmup),
+                  rpe: Value(set.rpe),
+                ),
+              );
+        }
+      }
+    }
+    for (final adjustment in history.scheduleAdjustments) {
+      await _db
+          .into(_db.scheduleAdjustments)
+          .insert(
+            ScheduleAdjustmentsCompanion.insert(
+              routineId: routineId,
+              fromDay: adjustment.fromDay,
+              shiftDays: adjustment.shiftDays,
+              kind: adjustment.kind,
+            ),
+          );
+    }
+    for (final pick in history.dayPicks) {
+      final workoutId = workoutIds[pick.workoutName];
+      if (workoutId == null) {
+        continue;
+      }
+      await _db
+          .into(_db.dayPicks)
+          .insertOnConflictUpdate(
+            DayPicksCompanion.insert(
+              routineId: routineId,
+              day: pick.day,
+              workoutId: workoutId,
+            ),
+          );
+    }
+    for (final next in history.nextAdjustments) {
+      final workoutId = workoutIds[next.workoutName];
+      if (workoutId == null) {
+        continue;
+      }
+      await _db
+          .into(_db.nextAdjustments)
+          .insert(
+            NextAdjustmentsCompanion.insert(
+              routineId: routineId,
+              workoutId: workoutId,
+              exercise: next.exercise,
+              afterDay: next.afterDay,
+              instances: next.instances,
+              deltaKg: Value(next.deltaKg),
+              deltaSets: Value(next.deltaSets),
+              deltaReps: Value(next.deltaReps),
+            ),
+          );
+    }
   }
 
   Future<int> importRoutine(String source) async {
@@ -2003,12 +2248,13 @@ class GymRepository {
               ),
             );
       }
+      final slotIds = <int>[];
       for (var index = 0; index < file.slots.length; index++) {
         final workoutId = idsByName[file.slots[index]];
         if (workoutId == null) {
           throw ArgumentError('That file is not a template.');
         }
-        await _db
+        final slotId = await _db
             .into(_db.trainingSlots)
             .insert(
               TrainingSlotsCompanion.insert(
@@ -2017,6 +2263,7 @@ class GymRepository {
                 workoutId: workoutId,
               ),
             );
+        slotIds.add(slotId);
       }
       for (var index = 0; index < file.pattern.length; index++) {
         final day = file.pattern[index];
@@ -2030,6 +2277,10 @@ class GymRepository {
           isRest: day.isRest,
           workoutId: day.isRest ? null : linked,
         );
+      }
+      final history = file.history;
+      if (history != null) {
+        await _importHistory(id, history, idsByName, slotIds);
       }
       return id;
     });
