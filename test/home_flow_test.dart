@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -192,6 +193,46 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('You skipped today.'), findsNothing);
+  });
+
+  testWidgets('share asks whether to export the logs too', (tester) async {
+    _usePhone(tester);
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String?;
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    final database = await _seed();
+    await _pump(tester, database, anchor);
+
+    await tester.tap(find.byTooltip('Open menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'Routines'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('StrongLifts').hitTestable());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Share'));
+    await tester.pumpAndSettle();
+    expect(find.text('Routine only'), findsOneWidget);
+    expect(find.text('Routine and logs'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('export-routine-logs')));
+    for (var frame = 0; frame < 20; frame++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Routine and logs copied.'), findsOneWidget);
+    expect(copied, contains('"history"'));
   });
 
   testWidgets('the plan tab can bring the next workout forward', (

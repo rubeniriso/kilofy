@@ -682,6 +682,14 @@ const _es = <String, String>{
   'The week will stop deciding the workout. You choose it each day.':
       'La semana dejará de decidir el entrenamiento. Lo eliges cada día.',
   'Template copied.': 'Plantilla copiada.',
+  'Export': 'Exportar',
+  'Routine only': 'Solo rutina',
+  'The plan, without your logged workouts.':
+      'El plan, sin tus entrenamientos registrados.',
+  'Routine and logs': 'Rutina y registros',
+  'The plan plus every logged workout, skip and adjustment.':
+      'El plan y todos los entrenamientos registrados, saltos y ajustes.',
+  'Routine and logs copied.': 'Rutina y registros copiados.',
   'Add a workout, then choose it for today.':
       'Añade un entrenamiento y elígelo para hoy.',
   'Choose any workout for today. The next one is only a suggestion.': 'Elige cualquier entrenamiento para hoy. El siguiente es solo una sugerencia.',
