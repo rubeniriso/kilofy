@@ -1,7 +1,15 @@
 import 'package:flutter/widgets.dart';
 import 'package:gym_app/app.dart';
+import 'package:gym_app/app_preferences.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const GymApp());
+  final preferences = await AppPreferences.openOnDevice();
+  runApp(
+    GymApp(
+      themeMode: preferences.themeMode,
+      locale: preferences.locale,
+      restAlertSettings: preferences.restAlerts,
+    ),
+  );
 }

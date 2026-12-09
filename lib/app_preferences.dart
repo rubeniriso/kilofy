@@ -1,0 +1,107 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:gym_app/locale_controller.dart';
+import 'package:gym_app/rest_alerts/rest_alert_settings.dart';
+import 'package:gym_app/theme_mode_controller.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
+/// Theme, language and rest alert choices kept in a small JSON file, so they
+/// survive closing the app. [load] runs before the first frame, so the app
+/// opens with the saved theme and language right away.
+class AppPreferences {
+  AppPreferences(this.file);
+
+  final File file;
+
+  final themeMode = ThemeModeController();
+  final locale = LocaleController();
+  final restAlerts = RestAlertSettings();
+
+  Future<void> _pending = Future.value();
+
+  static Future<AppPreferences> openOnDevice() async {
+    final directory = await getApplicationDocumentsDirectory();
+    final preferences = AppPreferences(
+      File(p.join(directory.path, 'preferences.json')),
+    );
+    await preferences.load();
+    return preferences;
+  }
+
+  /// Reads the file into the controllers and saves every later change.
+  /// A missing or broken file leaves the defaults.
+  Future<void> load() async {
+    try {
+      if (await file.exists()) {
+        final data = jsonDecode(await file.readAsString());
+        if (data is Map<String, dynamic>) {
+          apply(data);
+        }
+      }
+    } on Object catch (error) {
+      debugPrint('Could not read preferences: $error');
+    }
+    themeMode.addListener(_save);
+    locale.addListener(_save);
+    restAlerts.addListener(_save);
+  }
+
+  @visibleForTesting
+  void apply(Map<String, dynamic> data) {
+    final theme = ThemeMode.values.asNameMap()[data['theme']];
+    if (theme != null) {
+      themeMode.setMode(theme);
+    }
+    final language = AppLanguage.values.asNameMap()[data['language']];
+    if (language != null) {
+      locale.setLanguage(language);
+    }
+    if (data['restSound'] case final bool sound) {
+      restAlerts.setSound(sound);
+    }
+    if (data['restVibration'] case final bool vibration) {
+      restAlerts.setVibration(vibration);
+    }
+    if (data['restWarnings'] case final List<dynamic> warnings) {
+      final wanted = warnings.whereType<int>().toSet();
+      for (final seconds in {...restAlerts.warnings, ...wanted}) {
+        restAlerts.setWarning(seconds, wanted.contains(seconds));
+      }
+    }
+  }
+
+  Map<String, dynamic> toJson() => {
+    'theme': themeMode.mode.name,
+    'language': locale.language.name,
+    'restSound': restAlerts.sound,
+    'restVibration': restAlerts.vibration,
+    'restWarnings': (restAlerts.warnings.toList()..sort()),
+  };
+
+  /// Writes are chained so an older snapshot never lands after a newer one.
+  void _save() {
+    final text = jsonEncode(toJson());
+    _pending = _pending.then((_) async {
+      try {
+        await file.parent.create(recursive: true);
+        final temp = File('${file.path}.tmp');
+        await temp.writeAsString(text, flush: true);
+        await temp.rename(file.path);
+      } on Object catch (error) {
+        debugPrint('Could not save preferences: $error');
+      }
+    });
+  }
+
+  /// Completes once every change so far is on disk.
+  Future<void> flush() => _pending;
+
+  void dispose() {
+    themeMode.dispose();
+    locale.dispose();
+    restAlerts.dispose();
+  }
+}

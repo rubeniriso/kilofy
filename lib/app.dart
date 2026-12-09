@@ -7,6 +7,7 @@ import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/locale_controller.dart';
 import 'package:gym_app/providers.dart';
 import 'package:gym_app/rest_alerts/rest_alert_providers.dart';
+import 'package:gym_app/rest_alerts/rest_alert_settings.dart';
 import 'package:gym_app/rest_alerts/rest_alerts.dart';
 import 'package:gym_app/rest_alerts/rest_alerts_binder.dart';
 import 'package:gym_app/router.dart';
@@ -21,6 +22,7 @@ class GymApp extends StatelessWidget {
     this.database,
     this.clock,
     this.restAlerts,
+    this.restAlertSettings,
   });
 
   final ThemeModeController? themeMode;
@@ -30,6 +32,9 @@ class GymApp extends StatelessWidget {
 
   /// Notifications for the rest timer. Tests pass a fake.
   final RestAlerts? restAlerts;
+
+  /// Saved sound, vibration and heads-up choices for rest alerts.
+  final RestAlertSettings? restAlertSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -42,6 +47,8 @@ class GymApp extends StatelessWidget {
         if (clock != null) clockProvider.overrideWithValue(clock!),
         if (restAlerts != null)
           restAlertsProvider.overrideWithValue(restAlerts!),
+        if (restAlertSettings != null)
+          restAlertSettingsProvider.overrideWithValue(restAlertSettings!),
       ],
       child: const GymScaffold(),
     );

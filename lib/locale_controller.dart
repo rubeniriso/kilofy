@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// In-memory language choice. It lasts for the process only, same as theme.
+/// Language choice. AppPreferences saves it to disk, same as theme.
 enum AppLanguage { system, english, spanish }
 
 class LocaleController extends ChangeNotifier {
