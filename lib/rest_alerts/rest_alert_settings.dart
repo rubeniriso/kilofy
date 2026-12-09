@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-/// In-memory choice for the rest alerts. It lasts for the process only, same
+/// Choices for the rest alerts. AppPreferences saves them to disk, same
 /// as theme and language.
 class RestAlertSettings extends ChangeNotifier {
   var _sound = true;

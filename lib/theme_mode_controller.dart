@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// In-memory theme choice. It lasts for the process only.
+/// Theme choice. AppPreferences saves it to disk.
 class ThemeModeController extends ChangeNotifier {
   ThemeMode _mode = ThemeMode.system;
 
