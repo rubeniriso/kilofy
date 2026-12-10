@@ -58,6 +58,18 @@ make mobile-flutter-apk
 
 `make mobile-flutter` instala dependencias y lanza la app. Sin un teléfono conectado abre una ventana de escritorio en Linux. Para un dispositivo o un emulador: `make mobile-flutter ARGS="-d <id>"`.
 
-`make mobile-flutter-apk` genera la APK de release, firmada con la clave de debug para poder instalarla en el teléfono:
+`make mobile-flutter-apk` genera la APK de release. Cada build lleva un versionCode nuevo (minutos desde 1970), así que se instala encima de la anterior sin desinstalar, siempre que esté firmada con la misma clave:
 
 `build/app/outputs/flutter-apk/app-release.apk`
+
+### Firma de la APK
+
+Android solo actualiza una app si la APK nueva está firmada con la misma clave que la instalada. Crea la clave una vez:
+
+```bash
+make android-keystore
+```
+
+Genera `~/.android/gym-app/release.jks` y `~/.android/gym-app/key.properties`, fuera del repo. Haz copia de seguridad de esa carpeta: si la pierdes, tendrás que desinstalar la app para instalar la siguiente APK. También vale un `android/key.properties` (ignorado por git) con las mismas claves, con `storeFile` relativo a `android/` o absoluto. Sin ninguno de los dos, la APK se firma con la clave de debug de la máquina.
+
+La primera APK firmada con la clave nueva no puede instalarse encima de una firmada con la de debug: hay que desinstalar una última vez. Antes, exporta la rutina con historial desde la app para no perder los registros.
