@@ -70,6 +70,6 @@ Android solo actualiza una app si la APK nueva está firmada con la misma clave 
 make android-keystore
 ```
 
-Genera `~/.android/gym-app/release.jks` y `~/.android/gym-app/key.properties`, fuera del repo. Haz copia de seguridad de esa carpeta: si la pierdes, tendrás que desinstalar la app para instalar la siguiente APK. También vale un `android/key.properties` (ignorado por git) con las mismas claves, con `storeFile` relativo a `android/` o absoluto. Sin ninguno de los dos, la APK se firma con la clave de debug de la máquina.
+Busca `keytool` en `$HOME/sdks/jdk-21`, `JAVA_HOME`, el PATH, el JDK que usa Flutter (`flutter doctor -v`) y el de Android Studio; si no lo encuentra, `make android-keystore JDK=/ruta/al/jdk`. Genera `~/.android/gym-app/release.jks` y `~/.android/gym-app/key.properties`, fuera del repo. Haz copia de seguridad de esa carpeta: si la pierdes, tendrás que desinstalar la app para instalar la siguiente APK. También vale un `android/key.properties` (ignorado por git) con las mismas claves, con `storeFile` relativo a `android/` o absoluto. Sin ninguno de los dos, la APK se firma con la clave de debug de la máquina.
 
 La primera APK firmada con la clave nueva no puede instalarse encima de una firmada con la de debug: hay que desinstalar una última vez. Antes, exporta la rutina con historial desde la app para no perder los registros.
