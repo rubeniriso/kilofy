@@ -19,7 +19,8 @@ val keyProperties =
 
 android {
     namespace = "com.example.gym_app"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications y androidx.core 1.19 exigen compilar contra 37.
+    compileSdk = maxOf(flutter.compileSdkVersion, 37)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
