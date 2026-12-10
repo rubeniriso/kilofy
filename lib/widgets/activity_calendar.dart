@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gym_app/domain/dates.dart';
 import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/providers.dart';
 import 'package:gym_app/widgets/database_view.dart';
 import 'package:gym_app/widgets/month_pager.dart';
+import 'package:gym_app/widgets/session_actions.dart';
 
 class ActivityCalendar extends ConsumerStatefulWidget {
   const ActivityCalendar({super.key, required this.routineId});
@@ -50,11 +52,18 @@ class _ActivityCalendarState extends ConsumerState<ActivityCalendar> {
           padding: EdgeInsets.zero,
           physics: const NeverScrollableScrollPhysics(),
           children: [
-            Text(
-              selected == null
-                  ? s.text('Logged workouts')
-                  : _caption(s, selected),
-              style: theme.textTheme.titleSmall,
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    selected == null
+                        ? s.text('Logged workouts')
+                        : _caption(s, selected),
+                    style: theme.textTheme.titleSmall,
+                  ),
+                ),
+                if (selected != null) _logAction(context, selected),
+              ],
             ),
             const SizedBox(height: 12),
             Row(
@@ -108,6 +117,37 @@ class _ActivityCalendarState extends ConsumerState<ActivityCalendar> {
       }
     }
     return null;
+  }
+
+  /// Log or edit the selected day, when it is today or before and has a
+  /// workout to log.
+  Widget _logAction(BuildContext context, ActivityDay day) {
+    final today = dateOnly(ref.watch(clockProvider)());
+    if (day.date.isAfter(today)) {
+      return const SizedBox.shrink();
+    }
+    final view = ref
+        .watch(
+          dayProvider((
+            routineId: widget.routineId,
+            iso: formatIsoDate(day.date),
+          )),
+        )
+        .value;
+    if (view is! TodayWorkout) {
+      return const SizedBox.shrink();
+    }
+    final s = context.s;
+    return TextButton.icon(
+      key: Key('calendar-log-${formatIsoDate(day.date)}'),
+      style: TextButton.styleFrom(
+        visualDensity: VisualDensity.compact,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+      onPressed: () => pushDayLog(context, widget.routineId, day.date),
+      icon: Icon(view.logged ? Icons.edit_outlined : Icons.add, size: 18),
+      label: Text(view.logged ? s.text('Edit log') : s.text('Log session')),
+    );
   }
 
   String _caption(AppStrings s, ActivityDay day) {

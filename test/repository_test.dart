@@ -381,61 +381,169 @@ void main() {
     expect((await repository.loadHome(anchor)).today, isA<TodayNeedsWorkout>());
   });
 
-  test('plan days list the template and only today can be logged', () async {
+  test(
+    'plan days list the template and only up to today can be logged',
+    () async {
+      final repository = await _open();
+      final id = await repository.createFromTemplate(
+        name: 'StrongLifts',
+        anchorMonday: anchor,
+        startWeightsKg: _weights(),
+      );
+
+      final days = await repository.planDays(id, anchor);
+      expect(days, hasLength(templateLengthDays));
+      expect(days.where((day) => day.isToday), hasLength(1));
+
+      final monday = days.first;
+      expect(formatIsoDate(monday.date), '2026-11-02');
+      expect(monday.workoutName, 'Workout A');
+      expect(monday.shortLabel, 'A');
+      expect(monday.canLog, isTrue);
+      expect(monday.logged, isFalse);
+
+      expect(days[1].isRest, isTrue);
+      expect(days[1].canLog, isFalse);
+      expect(days[1].shortLabel, '–');
+
+      expect(days[2].workoutName, 'Workout B');
+      expect(days[2].shortLabel, 'B');
+      expect(days[2].canLog, isFalse);
+
+      expect(days[7].workoutName, 'Workout B');
+      expect(days[7].isToday, isFalse);
+      expect(days[7].canLog, isFalse);
+
+      final today = (await repository.loadHome(anchor)).today as TodayWorkout;
+      await repository.logSession(
+        routineId: id,
+        loggedOn: anchor,
+        workoutId: today.workoutId,
+        trainingSlotId: today.trainingSlotId,
+        lifts: [
+          _lift(Exercise.squat, 20, [5, 5, 5, 5, 5]),
+        ],
+      );
+      final after = await repository.planDays(id, anchor);
+      expect(after.first.logged, isTrue);
+      expect(after.first.canLog, isTrue);
+      expect(after[1].logged, isFalse);
+
+      final outside = await repository.planDays(
+        id,
+        addCalendarDays(anchor, templateLengthDays),
+      );
+      expect(outside.any((day) => day.isToday), isFalse);
+      // Past the template every planned workout is in the past, so it can
+      // still be logged; rest days cannot.
+      expect(outside.where((day) => day.canLog && day.isRest), isEmpty);
+      expect(outside.where((day) => day.canLog), isNotEmpty);
+    },
+  );
+
+  test('a past day can be logged and the next session follows it', () async {
     final repository = await _open();
     final id = await repository.createFromTemplate(
       name: 'StrongLifts',
       anchorMonday: anchor,
       startWeightsKg: _weights(),
     );
+    final wednesday = addCalendarDays(anchor, 2);
+    final friday = addCalendarDays(anchor, 4);
 
-    final days = await repository.planDays(id, anchor);
-    expect(days, hasLength(templateLengthDays));
-    expect(days.where((day) => day.isToday), hasLength(1));
+    // The future cannot be logged; past days can.
+    expect(
+      await repository.loadLogForm(wednesday, routineId: id, day: friday),
+      isNull,
+    );
+    final form = (await repository.loadLogForm(
+      friday,
+      routineId: id,
+      day: wednesday,
+    ))!;
+    expect(form.day, wednesday);
+    expect(form.workoutName, 'Workout B');
+    expect(form.updating, isFalse);
 
-    final monday = days.first;
-    expect(formatIsoDate(monday.date), '2026-11-02');
-    expect(monday.workoutName, 'Workout A');
-    expect(monday.shortLabel, 'A');
-    expect(monday.canLog, isTrue);
-    expect(monday.logged, isFalse);
+    // Before the Wednesday log, Friday starts from the start weight.
+    final before = await _weight(repository, id, Exercise.squat, friday);
+    expect(before, 20);
 
-    expect(days[1].isRest, isTrue);
-    expect(days[1].canLog, isFalse);
-    expect(days[1].shortLabel, '–');
-
-    expect(days[2].workoutName, 'Workout B');
-    expect(days[2].shortLabel, 'B');
-    expect(days[2].canLog, isFalse);
-
-    expect(days[7].workoutName, 'Workout B');
-    expect(days[7].isToday, isFalse);
-    expect(days[7].canLog, isFalse);
-
-    final today = (await repository.loadHome(anchor)).today as TodayWorkout;
     await repository.logSession(
       routineId: id,
-      loggedOn: anchor,
-      workoutId: today.workoutId,
-      trainingSlotId: today.trainingSlotId,
+      loggedOn: wednesday,
+      workoutId: form.workoutId,
+      trainingSlotId: form.trainingSlotId,
       lifts: [
-        _lift(Exercise.squat, 20, [5, 5, 5, 5, 5]),
+        _lift(Exercise.squat, 30, [5, 5, 5, 5, 5]),
       ],
     );
-    final after = await repository.planDays(id, anchor);
-    expect(after.first.logged, isTrue);
-    expect(after.first.canLog, isTrue);
-    expect(after[1].logged, isFalse);
+    final after = await _weight(repository, id, Exercise.squat, friday);
+    expect(after, greaterThan(30));
 
-    final outside = await repository.planDays(
-      id,
-      addCalendarDays(anchor, templateLengthDays),
-    );
-    expect(outside.any((day) => day.isToday), isFalse);
-    expect(outside.any((day) => day.canLog), isFalse);
+    final again = (await repository.loadLogForm(
+      friday,
+      routineId: id,
+      day: wednesday,
+    ))!;
+    expect(again.updating, isTrue);
   });
 
-  test('a hand-built week only lets today be logged', () async {
+  test('logging a past day leaves a later logged day alone', () async {
+    final repository = await _open();
+    final id = await repository.createFromTemplate(
+      name: 'StrongLifts',
+      anchorMonday: anchor,
+      startWeightsKg: _weights(),
+    );
+    final wednesday = addCalendarDays(anchor, 2);
+    final friday = addCalendarDays(anchor, 4);
+    final nextMonday = addCalendarDays(anchor, 7);
+
+    final fridayView = await repository.loadDay(id, friday) as TodayWorkout;
+    await repository.logSession(
+      routineId: id,
+      loggedOn: friday,
+      workoutId: fridayView.workoutId,
+      trainingSlotId: fridayView.trainingSlotId,
+      lifts: [
+        _lift(Exercise.squat, 25, [5, 5, 5, 5, 5]),
+      ],
+    );
+    final mondayBefore = await _weight(
+      repository,
+      id,
+      Exercise.squat,
+      nextMonday,
+    );
+
+    // Wednesday is logged later, with a heavier squat.
+    final wednesdayView =
+        await repository.loadDay(id, wednesday) as TodayWorkout;
+    await repository.logSession(
+      routineId: id,
+      loggedOn: wednesday,
+      workoutId: wednesdayView.workoutId,
+      trainingSlotId: wednesdayView.trainingSlotId,
+      lifts: [
+        _lift(Exercise.squat, 40, [5, 5, 5, 5, 5]),
+      ],
+    );
+
+    final fridayLifts = await repository.sessionLifts(id, friday);
+    final squat = fridayLifts.singleWhere(
+      (lift) => lift.exercise == Exercise.squat,
+    );
+    expect(squat.weightKg, 25);
+    expect(squat.reps, [5, 5, 5, 5, 5]);
+    // The next open session still follows Friday, the latest log before it.
+    expect(
+      await _weight(repository, id, Exercise.squat, nextMonday),
+      mondayBefore,
+    );
+  });
+
+  test('a hand-built week lets today and past days be logged', () async {
     final repository = await _open();
     final id = await repository.createRoutine('Garage');
     await repository.createWorkout(
@@ -453,7 +561,9 @@ void main() {
     expect(days[1].isRest, isTrue);
 
     final tuesday = await repository.planDays(id, DateTime(2026, 11, 3));
-    expect(tuesday.where((day) => day.canLog), isEmpty);
+    // Monday is past, so it can still be logged.
+    expect(tuesday.where((day) => day.canLog), hasLength(1));
+    expect(tuesday.first.canLog, isTrue);
     expect(tuesday.first.workoutName, 'Full body');
     expect(tuesday[1].isToday, isTrue);
     expect(tuesday[1].isRest, isTrue);

@@ -7,6 +7,7 @@ import 'package:gym_app/data/database.dart';
 import 'package:gym_app/data/gym_repository.dart';
 import 'package:gym_app/domain/dates.dart';
 import 'package:gym_app/domain/exercise.dart';
+import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/schedule.dart';
 
 void main() {
@@ -132,6 +133,54 @@ void main() {
     expect(find.byKey(const Key('other-day')), findsNothing);
     expect(find.text('Workout A'), findsOneWidget);
     expect(find.text('Log session'), findsOneWidget);
+  });
+
+  testWidgets('a past day of the week can be logged from home', (tester) async {
+    _usePhone(tester);
+    final database = await _seed();
+    final friday = addCalendarDays(anchor, 4);
+    await _pump(tester, database, friday);
+
+    // Wednesday is past: it offers its own log button.
+    await tester.tap(find.byKey(const Key('week-day-2')));
+    await tester.pumpAndSettle();
+    expect(find.text('Workout B'), findsOneWidget);
+    final button = find.byKey(const Key('log-day-2026-11-04'));
+    expect(button, findsOneWidget);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('past-day-note')), findsOneWidget);
+    expect(find.text('Workout B'), findsOneWidget);
+    expect(find.text('Train'), findsNothing);
+  });
+
+  testWidgets('a missed workout can be logged from the missed card', (
+    tester,
+  ) async {
+    _usePhone(tester);
+    final database = await _seed();
+    final repository = GymRepository(database);
+    final monday = (await repository.loadLogForm(anchor))!;
+    await repository.logSession(
+      routineId: monday.routineId,
+      loggedOn: anchor,
+      workoutId: monday.workoutId,
+      trainingSlotId: monday.trainingSlotId,
+      lifts: [
+        LoggedLift(exercise: Exercise.squat, weightKg: 20, reps: [5, 5, 5]),
+      ],
+    );
+    final friday = addCalendarDays(anchor, 4);
+    await _pump(tester, database, friday);
+
+    // Wednesday passed without a log.
+    final chip = find.byKey(const Key('missed-2026-11-04'));
+    expect(chip, findsOneWidget);
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('past-day-note')), findsOneWidget);
+    expect(find.text('Workout B'), findsOneWidget);
   });
 
   testWidgets('the home calendar button opens the progress calendar', (
