@@ -17,14 +17,16 @@ help:
 mobile-flutter:
 	@export PATH="$(FLUTTER_BIN):$$PATH"; \
 	export ANDROID_HOME="$(ANDROID_SDK)"; \
-	export JAVA_HOME="$(JDK)"; \
+	if [ -x "$(JDK)/bin/java" ]; then export JAVA_HOME="$(JDK)"; \
+	elif [ -n "$$JAVA_HOME" ] && [ ! -x "$$JAVA_HOME/bin/java" ]; then unset JAVA_HOME; fi; \
 	command -v flutter >/dev/null || { echo "No está flutter. Añádelo al PATH o instálalo en $(FLUTTER_BIN)"; exit 1; }; \
 	flutter pub get && flutter run $(ARGS)
 
 mobile-flutter-apk:
 	@export PATH="$(FLUTTER_BIN):$$PATH"; \
 	export ANDROID_HOME="$(ANDROID_SDK)"; \
-	export JAVA_HOME="$(JDK)"; \
+	if [ -x "$(JDK)/bin/java" ]; then export JAVA_HOME="$(JDK)"; \
+	elif [ -n "$$JAVA_HOME" ] && [ ! -x "$$JAVA_HOME/bin/java" ]; then unset JAVA_HOME; fi; \
 	command -v flutter >/dev/null || { echo "No está flutter. Añádelo al PATH o instálalo en $(FLUTTER_BIN)"; exit 1; }; \
 	[ -f "$(KEY_DIR)/key.properties" ] || [ -f android/key.properties ] || \
 		echo "AVISO: sin clave de firma propia. Ejecuta 'make android-keystore' una vez."; \
