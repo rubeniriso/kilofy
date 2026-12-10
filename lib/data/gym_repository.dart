@@ -2981,7 +2981,7 @@ class GymRepository {
         date,
     ];
     if (routine.isPattern) {
-      return [
+      return _keepLoggedWorkouts(routine, [
         for (final date in dates)
           _patternPlanDay(
             routine: routine,
@@ -2989,9 +2989,61 @@ class GymRepository {
             today: today,
             logged: loggedOn.contains(formatIsoDate(date)),
           ),
-      ];
+      ]);
     }
-    return _weeklyPlanDays(routine, dates, today, loggedOn);
+    return _keepLoggedWorkouts(
+      routine,
+      await _weeklyPlanDays(routine, dates, today, loggedOn),
+    );
+  }
+
+  /// Logged days show the workout they were logged with, not whatever the
+  /// plan puts on that date now (after moving days or reordering workouts).
+  Future<List<PlanDay>> _keepLoggedWorkouts(
+    RoutineDetails routine,
+    List<PlanDay> days,
+  ) async {
+    final rows = await _db
+        .customSelect(
+          '''
+          SELECT s.logged_on AS logged_on, w.name AS workout_name
+          FROM sessions s
+          INNER JOIN workouts w ON w.id = s.workout_id
+          WHERE s.routine_id = ?
+          ''',
+          variables: [Variable.withInt(routine.id)],
+        )
+        .get();
+    final names = <String, String>{
+      for (final row in rows)
+        row.read<String>('logged_on'): row.read<String>('workout_name'),
+    };
+    return [
+      for (final day in days)
+        if (names[formatIsoDate(day.date)] case final name?)
+          PlanDay(
+            date: day.date,
+            isToday: day.isToday,
+            isRest: false,
+            needsWorkout: false,
+            workoutName: name,
+            shortLabel: routine.isPattern
+                ? patternCalendarLabel(
+                    isRest: false,
+                    needsWorkout: false,
+                    workoutName: name,
+                  )
+                : planShortLabel(
+                    isRest: false,
+                    needsWorkout: false,
+                    workoutName: name,
+                  ),
+            logged: true,
+            canLog: true,
+          )
+        else
+          day,
+    ];
   }
 
   Future<List<PlanDay>> _weeklyPlanDays(
@@ -3029,7 +3081,10 @@ class GymRepository {
     final today = dateOnly(now);
     final loggedOn = await _loggedIsoDates(routineId);
     if (routine.isPattern) {
-      return _patternPlanDays(routine, today, loggedOn);
+      return _keepLoggedWorkouts(
+        routine,
+        _patternPlanDays(routine, today, loggedOn),
+      );
     }
     final shifted = routine.shifts.fold<int>(
       0,
@@ -3050,7 +3105,10 @@ class GymRepository {
               addCalendarDays(routine.anchorMonday!, offset),
           ];
 
-    return _weeklyPlanDays(routine, dates, today, loggedOn);
+    return _keepLoggedWorkouts(
+      routine,
+      await _weeklyPlanDays(routine, dates, today, loggedOn),
+    );
   }
 
   PlanDay _planDay({
@@ -3308,6 +3366,12 @@ class GymRepository {
   }
 
   Future<TodayView> _resolveToday(RoutineDetails routine, DateTime day) async {
+    if (!routine.isDynamic) {
+      final logged = await _loggedToday(routine, day);
+      if (logged != null) {
+        return logged;
+      }
+    }
     if (routine.isPattern) {
       return _resolvePattern(routine, day);
     }
@@ -3373,6 +3437,33 @@ class GymRepository {
       routine: routine,
       workoutId: weekday.workoutId!,
       day: day,
+    );
+  }
+
+  /// A logged day keeps the workout it was logged with, even after the
+  /// schedule moved or the workouts were reordered.
+  Future<TodayWorkout?> _loggedToday(
+    RoutineDetails routine,
+    DateTime day,
+  ) async {
+    final session = await _sessionOn(routine.id, formatIsoDate(day));
+    if (session == null) {
+      return null;
+    }
+    int? slotId = session.trainingSlotId;
+    if (slotId != null) {
+      final slot = await (_db.select(
+        _db.trainingSlots,
+      )..where((row) => row.id.equals(slotId!))).getSingleOrNull();
+      if (slot == null || slot.workoutId != session.workoutId) {
+        slotId = null;
+      }
+    }
+    return _workoutToday(
+      routine: routine,
+      workoutId: session.workoutId,
+      day: day,
+      trainingSlotId: slotId,
     );
   }
 
@@ -3629,9 +3720,13 @@ class GymRepository {
           logged: names.containsKey(iso),
           isToday: date == today,
           workoutName: names[iso],
-          planName: mark?.name,
-          planRest: mark?.rest ?? false,
-          planNeedsWorkout: mark?.needsWorkout ?? false,
+          // A logged day shows the workout it was logged with.
+          planName: names.containsKey(iso) && mark != null
+              ? names[iso]
+              : mark?.name,
+          planRest: !names.containsKey(iso) && (mark?.rest ?? false),
+          planNeedsWorkout:
+              !names.containsKey(iso) && (mark?.needsWorkout ?? false),
         ),
       );
     }
