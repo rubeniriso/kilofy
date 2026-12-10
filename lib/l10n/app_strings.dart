@@ -606,6 +606,9 @@ const _es = <String, String>{
   'Spanish': 'Español',
   'Log session': 'Registrar sesión',
   'Edit log': 'Editar registro',
+  'Did you train that day? Tap it to log it.':
+      '¿Entrenaste ese día? Tócalo para registrarlo.',
+  'Past day. The next sessions follow what you log here, unless they are already logged.': 'Día pasado. Las siguientes sesiones se recalculan con lo que registres aquí, salvo las que ya estén registradas.',
   'Train': 'Entrenar',
   'Autopilot': 'Autopilot',
   'Runs on its own: logs each set as shown when you finish it.':

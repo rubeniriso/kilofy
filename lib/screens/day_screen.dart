@@ -26,6 +26,7 @@ class DayScreen extends ConsumerWidget {
         final date = parseIsoDate(iso);
         final clock = dateOnly(ref.watch(clockProvider)());
         final isToday = dateOnly(date) == clock;
+        final isPast = dateOnly(date).isBefore(clock);
         final theme = Theme.of(context);
         final s = context.s;
         return ListView(
@@ -38,14 +39,19 @@ class DayScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 16),
-            ..._body(context, today, isToday),
+            ..._body(context, today, isToday, isPast),
           ],
         );
       },
     );
   }
 
-  List<Widget> _body(BuildContext context, TodayView today, bool isToday) {
+  List<Widget> _body(
+    BuildContext context,
+    TodayView today,
+    bool isToday,
+    bool isPast,
+  ) {
     final theme = Theme.of(context);
     final s = context.s;
     return switch (today) {
@@ -68,7 +74,9 @@ class DayScreen extends ConsumerWidget {
           s.workoutName(today.workoutName),
           style: theme.textTheme.headlineSmall,
         ),
-        if (isToday && today.choices.length > 1 && !today.logged) ...[
+        if ((isToday || isPast) &&
+            today.choices.length > 1 &&
+            !today.logged) ...[
           const SizedBox(height: 12),
           WorkoutPick(
             routineId: routineId,
@@ -93,6 +101,14 @@ class DayScreen extends ConsumerWidget {
             autopilot: today.hasStrength,
             onLog: () => context.push('/routines/$routineId/log'),
             onAutopilot: () => context.push('/routines/$routineId/autopilot'),
+          ),
+        ],
+        if (isPast) ...[
+          const SizedBox(height: 14),
+          PastDayLogButton(
+            routineId: routineId,
+            day: parseIsoDate(iso),
+            logged: today.logged,
           ),
         ],
       ],

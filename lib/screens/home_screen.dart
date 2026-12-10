@@ -242,6 +242,8 @@ class _OtherDay extends ConsumerWidget {
       value: view,
       builder: (context, today) {
         final label = s.longDate(day);
+        final isPast = dateOnly(day)
+            .isBefore(dateOnly(ref.watch(clockProvider)()));
         return Column(
           key: const Key('other-day'),
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -311,6 +313,14 @@ class _OtherDay extends ConsumerWidget {
                     ],
                   ),
                 ),
+                if (isPast) ...[
+                  const SizedBox(height: 12),
+                  PastDayLogButton(
+                    routineId: routineId,
+                    day: day,
+                    logged: today.logged,
+                  ),
+                ],
                 const SizedBox(height: 16),
                 for (final exercise in today.exercises) ...[
                   ExerciseCard(
@@ -408,15 +418,27 @@ class _MissedWorkoutsCardState extends ConsumerState<MissedWorkoutsCard> {
               runSpacing: 8,
               children: [
                 for (final workout in missed)
-                  InfoPill(
-                    workout.workoutName == null
-                        ? s.shortDay(workout.date)
-                        : '${s.shortDay(workout.date)} · '
-                              '${s.workoutName(workout.workoutName!)}',
+                  ActionChip(
+                    key: Key('missed-${formatIsoDate(workout.date)}'),
+                    avatar: const Icon(Icons.add, size: 18),
+                    tooltip: s.text('Log session'),
+                    onPressed: () =>
+                        pushDayLog(context, widget.routineId, workout.date),
+                    label: Text(
+                      workout.workoutName == null
+                          ? s.shortDay(workout.date)
+                          : '${s.shortDay(workout.date)} · '
+                                '${s.workoutName(workout.workoutName!)}',
+                    ),
                   ),
               ],
             ),
             const SizedBox(height: 12),
+            Text(
+              s.text('Did you train that day? Tap it to log it.'),
+              style: theme.textTheme.bodySmall,
+            ),
+            const SizedBox(height: 8),
             Text(
               s.text(
                 'Shift moves the rest of the plan forward so today picks up '

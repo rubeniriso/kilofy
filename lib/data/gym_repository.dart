@@ -3103,7 +3103,7 @@ class GymRepository {
         workoutName: workoutName,
       ),
       logged: logged && !isRest,
-      canLog: isToday && workoutId != null,
+      canLog: !date.isAfter(today) && workoutId != null,
     );
   }
 
@@ -3181,7 +3181,7 @@ class GymRepository {
         workoutName: step.workoutName,
       ),
       logged: logged && workoutName != null,
-      canLog: isToday && workoutName != null,
+      canLog: !date.isAfter(today) && workoutName != null,
     );
   }
 
@@ -3221,19 +3221,44 @@ class GymRepository {
     return _resolveToday(routine, dateOnly(day));
   }
 
-  Future<LogFormData?> loadLogForm(DateTime now, {int? routineId}) async {
-    final home = await loadHome(now, routineId: routineId);
-    final today = home.today;
-    if (today is! TodayWorkout || home.routineId == null) {
+  /// The log form for [day], or for today when [day] is null. Past days can
+  /// be logged too; the future cannot. The later sessions are not stored, so
+  /// their prescription follows whatever is logged before them, and a later
+  /// day that is already logged keeps its own sets.
+  Future<LogFormData?> loadLogForm(
+    DateTime now, {
+    int? routineId,
+    DateTime? day,
+  }) async {
+    final today = dateOnly(now);
+    final target = day == null ? today : dateOnly(day);
+    if (target.isAfter(today)) {
       return null;
     }
-    final logs = await sessionLifts(home.routineId!, home.day);
+    final id = routineId ?? await currentRoutineId();
+    if (id == null) {
+      return null;
+    }
+    final view = await loadDay(id, target);
+    return _logForm(id, target, view);
+  }
+
+  Future<LogFormData?> _logForm(
+    int routineId,
+    DateTime day,
+    TodayView view,
+  ) async {
+    final today = view;
+    if (today is! TodayWorkout) {
+      return null;
+    }
+    final logs = await sessionLifts(routineId, day);
     final assigned = _assignLogs(today.exercises, logs);
     return LogFormData(
-      routineId: home.routineId!,
+      routineId: routineId,
       workoutId: today.workoutId,
       trainingSlotId: today.trainingSlotId,
-      day: home.day,
+      day: day,
       workoutName: today.workoutName,
       updating: logs.isNotEmpty,
       exercises: [

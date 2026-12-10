@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import 'package:gym_app/domain/dates.dart';
 import 'package:gym_app/screens/autopilot_screen.dart';
 import 'package:gym_app/screens/create_template_screen.dart';
 import 'package:gym_app/screens/day_screen.dart';
@@ -42,7 +43,7 @@ GoRouter createRouter(ThemeModeController themeMode, LocaleController locale) {
           return AppShell(
             themeMode: themeMode,
             locale: locale,
-            child: const LogSessionScreen(),
+            child: LogSessionScreen(day: _logDay(state)),
           );
         },
       ),
@@ -125,7 +126,7 @@ GoRouter createRouter(ThemeModeController themeMode, LocaleController locale) {
                   return AppShell(
                     themeMode: themeMode,
                     locale: locale,
-                    child: LogSessionScreen(routineId: id),
+                    child: LogSessionScreen(routineId: id, day: _logDay(state)),
                   );
                 },
               ),
@@ -179,4 +180,17 @@ GoRouter createRouter(ThemeModeController themeMode, LocaleController locale) {
       ),
     ],
   );
+}
+
+/// The past day a log route asks for, as `?day=YYYY-MM-DD`.
+DateTime? _logDay(GoRouterState state) {
+  final iso = state.uri.queryParameters['day'];
+  if (iso == null) {
+    return null;
+  }
+  try {
+    return parseIsoDate(iso);
+  } on Object {
+    return null;
+  }
 }

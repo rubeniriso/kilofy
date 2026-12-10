@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:gym_app/domain/dates.dart';
 import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/progression.dart';
@@ -15,9 +16,12 @@ import 'package:gym_app/widgets/strength_set_row.dart';
 import 'package:gym_app/widgets/ui.dart';
 
 class LogSessionScreen extends ConsumerStatefulWidget {
-  const LogSessionScreen({super.key, this.routineId});
+  const LogSessionScreen({super.key, this.routineId, this.day});
 
   final int? routineId;
+
+  /// The day to log, for a past day. Null logs today.
+  final DateTime? day;
 
   @override
   ConsumerState<LogSessionScreen> createState() => _LogSessionScreenState();
@@ -27,6 +31,7 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
   LogFormData? _form;
   TodayView? _unavailable;
   var _loading = true;
+  var _pastDay = false;
   var _saving = false;
   String? _error;
   final _sets = <Exercise, List<_SetDraft>>{};
@@ -48,7 +53,19 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
     final repository = await ref.read(repositoryProvider.future);
     final now = ref.read(clockProvider)();
     final home = await repository.loadHome(now, routineId: widget.routineId);
-    final form = await repository.loadLogForm(now, routineId: widget.routineId);
+    final day = widget.day;
+    final id = widget.routineId ?? home.routineId;
+    final pastDay = day != null && dateOnly(day).isBefore(home.day);
+    final form = await repository.loadLogForm(
+      now,
+      routineId: widget.routineId,
+      day: day,
+    );
+    final unavailable = form != null
+        ? null
+        : (pastDay && id != null
+              ? await repository.loadDay(id, day)
+              : home.today);
     if (!mounted) {
       return;
     }
@@ -59,7 +76,8 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
     }
     setState(() {
       _form = form;
-      _unavailable = form == null ? home.today : null;
+      _unavailable = unavailable;
+      _pastDay = pastDay;
       _loading = false;
     });
   }
@@ -217,7 +235,7 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
                         title: s.workoutName(form.workoutName),
                       ),
                     ),
-                    if (hasStrength) ...[
+                    if (hasStrength && !_pastDay) ...[
                       const SizedBox(width: 12),
                       FilledButton.tonalIcon(
                         style: FilledButton.styleFrom(
@@ -240,6 +258,19 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
                     ],
                   ],
                 ),
+                if (_pastDay) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    s.text(
+                      'Past day. The next sessions follow what you log here, '
+                      'unless they are already logged.',
+                    ),
+                    key: const Key('past-day-note'),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
                 if (drafts.isNotEmpty) ...[
                   const SizedBox(height: 16),
                   Row(
