@@ -38,7 +38,17 @@ android-keystore:
 	if [ -f "$(KEY_DIR)/key.properties" ]; then echo "Ya existe $(KEY_DIR)/key.properties"; exit 0; fi; \
 	mkdir -p "$(KEY_DIR)"; chmod 700 "$(KEY_DIR)"; \
 	pass=$$(head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9'); \
-	"$(JDK)/bin/keytool" -genkeypair -v -keystore "$(KEY_DIR)/release.jks" \
+	keytool=""; \
+	for c in "$(JDK)/bin/keytool" "$${JAVA_HOME:-/nonexistent}/bin/keytool" \
+		"$$(command -v keytool || true)" \
+		"$$(export PATH="$(FLUTTER_BIN):$$PATH"; flutter doctor -v 2>/dev/null | sed -n 's/.*Java binary at: *\(.*\)\/java$$/\1/p' | head -n 1)/keytool" \
+		"$(HOME)/android-studio/jbr/bin/keytool" /opt/android-studio/jbr/bin/keytool \
+		/snap/android-studio/current/jbr/bin/keytool /usr/local/android-studio/jbr/bin/keytool; do \
+		if [ -x "$$c" ] && [ ! -d "$$c" ]; then keytool="$$c"; break; fi; \
+	done; \
+	if [ -z "$$keytool" ]; then echo "No encuentro keytool. Pásalo con: make android-keystore JDK=/ruta/al/jdk"; exit 1; fi; \
+	echo "Usando $$keytool"; \
+	"$$keytool" -genkeypair -v -keystore "$(KEY_DIR)/release.jks" \
 		-storetype PKCS12 -keyalg RSA -keysize 2048 -validity 10000 -alias gym \
 		-storepass "$$pass" -keypass "$$pass" -dname "CN=Gym App"; \
 	printf 'storeFile=release.jks\nstorePassword=%s\nkeyPassword=%s\nkeyAlias=gym\n' "$$pass" "$$pass" \
