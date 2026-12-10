@@ -378,7 +378,12 @@ void main() {
       weekday: DateTime.monday,
       isRest: false,
     );
-    expect((await repository.loadHome(anchor)).today, isA<TodayNeedsWorkout>());
+    // A logged Monday keeps its workout; an open one needs a pick.
+    expect((await repository.loadHome(anchor)).today, isA<TodayWorkout>());
+    expect(
+      (await repository.loadHome(addCalendarDays(laterMonday, 7))).today,
+      isA<TodayNeedsWorkout>(),
+    );
   });
 
   test(
