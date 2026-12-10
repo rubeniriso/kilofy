@@ -49,7 +49,7 @@ Flutter no está en el PATH por defecto. El Makefile usa estas rutas:
 
 - `PATH=$HOME/sdks/flutter/bin`
 - `ANDROID_HOME=$HOME/Android/Sdk`
-- `JAVA_HOME=$HOME/sdks/jdk-21`
+- `JAVA_HOME=$HOME/sdks/jdk-21` si existe; si no, el `JAVA_HOME` del entorno o el JDK que Flutter detecte (Android Studio, `flutter config --jdk-dir`)
 
 ```bash
 make mobile-flutter
