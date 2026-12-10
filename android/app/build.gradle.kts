@@ -1,8 +1,21 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+// Firma de release estable: busca key.properties en android/ y, si no está,
+// en ~/.android/gym-app/ (lo crea `make android-keystore`). Sin él se firma con
+// la clave de debug de la máquina y el móvil puede rechazar la actualización.
+val keyPropertiesFile =
+    listOf(
+        rootProject.file("key.properties"),
+        File(System.getProperty("user.home"), ".android/gym-app/key.properties"),
+    ).firstOrNull { it.exists() }
+val keyProperties =
+    Properties().apply { keyPropertiesFile?.inputStream()?.use { load(it) } }
 
 android {
     namespace = "com.example.gym_app"
@@ -31,11 +44,32 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (keyPropertiesFile != null) {
+            create("release") {
+                keyAlias = keyProperties.getProperty("keyAlias")
+                keyPassword = keyProperties.getProperty("keyPassword")
+                storePassword = keyProperties.getProperty("storePassword")
+                storeFile =
+                    keyProperties.getProperty("storeFile")?.let {
+                        keyPropertiesFile.parentFile.resolve(it)
+                    }
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig =
+                if (keyPropertiesFile != null) {
+                    signingConfigs.getByName("release")
+                } else {
+                    logger.warn(
+                        "Sin key.properties: la APK de release se firma con la clave de debug. " +
+                            "Ejecuta `make android-keystore` para una firma estable.",
+                    )
+                    signingConfigs.getByName("debug")
+                }
         }
     }
 }
