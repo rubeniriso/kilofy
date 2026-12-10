@@ -618,6 +618,12 @@ const _es = <String, String>{
   'Progress': 'Progreso',
   'No current routine.': 'No hay una rutina actual.',
   'Rest': 'Descanso',
+  'Swap workout': 'Cambiar entreno',
+  'Only this day changes.': 'Solo cambia este día.',
+  'Back to the plan': 'Volver al plan',
+  'This day is already logged.': 'Este día ya está registrado.',
+  'This day is already logged. Clear its sets to swap it.':
+      'Este día ya está registrado. Desmarca sus series para cambiarlo.',
   'This plan has no session today.': 'Este plan no tiene sesión hoy.',
   'Choose a workout for today.': 'Elige un entrenamiento para hoy.',
   'Open routine': 'Abrir rutina',

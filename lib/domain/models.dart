@@ -163,6 +163,7 @@ class PlanDay {
     required this.shortLabel,
     required this.logged,
     required this.canLog,
+    this.swapped = false,
   });
 
   final DateTime date;
@@ -173,6 +174,36 @@ class PlanDay {
   final String shortLabel;
   final bool logged;
   final bool canLog;
+
+  /// The day was swapped to another workout or to rest, off the plan.
+  final bool swapped;
+}
+
+/// What the swap control of one day offers. See `GymRepository.daySwap`.
+class DaySwap {
+  const DaySwap({
+    required this.routineId,
+    required this.day,
+    required this.workouts,
+    required this.workoutId,
+    required this.isRest,
+    required this.swapped,
+    required this.logged,
+  });
+
+  final int routineId;
+  final DateTime day;
+  final List<WorkoutSummary> workouts;
+
+  /// The workout the day has now, if any.
+  final int? workoutId;
+  final bool isRest;
+
+  /// The day differs from the plan because of a swap.
+  final bool swapped;
+
+  /// The day has logs, so it can't be swapped.
+  final bool logged;
 }
 
 String planShortLabel({

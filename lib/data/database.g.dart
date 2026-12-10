@@ -5857,15 +5857,28 @@ class $DayPicksTable extends DayPicks with TableInfo<$DayPicksTable, DayPick> {
   late final GeneratedColumn<int> workoutId = GeneratedColumn<int>(
     'workout_id',
     aliasedName,
-    false,
+    true,
     type: DriftSqlType.int,
-    requiredDuringInsert: true,
+    requiredDuringInsert: false,
     defaultConstraints: GeneratedColumn.constraintIsAlways(
       'REFERENCES workouts (id)',
     ),
   );
+  static const VerificationMeta _isRestMeta = const VerificationMeta('isRest');
   @override
-  List<GeneratedColumn> get $columns => [routineId, day, workoutId];
+  late final GeneratedColumn<bool> isRest = GeneratedColumn<bool>(
+    'is_rest',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_rest" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [routineId, day, workoutId, isRest];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -5899,8 +5912,12 @@ class $DayPicksTable extends DayPicks with TableInfo<$DayPicksTable, DayPick> {
         _workoutIdMeta,
         workoutId.isAcceptableOrUnknown(data['workout_id']!, _workoutIdMeta),
       );
-    } else if (isInserting) {
-      context.missing(_workoutIdMeta);
+    }
+    if (data.containsKey('is_rest')) {
+      context.handle(
+        _isRestMeta,
+        isRest.isAcceptableOrUnknown(data['is_rest']!, _isRestMeta),
+      );
     }
     return context;
   }
@@ -5922,6 +5939,10 @@ class $DayPicksTable extends DayPicks with TableInfo<$DayPicksTable, DayPick> {
       workoutId: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}workout_id'],
+      ),
+      isRest: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_rest'],
       )!,
     );
   }
@@ -5935,18 +5956,26 @@ class $DayPicksTable extends DayPicks with TableInfo<$DayPicksTable, DayPick> {
 class DayPick extends DataClass implements Insertable<DayPick> {
   final int routineId;
   final String day;
-  final int workoutId;
+
+  /// The workout done that day instead of the planned one. Null when
+  /// [isRest] turns the day into rest.
+  final int? workoutId;
+  final bool isRest;
   const DayPick({
     required this.routineId,
     required this.day,
-    required this.workoutId,
+    this.workoutId,
+    required this.isRest,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['routine_id'] = Variable<int>(routineId);
     map['day'] = Variable<String>(day);
-    map['workout_id'] = Variable<int>(workoutId);
+    if (!nullToAbsent || workoutId != null) {
+      map['workout_id'] = Variable<int>(workoutId);
+    }
+    map['is_rest'] = Variable<bool>(isRest);
     return map;
   }
 
@@ -5954,7 +5983,10 @@ class DayPick extends DataClass implements Insertable<DayPick> {
     return DayPicksCompanion(
       routineId: Value(routineId),
       day: Value(day),
-      workoutId: Value(workoutId),
+      workoutId: workoutId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(workoutId),
+      isRest: Value(isRest),
     );
   }
 
@@ -5966,7 +5998,8 @@ class DayPick extends DataClass implements Insertable<DayPick> {
     return DayPick(
       routineId: serializer.fromJson<int>(json['routineId']),
       day: serializer.fromJson<String>(json['day']),
-      workoutId: serializer.fromJson<int>(json['workoutId']),
+      workoutId: serializer.fromJson<int?>(json['workoutId']),
+      isRest: serializer.fromJson<bool>(json['isRest']),
     );
   }
   @override
@@ -5975,20 +6008,28 @@ class DayPick extends DataClass implements Insertable<DayPick> {
     return <String, dynamic>{
       'routineId': serializer.toJson<int>(routineId),
       'day': serializer.toJson<String>(day),
-      'workoutId': serializer.toJson<int>(workoutId),
+      'workoutId': serializer.toJson<int?>(workoutId),
+      'isRest': serializer.toJson<bool>(isRest),
     };
   }
 
-  DayPick copyWith({int? routineId, String? day, int? workoutId}) => DayPick(
+  DayPick copyWith({
+    int? routineId,
+    String? day,
+    Value<int?> workoutId = const Value.absent(),
+    bool? isRest,
+  }) => DayPick(
     routineId: routineId ?? this.routineId,
     day: day ?? this.day,
-    workoutId: workoutId ?? this.workoutId,
+    workoutId: workoutId.present ? workoutId.value : this.workoutId,
+    isRest: isRest ?? this.isRest,
   );
   DayPick copyWithCompanion(DayPicksCompanion data) {
     return DayPick(
       routineId: data.routineId.present ? data.routineId.value : this.routineId,
       day: data.day.present ? data.day.value : this.day,
       workoutId: data.workoutId.present ? data.workoutId.value : this.workoutId,
+      isRest: data.isRest.present ? data.isRest.value : this.isRest,
     );
   }
 
@@ -5997,51 +6038,57 @@ class DayPick extends DataClass implements Insertable<DayPick> {
     return (StringBuffer('DayPick(')
           ..write('routineId: $routineId, ')
           ..write('day: $day, ')
-          ..write('workoutId: $workoutId')
+          ..write('workoutId: $workoutId, ')
+          ..write('isRest: $isRest')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(routineId, day, workoutId);
+  int get hashCode => Object.hash(routineId, day, workoutId, isRest);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is DayPick &&
           other.routineId == this.routineId &&
           other.day == this.day &&
-          other.workoutId == this.workoutId);
+          other.workoutId == this.workoutId &&
+          other.isRest == this.isRest);
 }
 
 class DayPicksCompanion extends UpdateCompanion<DayPick> {
   final Value<int> routineId;
   final Value<String> day;
-  final Value<int> workoutId;
+  final Value<int?> workoutId;
+  final Value<bool> isRest;
   final Value<int> rowid;
   const DayPicksCompanion({
     this.routineId = const Value.absent(),
     this.day = const Value.absent(),
     this.workoutId = const Value.absent(),
+    this.isRest = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   DayPicksCompanion.insert({
     required int routineId,
     required String day,
-    required int workoutId,
+    this.workoutId = const Value.absent(),
+    this.isRest = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : routineId = Value(routineId),
-       day = Value(day),
-       workoutId = Value(workoutId);
+       day = Value(day);
   static Insertable<DayPick> custom({
     Expression<int>? routineId,
     Expression<String>? day,
     Expression<int>? workoutId,
+    Expression<bool>? isRest,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (routineId != null) 'routine_id': routineId,
       if (day != null) 'day': day,
       if (workoutId != null) 'workout_id': workoutId,
+      if (isRest != null) 'is_rest': isRest,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -6049,13 +6096,15 @@ class DayPicksCompanion extends UpdateCompanion<DayPick> {
   DayPicksCompanion copyWith({
     Value<int>? routineId,
     Value<String>? day,
-    Value<int>? workoutId,
+    Value<int?>? workoutId,
+    Value<bool>? isRest,
     Value<int>? rowid,
   }) {
     return DayPicksCompanion(
       routineId: routineId ?? this.routineId,
       day: day ?? this.day,
       workoutId: workoutId ?? this.workoutId,
+      isRest: isRest ?? this.isRest,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -6072,6 +6121,9 @@ class DayPicksCompanion extends UpdateCompanion<DayPick> {
     if (workoutId.present) {
       map['workout_id'] = Variable<int>(workoutId.value);
     }
+    if (isRest.present) {
+      map['is_rest'] = Variable<bool>(isRest.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -6084,6 +6136,7 @@ class DayPicksCompanion extends UpdateCompanion<DayPick> {
           ..write('routineId: $routineId, ')
           ..write('day: $day, ')
           ..write('workoutId: $workoutId, ')
+          ..write('isRest: $isRest, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -13924,13 +13977,15 @@ typedef $$WorkoutSetTargetsTableProcessedTableManager =
 typedef $$DayPicksTableCreateCompanionBuilder = DayPicksCompanion Function({
   required int routineId,
   required String day,
-  required int workoutId,
+  Value<int?> workoutId,
+  Value<bool> isRest,
   Value<int> rowid,
 });
 typedef $$DayPicksTableUpdateCompanionBuilder = DayPicksCompanion Function({
   Value<int> routineId,
   Value<String> day,
-  Value<int> workoutId,
+  Value<int?> workoutId,
+  Value<bool> isRest,
   Value<int> rowid,
 });
 
@@ -13958,9 +14013,9 @@ final class $$DayPicksTableReferences
   static $WorkoutsTable _workoutIdTable(_$AppDatabase db) =>
       db.workouts.createAlias('day_picks__workout_id__workouts__id');
 
-  $$WorkoutsTableProcessedTableManager get workoutId {
-    final $_column = $_itemColumn<int>('workout_id')!;
-
+  $$WorkoutsTableProcessedTableManager? get workoutId {
+    final $_column = $_itemColumn<int>('workout_id');
+    if ($_column == null) return null;
     final manager = $$WorkoutsTableTableManager(
       $_db,
       $_db.workouts,
@@ -13984,6 +14039,11 @@ class $$DayPicksTableFilterComposer
   });
   ColumnFilters<String> get day => $composableBuilder(
     column: $table.day,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isRest => $composableBuilder(
+    column: $table.isRest,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -14048,6 +14108,11 @@ class $$DayPicksTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get isRest => $composableBuilder(
+    column: $table.isRest,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$RoutinesTableOrderingComposer get routineId {
     final $$RoutinesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -14106,6 +14171,9 @@ class $$DayPicksTableAnnotationComposer
   });
   GeneratedColumn<String> get day =>
       $composableBuilder(column: $table.day, builder: (column) => column);
+
+  GeneratedColumn<bool> get isRest =>
+      $composableBuilder(column: $table.isRest, builder: (column) => column);
 
   $$RoutinesTableAnnotationComposer get routineId {
     final $$RoutinesTableAnnotationComposer composer = $composerBuilder(
@@ -14184,24 +14252,28 @@ class $$DayPicksTableTableManager
               ({
                 Value<int> routineId = const Value.absent(),
                 Value<String> day = const Value.absent(),
-                Value<int> workoutId = const Value.absent(),
+                Value<int?> workoutId = const Value.absent(),
+                Value<bool> isRest = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => DayPicksCompanion(
                 routineId: routineId,
                 day: day,
                 workoutId: workoutId,
+                isRest: isRest,
                 rowid: rowid,
               ),
           createCompanionCallback:
               ({
                 required int routineId,
                 required String day,
-                required int workoutId,
+                Value<int?> workoutId = const Value.absent(),
+                Value<bool> isRest = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => DayPicksCompanion.insert(
                 routineId: routineId,
                 day: day,
                 workoutId: workoutId,
+                isRest: isRest,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

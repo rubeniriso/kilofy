@@ -13,6 +13,7 @@ import 'package:gym_app/screens/sprint_timer_screen.dart';
 import 'package:gym_app/widgets/duration_picker.dart';
 import 'package:gym_app/widgets/exercise_picker.dart';
 import 'package:gym_app/widgets/strength_set_row.dart';
+import 'package:gym_app/widgets/swap_workout.dart';
 import 'package:gym_app/widgets/ui.dart';
 
 class LogSessionScreen extends ConsumerStatefulWidget {
@@ -30,6 +31,8 @@ class LogSessionScreen extends ConsumerStatefulWidget {
 class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
   LogFormData? _form;
   TodayView? _unavailable;
+  int? _routineId;
+  DateTime? _day;
   var _loading = true;
   var _pastDay = false;
   var _saving = false;
@@ -69,6 +72,15 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
     if (!mounted) {
       return;
     }
+    for (final controller in _speeds.values) {
+      controller.dispose();
+    }
+    _sets.clear();
+    _speeds.clear();
+    _durations.clear();
+    _completed.clear();
+    _swapped.clear();
+    _order = null;
     if (form != null) {
       for (final exercise in form.exercises) {
         _bindExercise(exercise);
@@ -77,6 +89,9 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
     setState(() {
       _form = form;
       _unavailable = unavailable;
+      _routineId = id;
+      _day = day == null ? home.day : dateOnly(day);
+      _error = null;
       _pastDay = pastDay;
       _loading = false;
     });
@@ -206,7 +221,21 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
     }
     final form = _form;
     if (form == null) {
-      return Center(child: Text(context.s.todayMessage(_unavailable)));
+      final id = _routineId;
+      final day = _day;
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(context.s.todayMessage(_unavailable)),
+            // A rest day, planned or swapped, can take a workout instead.
+            if (_unavailable is TodayRest && id != null && day != null) ...[
+              const SizedBox(height: 12),
+              SwapWorkoutButton(routineId: id, day: day, onSwapped: _load),
+            ],
+          ],
+        ),
+      );
     }
     final theme = Theme.of(context);
     final s = context.s;
@@ -258,6 +287,15 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
                     ],
                   ],
                 ),
+                if (!form.updating)
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: SwapWorkoutButton(
+                      routineId: form.routineId,
+                      day: form.day,
+                      onSwapped: _load,
+                    ),
+                  ),
                 if (_pastDay) ...[
                   const SizedBox(height: 8),
                   Text(
