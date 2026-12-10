@@ -8,6 +8,7 @@ import 'package:gym_app/providers.dart';
 import 'package:gym_app/widgets/database_view.dart';
 import 'package:gym_app/widgets/prescription_lines.dart';
 import 'package:gym_app/widgets/session_actions.dart';
+import 'package:gym_app/widgets/swap_workout.dart';
 import 'package:gym_app/widgets/ui.dart';
 import 'package:gym_app/widgets/workout_pick.dart';
 
@@ -67,6 +68,14 @@ class DayScreen extends ConsumerWidget {
             ],
           ),
         ),
+        const SizedBox(height: 8),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: SwapWorkoutButton(
+            routineId: routineId,
+            day: parseIsoDate(iso),
+          ),
+        ),
       ],
       TodayNeedsWorkout() => [Text(s.text('Choose a workout.'))],
       TodayWorkout() => [
@@ -74,6 +83,14 @@ class DayScreen extends ConsumerWidget {
           s.workoutName(today.workoutName),
           style: theme.textTheme.headlineSmall,
         ),
+        if (!today.logged)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: SwapWorkoutButton(
+              routineId: routineId,
+              day: parseIsoDate(iso),
+            ),
+          ),
         if ((isToday || isPast) &&
             today.choices.length > 1 &&
             !today.logged) ...[

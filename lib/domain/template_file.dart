@@ -148,7 +148,11 @@ class TemplateDayPick {
   const TemplateDayPick({required this.day, required this.workoutName});
 
   final String day;
-  final String workoutName;
+
+  /// Null when the day was swapped to rest.
+  final String? workoutName;
+
+  bool get isRest => workoutName == null;
 }
 
 class TemplateNextAdjustment {
@@ -487,7 +491,10 @@ Map<String, Object?> _historyToMap(TemplateHistory history) {
     ],
     'dayPicks': [
       for (final pick in history.dayPicks)
-        {'day': pick.day, 'workout': pick.workoutName},
+        if (pick.isRest)
+          {'day': pick.day, 'rest': true}
+        else
+          {'day': pick.day, 'workout': pick.workoutName},
     ],
     'nextAdjustments': [
       for (final adjustment in history.nextAdjustments)
@@ -570,7 +577,9 @@ TemplateHistory _history(Map<String, Object?> map) {
           TemplateDayPick(
             day: pick['day']! as String,
             workoutName: pick['workout']! as String,
-          ),
+          )
+        else if (pick['day'] is String && pick['rest'] == true)
+          TemplateDayPick(day: pick['day']! as String, workoutName: null),
     ],
     nextAdjustments: [
       for (final adjustment in _maps(map['nextAdjustments']))

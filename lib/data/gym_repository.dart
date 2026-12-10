@@ -509,17 +509,25 @@ class GymRepository {
     final names = {
       for (final workout in routine.workouts) workout.id: workout.name,
     };
+    // A day swapped to rest was never due.
+    final restIso = {
+      for (final pick in await (_db.select(
+        _db.dayPicks,
+      )..where((row) => row.routineId.equals(routineId) & row.isRest)).get())
+        pick.day,
+    };
     return [
       for (final day in days)
-        MissedWorkout(
-          date: day,
-          workoutName:
-              names[_plannedWorkoutId(
-                routine,
-                routine.scheduleDay(day)!,
-                slotWorkouts,
-              )],
-        ),
+        if (!restIso.contains(formatIsoDate(day)))
+          MissedWorkout(
+            date: day,
+            workoutName:
+                names[_plannedWorkoutId(
+                  routine,
+                  routine.scheduleDay(day)!,
+                  slotWorkouts,
+                )],
+          ),
     ];
   }
 
@@ -1800,9 +1808,191 @@ class GymRepository {
           DayPicksCompanion.insert(
             routineId: routineId,
             day: formatIsoDate(day),
-            workoutId: workoutId,
+            workoutId: Value(workoutId),
+            isRest: const Value(false),
           ),
         );
+  }
+
+  /// What the swap control of [day] can offer: the routine's workouts, the
+  /// workout or rest the day has now, and whether that comes from a swap.
+  Future<DaySwap> daySwap(int routineId, DateTime day) async {
+    final routine = await routineDetails(routineId);
+    final date = dateOnly(day);
+    final iso = formatIsoDate(date);
+    final view = await _resolveToday(routine, date);
+    final pick = await _pickOn(routineId, iso);
+    final session = await _sessionOn(routineId, iso);
+    return DaySwap(
+      routineId: routineId,
+      day: date,
+      workouts: routine.workouts,
+      workoutId: view is TodayWorkout ? view.workoutId : null,
+      isRest: view is TodayRest,
+      swapped: pick != null,
+      logged: session != null && await _sessionHasLogs(session.id),
+    );
+  }
+
+  /// Does [workoutId] on [day] instead of what the plan says, or rest when
+  /// [workoutId] is null. Only that day changes; the rest of the calendar
+  /// stays as it is. A day that already has logs can't be swapped.
+  Future<void> swapDay({
+    required int routineId,
+    required DateTime day,
+    int? workoutId,
+  }) async {
+    final iso = formatIsoDate(dateOnly(day));
+    if (workoutId != null) {
+      final workout = await (_db.select(
+        _db.workouts,
+      )..where((row) => row.id.equals(workoutId))).getSingleOrNull();
+      if (workout == null || workout.routineId != routineId) {
+        throw ArgumentError('That workout is not in this routine.');
+      }
+    }
+    await _requireSwappable(routineId, iso);
+    await _db
+        .into(_db.dayPicks)
+        .insertOnConflictUpdate(
+          DayPicksCompanion.insert(
+            routineId: routineId,
+            day: iso,
+            workoutId: Value(workoutId),
+            isRest: Value(workoutId == null),
+          ),
+        );
+  }
+
+  /// Takes back [swapDay], so [day] follows the plan again.
+  Future<void> clearDaySwap({
+    required int routineId,
+    required DateTime day,
+  }) async {
+    final iso = formatIsoDate(dateOnly(day));
+    await _requireSwappable(routineId, iso);
+    await (_db.delete(_db.dayPicks)..where(
+          (row) => row.routineId.equals(routineId) & row.day.equals(iso),
+        ))
+        .go();
+  }
+
+  Future<void> _requireSwappable(int routineId, String iso) async {
+    final session = await _sessionOn(routineId, iso);
+    if (session == null) {
+      return;
+    }
+    if (await _sessionHasLogs(session.id)) {
+      throw ArgumentError('This day is already logged.');
+    }
+    // An empty session would keep the old workout on the day.
+    await _deleteSession(session.id);
+  }
+
+  Future<bool> _sessionHasLogs(int sessionId) async {
+    final log =
+        await (_db.select(_db.exerciseLogs)
+              ..where((row) => row.sessionId.equals(sessionId))
+              ..limit(1))
+            .getSingleOrNull();
+    return log != null;
+  }
+
+  Future<DayPick?> _pickOn(int routineId, String iso) {
+    return (_db.select(_db.dayPicks)..where(
+          (row) => row.routineId.equals(routineId) & row.day.equals(iso),
+        ))
+        .getSingleOrNull();
+  }
+
+  /// The day as swapped with [swapDay], or null when it follows the plan.
+  /// A logged day keeps the workout it was logged with.
+  Future<TodayView?> _swappedDay(RoutineDetails routine, DateTime day) async {
+    final iso = formatIsoDate(day);
+    final pick = await _pickOn(routine.id, iso);
+    if (pick == null || await _sessionOn(routine.id, iso) != null) {
+      return null;
+    }
+    if (pick.isRest) {
+      return const TodayRest();
+    }
+    if (!routine.workouts.any((workout) => workout.id == pick.workoutId)) {
+      return null;
+    }
+    return _workoutToday(
+      routine: routine,
+      workoutId: pick.workoutId!,
+      day: day,
+      choices: routine.isDynamic ? routine.workouts : const [],
+    );
+  }
+
+  /// [days] with the swaps of [swapDay] laid over the plan.
+  Future<List<PlanDay>> _withSwaps(
+    RoutineDetails routine,
+    List<PlanDay> days,
+    DateTime today,
+  ) async {
+    if (days.isEmpty) {
+      return days;
+    }
+    final picks = {
+      for (final pick in await (_db.select(
+        _db.dayPicks,
+      )..where((row) => row.routineId.equals(routine.id))).get())
+        pick.day: pick,
+    };
+    if (picks.isEmpty) {
+      return days;
+    }
+    final names = {
+      for (final workout in routine.workouts) workout.id: workout.name,
+    };
+    return [
+      for (final day in days)
+        switch (picks[formatIsoDate(day.date)]) {
+          final pick?
+              when !day.logged &&
+                  (pick.isRest || names.containsKey(pick.workoutId)) =>
+            _swappedPlanDay(
+              routine,
+              day,
+              pick.isRest ? null : names[pick.workoutId],
+              today,
+            ),
+          _ => day,
+        },
+    ];
+  }
+
+  PlanDay _swappedPlanDay(
+    RoutineDetails routine,
+    PlanDay day,
+    String? workoutName,
+    DateTime today,
+  ) {
+    final isRest = workoutName == null;
+    return PlanDay(
+      date: day.date,
+      isToday: day.isToday,
+      isRest: isRest,
+      needsWorkout: false,
+      workoutName: workoutName,
+      shortLabel: routine.isPattern
+          ? patternCalendarLabel(
+              isRest: isRest,
+              needsWorkout: false,
+              workoutName: workoutName,
+            )
+          : planShortLabel(
+              isRest: isRest,
+              needsWorkout: false,
+              workoutName: workoutName,
+            ),
+      logged: false,
+      canLog: !isRest && !day.date.isAfter(today),
+      swapped: true,
+    );
   }
 
   /// The routine as a template file. With [withLogs] it also carries
@@ -2019,7 +2209,9 @@ class GymRepository {
       ],
       dayPicks: [
         for (final pick in picks)
-          if (workoutNames.containsKey(pick.workoutId))
+          if (pick.isRest)
+            TemplateDayPick(day: pick.day, workoutName: null)
+          else if (workoutNames.containsKey(pick.workoutId))
             TemplateDayPick(
               day: pick.day,
               workoutName: workoutNames[pick.workoutId]!,
@@ -2117,7 +2309,7 @@ class GymRepository {
     }
     for (final pick in history.dayPicks) {
       final workoutId = workoutIds[pick.workoutName];
-      if (workoutId == null) {
+      if (workoutId == null && !pick.isRest) {
         continue;
       }
       await _db
@@ -2126,7 +2318,8 @@ class GymRepository {
             DayPicksCompanion.insert(
               routineId: routineId,
               day: pick.day,
-              workoutId: workoutId,
+              workoutId: Value(workoutId),
+              isRest: Value(pick.isRest),
             ),
           );
     }
@@ -2981,19 +3174,26 @@ class GymRepository {
         date,
     ];
     if (routine.isPattern) {
-      return _keepLoggedWorkouts(routine, [
-        for (final date in dates)
-          _patternPlanDay(
-            routine: routine,
-            date: date,
-            today: today,
-            logged: loggedOn.contains(formatIsoDate(date)),
-          ),
-      ]);
+      return _keepLoggedWorkouts(
+        routine,
+        await _withSwaps(routine, [
+          for (final date in dates)
+            _patternPlanDay(
+              routine: routine,
+              date: date,
+              today: today,
+              logged: loggedOn.contains(formatIsoDate(date)),
+            ),
+        ], today),
+      );
     }
     return _keepLoggedWorkouts(
       routine,
-      await _weeklyPlanDays(routine, dates, today, loggedOn),
+      await _withSwaps(
+        routine,
+        await _weeklyPlanDays(routine, dates, today, loggedOn),
+        today,
+      ),
     );
   }
 
@@ -3083,7 +3283,11 @@ class GymRepository {
     if (routine.isPattern) {
       return _keepLoggedWorkouts(
         routine,
-        _patternPlanDays(routine, today, loggedOn),
+        await _withSwaps(
+          routine,
+          _patternPlanDays(routine, today, loggedOn),
+          today,
+        ),
       );
     }
     final shifted = routine.shifts.fold<int>(
@@ -3107,7 +3311,11 @@ class GymRepository {
 
     return _keepLoggedWorkouts(
       routine,
-      await _weeklyPlanDays(routine, dates, today, loggedOn),
+      await _withSwaps(
+        routine,
+        await _weeklyPlanDays(routine, dates, today, loggedOn),
+        today,
+      ),
     );
   }
 
@@ -3372,6 +3580,10 @@ class GymRepository {
         return logged;
       }
     }
+    final swapped = await _swappedDay(routine, day);
+    if (swapped != null) {
+      return swapped;
+    }
     if (routine.isPattern) {
       return _resolvePattern(routine, day);
     }
@@ -3514,7 +3726,7 @@ class GymRepository {
           ? null
           : routine.workouts.where((workout) => workout.id == pick.workoutId);
       if (picked != null && picked.isNotEmpty) {
-        workoutId = pick!.workoutId;
+        workoutId = pick!.workoutId!;
       } else {
         workoutId = await _suggestedWorkoutId(routine, day);
       }

@@ -108,6 +108,40 @@ void main() {
     },
   );
 
+  testWidgets('log session swaps the workout of the day or makes it rest', (
+    tester,
+  ) async {
+    _usePhone(tester);
+    final database = await _seed();
+    await _pump(tester, database, anchor);
+
+    await tester.tap(find.text('Log session'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Workout A'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('swap-workout')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Workout B'));
+    await tester.pumpAndSettle();
+    expect(find.text('Workout B'), findsOneWidget);
+    expect(find.byKey(const Key('set-deadlift-0')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('swap-workout')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('swap-to-rest')));
+    await tester.pumpAndSettle();
+    expect(find.text('Rest'), findsOneWidget);
+
+    // Rest can go back to the plan from the same button.
+    await tester.tap(find.byKey(const Key('swap-workout')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('swap-reset')));
+    await tester.pumpAndSettle();
+    expect(find.text('Workout A'), findsOneWidget);
+    expect(find.byKey(const Key('set-squat-0')), findsOneWidget);
+  });
+
   testWidgets('tapping another day of the week shows its plan', (tester) async {
     _usePhone(tester);
     final database = await _seed();

@@ -227,7 +227,12 @@ class CustomExercises extends Table {
 class DayPicks extends Table {
   IntColumn get routineId => integer().references(Routines, #id)();
   TextColumn get day => text()();
-  IntColumn get workoutId => integer().references(Workouts, #id)();
+
+  /// The workout done that day instead of the planned one. Null when
+  /// [isRest] turns the day into rest.
+  IntColumn get workoutId =>
+      integer().nullable().references(Workouts, #id)();
+  BoolColumn get isRest => boolean().withDefault(const Constant(false))();
 
   @override
   Set<Column<Object>> get primaryKey => {routineId, day};
@@ -323,7 +328,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 16;
+  int get schemaVersion => 17;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -439,6 +444,12 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 16) {
         await migrator.addColumn(routines, routines.weekStart);
+      }
+      if (from < 17) {
+        // A day can be swapped to rest, so the workout becomes optional.
+        await migrator.alterTable(
+          TableMigration(dayPicks, newColumns: [dayPicks.isRest]),
+        );
       }
     },
     beforeOpen: (details) async {
