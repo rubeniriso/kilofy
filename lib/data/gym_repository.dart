@@ -14,6 +14,9 @@ class GymRepository {
 
   final AppDatabase _db;
 
+  /// For queries kept in other files, such as `stats_queries.dart`.
+  AppDatabase get database => _db;
+
   /// Loads this database's custom exercises. Each call rereads the table so
   /// another open database cannot leave stale names in the shared catalog.
   Future<void> loadCatalog() {
@@ -2166,6 +2169,7 @@ class GymRepository {
                   durationUnit: set.durationUnit,
                   warmup: set.isWarmup,
                   rpe: set.rpe,
+                  completedAt: set.completedAt,
                 ),
             ],
           ),
@@ -2174,6 +2178,8 @@ class GymRepository {
       exported.add(
         TemplateSession(
           day: session.loggedOn,
+          startedAt: session.startedAt,
+          finishedAt: session.finishedAt,
           workoutName: workoutName,
           slotIndex: session.trainingSlotId == null
               ? null
@@ -2259,6 +2265,8 @@ class GymRepository {
                     : null,
               ),
               workoutId: workoutId,
+              startedAt: Value(session.startedAt),
+              finishedAt: Value(session.finishedAt),
             ),
             mode: InsertMode.insertOrIgnore,
           );
@@ -2290,6 +2298,7 @@ class GymRepository {
                   durationUnit: Value(set.durationUnit),
                   isWarmup: Value(set.warmup),
                   rpe: Value(set.rpe),
+                  completedAt: Value(set.completedAt),
                 ),
               );
         }
@@ -2838,6 +2847,8 @@ class GymRepository {
     required int reps,
     bool warmup = false,
     double? rpe,
+    DateTime? completedAt,
+    DateTime? startedAt,
   }) {
     final cleanRpe = _cleanRpe(rpe);
     if (exercise.kind != ExerciseKind.strength) {
@@ -2858,12 +2869,25 @@ class GymRepository {
         workoutId: workoutId,
         trainingSlotId: trainingSlotId,
       );
+      if (startedAt != null) {
+        await (_db.update(_db.sessions)..where(
+              (row) => row.id.equals(sessionId) & row.startedAt.isNull(),
+            ))
+            .write(SessionsCompanion(startedAt: Value(startedAt)));
+      }
       final logId = await _ensureExerciseLog(
         sessionId: sessionId,
         exercise: exercise,
         weightKg: cleanWeight,
         targetReps: targetReps,
       );
+      final previous =
+          await (_db.select(_db.setLogs)..where(
+                (row) =>
+                    row.exerciseLogId.equals(logId) &
+                    row.setIndex.equals(setIndex),
+              ))
+              .getSingleOrNull();
       await (_db.delete(_db.setLogs)..where(
             (row) =>
                 row.exerciseLogId.equals(logId) & row.setIndex.equals(setIndex),
@@ -2879,10 +2903,26 @@ class GymRepository {
               weightKg: Value(cleanWeight),
               isWarmup: Value(warmup),
               rpe: Value(cleanRpe),
+              // Editing a set keeps the time it was first ticked off.
+              completedAt: Value(previous?.completedAt ?? completedAt),
             ),
           );
       await _refreshExerciseWeight(logId);
     });
+  }
+
+  /// Stamps the end of the session on [loggedOn], if there is one.
+  Future<void> finishSession({
+    required int routineId,
+    required DateTime loggedOn,
+    required DateTime at,
+  }) async {
+    final session = await _sessionOn(routineId, formatIsoDate(loggedOn));
+    if (session == null) {
+      return;
+    }
+    await (_db.update(_db.sessions)..where((row) => row.id.equals(session.id)))
+        .write(SessionsCompanion(finishedAt: Value(at)));
   }
 
   /// Removes set [setIndex] of [exercise] from the session on [loggedOn].

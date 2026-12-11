@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/l10n/app_strings.dart';
+import 'package:gym_app/widgets/record_badge.dart';
 import 'package:gym_app/theme.dart';
 
 /// The set the lifter just finished, with edit and done controls.
@@ -20,7 +21,11 @@ class StrengthSetRow extends StatelessWidget {
     this.suggested,
     this.warmup = false,
     this.onWarmup,
+    this.record = false,
   });
+
+  /// The set beat a personal record.
+  final bool record;
 
   /// Whether the set is a warm-up. With [onWarmup] a button turns it into
   /// one, or back into a work set.
@@ -64,13 +69,23 @@ class StrengthSetRow extends StatelessWidget {
                         color: scheme.onSurfaceVariant,
                       ),
                     ),
-                  Text(
-                    label,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w500,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                      color: placeholder ? scheme.onSurfaceVariant : null,
-                    ),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          label,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w500,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                            color: placeholder ? scheme.onSurfaceVariant : null,
+                          ),
+                        ),
+                      ),
+                      if (record) ...[
+                        const SizedBox(width: 8),
+                        const RecordBadge(),
+                      ],
+                    ],
                   ),
                   if (suggested != null)
                     Row(
@@ -180,7 +195,11 @@ class SetPill extends StatelessWidget {
     required this.onToggle,
     this.warmup = false,
     this.overridden = false,
+    this.record = false,
   });
+
+  /// The set beat a personal record. A trophy marks it.
+  final bool record;
 
   final int setIndex;
 
@@ -252,6 +271,19 @@ class SetPill extends StatelessWidget {
             height: 60,
             child: Stack(
               children: [
+                if (record)
+                  Positioned(
+                    key: Key('record-$setIndex'),
+                    top: 4,
+                    left: 4,
+                    child: Icon(
+                      Icons.emoji_events,
+                      size: 14,
+                      color: done
+                          ? foreground
+                          : RecordPalette.foreground(brightness),
+                    ),
+                  ),
                 if (overridden)
                   Positioned(
                     key: Key('override-dot-$setIndex'),

@@ -13,6 +13,7 @@ import 'package:gym_app/providers.dart';
 import 'package:gym_app/theme.dart';
 import 'package:gym_app/screens/progress_screen.dart';
 import 'package:gym_app/widgets/activity_calendar.dart';
+import 'package:gym_app/screens/stats_tabs.dart';
 import 'package:gym_app/widgets/database_view.dart';
 import 'package:gym_app/widgets/plan_day_card.dart';
 import 'package:gym_app/widgets/plan_summary.dart';
@@ -51,7 +52,9 @@ class RoutineEditorScreen extends ConsumerStatefulWidget {
 
 class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
   late var _tab = widget.initialTab;
-  late var _calendar = widget.initialCalendar;
+
+  /// Progress view: 0 charts, 1 records, 2 volume, 3 calendar.
+  late var _progressView = widget.initialCalendar ? 3 : 0;
 
   @override
   Widget build(BuildContext context) {
@@ -125,10 +128,12 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
               Expanded(
                 child: switch (_tab) {
                   0 => _SummaryTab(routine: routine),
-                  1 =>
-                    _calendar
-                        ? ActivityCalendar(routineId: routine.id)
-                        : ProgressScreen(routineId: routine.id),
+                  1 => switch (_progressView) {
+                    1 => const RecordsTab(),
+                    2 => const VolumeTab(),
+                    3 => ActivityCalendar(routineId: routine.id),
+                    _ => ProgressScreen(routineId: routine.id),
+                  },
                   2 => _PlanTab(routine: routine),
                   _ => _WorkoutsTab(routine: routine),
                 },
@@ -136,21 +141,36 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
               if (_tab == 1)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                  child: SegmentedButton<bool>(
+                  child: SegmentedButton<int>(
                     showSelectedIcon: false,
+                    style: const ButtonStyle(
+                      visualDensity: VisualDensity.compact,
+                      padding: WidgetStatePropertyAll(
+                        EdgeInsets.symmetric(horizontal: 4),
+                      ),
+                    ),
                     segments: [
-                      ButtonSegment(
-                        value: false,
-                        label: Text(context.s.text('Charts')),
-                      ),
-                      ButtonSegment(
-                        value: true,
-                        label: Text(context.s.text('Calendar')),
-                      ),
+                      for (final (index, label) in const [
+                        (0, 'Charts'),
+                        (1, 'Records'),
+                        (2, 'Volume'),
+                        (3, 'Calendar'),
+                      ])
+                        ButtonSegment(
+                          value: index,
+                          label: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              context.s.text(label),
+                              key: Key('progress-view-$index'),
+                              maxLines: 1,
+                            ),
+                          ),
+                        ),
                     ],
-                    selected: {_calendar},
+                    selected: {_progressView},
                     onSelectionChanged: (selection) {
-                      setState(() => _calendar = selection.first);
+                      setState(() => _progressView = selection.first);
                     },
                   ),
                 ),

@@ -7,6 +7,7 @@ import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/l10n/app_strings.dart';
+import 'package:gym_app/screens/session_summary_screen.dart';
 import 'package:gym_app/providers.dart';
 import 'package:gym_app/widgets/adjust_next_sheet.dart';
 import 'package:gym_app/screens/sprint_timer_screen.dart';
@@ -214,6 +215,23 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
     context.pop();
   }
 
+  /// Stamps the end of a workout logged live and opens its summary.
+  Future<void> _finishLog(LogFormData form) async {
+    if (!_pastDay) {
+      await ref.mutate(
+        (repository) => repository.finishSession(
+          routineId: form.routineId,
+          loggedOn: form.day,
+          at: ref.read(clockProvider)(),
+        ),
+      );
+    }
+    if (!mounted) {
+      return;
+    }
+    context.pushReplacement(summaryPath(form.routineId, form.day));
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_loading) {
@@ -411,6 +429,21 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
             ),
           ),
         ),
+        if (!needsSave && hasStrength && done > 0)
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  key: const Key('log-finish'),
+                  onPressed: () => _finishLog(form),
+                  child: Text(s.text('Finish workout')),
+                ),
+              ),
+            ),
+          ),
         if (needsSave)
           SafeArea(
             top: false,
@@ -617,6 +650,7 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
           reps: draft.displayReps,
           rpe: draft.rpe,
           warmup: draft.warmup,
+          completedAt: _pastDay ? null : ref.read(clockProvider)(),
         ),
       );
     } on ArgumentError catch (error) {
@@ -685,6 +719,16 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
     switch (exercise.exercise.kind) {
       case ExerciseKind.strength:
         final drafts = _sets[exercise.exercise] ?? const <_SetDraft>[];
+        final records =
+            ref
+                .watch(
+                  sessionRecordsProvider((
+                    routineId: form.routineId,
+                    iso: formatIsoDate(form.day),
+                  )),
+                )
+                .value?[_currentExercise(exercise)] ??
+            const <int>{};
         return [
           SetPillGrid(
             children: [
@@ -699,6 +743,7 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
                   placeholder: !drafts[index].edited && !drafts[index].done,
                   overridden: drafts[index].overridden,
                   done: drafts[index].done,
+                  record: drafts[index].done && records.contains(index),
                   onEdit: () => _editSet(form, exercise, index),
                   onToggle: () => _toggleSet(form, exercise, index),
                 ),

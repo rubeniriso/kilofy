@@ -83,10 +83,14 @@ class TemplateSession {
     required this.workoutName,
     required this.lifts,
     this.slotIndex,
+    this.startedAt,
+    this.finishedAt,
   });
 
   /// YYYY-MM-DD.
   final String day;
+  final DateTime? startedAt;
+  final DateTime? finishedAt;
   final String workoutName;
 
   /// Position in [TemplateFile.slots] it was logged against, if any.
@@ -118,9 +122,11 @@ class TemplateLoggedSet {
     this.durationUnit,
     this.warmup = false,
     this.rpe,
+    this.completedAt,
   });
 
   final int setIndex;
+  final DateTime? completedAt;
   final int reps;
   final double? weightKg;
   final double? speedKmh;
@@ -458,6 +464,8 @@ Map<String, Object?> _historyToMap(TemplateHistory history) {
           'day': session.day,
           'workout': session.workoutName,
           'slot': ?session.slotIndex,
+          'startedAt': ?session.startedAt?.toIso8601String(),
+          'finishedAt': ?session.finishedAt?.toIso8601String(),
           'lifts': [
             for (final lift in session.lifts)
               {
@@ -475,6 +483,7 @@ Map<String, Object?> _historyToMap(TemplateHistory history) {
                       'durationUnit': ?set.durationUnit,
                       if (set.warmup) 'warmup': true,
                       'rpe': ?set.rpe,
+                      'completedAt': ?set.completedAt?.toIso8601String(),
                     },
                 ],
               },
@@ -521,6 +530,9 @@ List<Map<String, Object?>> _maps(Object? value) {
 
 double? _double(Object? value) => value is num ? value.toDouble() : null;
 
+DateTime? _time(Object? value) =>
+    value is String ? DateTime.tryParse(value) : null;
+
 TemplateHistory _history(Map<String, Object?> map) {
   return TemplateHistory(
     sessions: [
@@ -530,6 +542,8 @@ TemplateHistory _history(Map<String, Object?> map) {
             day: session['day']! as String,
             workoutName: session['workout']! as String,
             slotIndex: session['slot'] is int ? session['slot']! as int : null,
+            startedAt: _time(session['startedAt']),
+            finishedAt: _time(session['finishedAt']),
             lifts: [
               for (final lift in _maps(session['lifts']))
                 if (lift['exercise'] is String)
@@ -554,6 +568,7 @@ TemplateHistory _history(Map<String, Object?> map) {
                           durationUnit: set['durationUnit'] as String?,
                           warmup: set['warmup'] == true,
                           rpe: _double(set['rpe']),
+                          completedAt: _time(set['completedAt']),
                         ),
                     ],
                   ),

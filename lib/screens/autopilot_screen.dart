@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gym_app/autopilot/autopilot_controller.dart';
 import 'package:gym_app/autopilot/autopilot_summary.dart';
 import 'package:go_router/go_router.dart';
+import 'package:gym_app/domain/dates.dart';
 import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/l10n/app_strings.dart';
+import 'package:gym_app/screens/session_summary_screen.dart';
 import 'package:gym_app/providers.dart';
 import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/widgets/exercise_picker.dart';
@@ -283,9 +285,19 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
     );
   }
 
-  void _finish() {
-    _controller.end();
-    _leave();
+  Future<void> _finish() async {
+    final session = ref.read(autopilotProvider);
+    final logged = session != null && session.doneCount > 0;
+    final form = session?.form;
+    await _controller.finishWorkout();
+    if (!mounted) {
+      return;
+    }
+    if (logged && form != null) {
+      context.pushReplacement(summaryPath(form.routineId, form.day));
+    } else {
+      _leave();
+    }
   }
 
   void _leave() {
@@ -695,10 +707,24 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
         label: strengthSetLabel(step.displayKg, step.displayReps),
         placeholder: !step.edited && !step.done,
         done: step.done,
+        record: step.done && _isRecord(ref.read(autopilotProvider)!, step),
         onEdit: () => _edit(step),
         onToggle: () => _controller.toggleSet(step),
       ),
     ];
+  }
+
+  bool _isRecord(AutopilotSession session, AutopilotStep step) {
+    final form = session.form;
+    final records = ref
+        .watch(
+          sessionRecordsProvider((
+            routineId: form.routineId,
+            iso: formatIsoDate(form.day),
+          )),
+        )
+        .value;
+    return records?[step.exercise]?.contains(step.setIndex) ?? false;
   }
 
   List<Widget> _confirm(AutopilotSession session) {
@@ -827,6 +853,7 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
               )
             : null,
         done: confirming.done,
+        record: confirming.done && _isRecord(session, confirming),
         onEdit: () => _edit(confirming),
         onToggle: () => _controller.toggleSet(confirming),
         warmup: confirming.warmup,

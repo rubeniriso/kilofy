@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gym_app/data/gym_repository.dart';
+import 'package:gym_app/domain/dates.dart';
 import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/progression.dart';
@@ -105,6 +106,12 @@ class AutopilotSession {
 
   /// Error from the last save, shown under the set.
   Object? error;
+
+  /// When Start was pressed. Null for a past day, which has no live times.
+  DateTime? startedAt;
+
+  /// The workout is for today, so sets get the time they were ticked off.
+  bool get live => startedAt != null;
 
   DateTime? _restStartedAt;
   var restBudget = Duration.zero;
@@ -236,6 +243,11 @@ class AutopilotController extends Notifier<AutopilotSession?> {
       routineId: routineId,
       steps: steps ?? AutopilotSession.stepsFor(form),
     )..autopilot = _autopilot;
+    // Only a workout for today gets live times. The app clock decides
+    // which day it is, the wall clock stamps the times.
+    if (dateOnly(ref.read(clockProvider)()) == dateOnly(form.day)) {
+      session.startedAt = clock.now();
+    }
     // Sets already logged today are done: pick up at the first open one.
     final open = session.steps.indexWhere((step) => !step.done);
     if (open < 0) {
@@ -244,6 +256,25 @@ class AutopilotController extends Notifier<AutopilotSession?> {
       session.index = open;
     }
     state = session;
+  }
+
+  /// Stamps the end of the workout, for its summary, and ends the session.
+  Future<void> finishWorkout() async {
+    final session = state;
+    if (session == null) {
+      return;
+    }
+    if (session.live && session.doneCount > 0) {
+      final form = session.form;
+      await _mutate(
+        (repository) => repository.finishSession(
+          routineId: form.routineId,
+          loggedOn: form.day,
+          at: clock.now(),
+        ),
+      );
+    }
+    end();
   }
 
   /// Ends the session. Sets already logged stay saved.
@@ -700,6 +731,8 @@ class AutopilotController extends Notifier<AutopilotSession?> {
           reps: step.displayReps,
           warmup: step.warmup,
           rpe: step.rpe,
+          completedAt: session.live ? clock.now() : null,
+          startedAt: session.startedAt,
         ),
       );
     } on ArgumentError catch (error) {

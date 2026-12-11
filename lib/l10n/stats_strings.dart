@@ -1,0 +1,143 @@
+import 'package:gym_app/domain/exercise.dart';
+import 'package:gym_app/domain/progression.dart';
+import 'package:gym_app/domain/records.dart';
+import 'package:gym_app/domain/stats.dart';
+import 'package:gym_app/l10n/app_strings.dart';
+
+/// Copy for the workout summary, records and volume screens.
+extension StatsStrings on AppStrings {
+  /// "52 min" or "1 h 05 min".
+  String minutes(Duration duration) {
+    final total = duration.inMinutes;
+    if (total < 60) {
+      return '$total min';
+    }
+    return '${total ~/ 60} h ${(total % 60).toString().padLeft(2, '0')} min';
+  }
+
+  String clockTime(DateTime value) =>
+      '${value.hour.toString().padLeft(2, '0')}:'
+      '${value.minute.toString().padLeft(2, '0')}';
+
+  /// "2:10".
+  String restClock(Duration duration) {
+    final seconds = duration.inSeconds;
+    return '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+  }
+
+  /// "4,320 kg" or "4.320 kg".
+  String kgTotal(double kg) => '${groupDigits(kg.round())} kg';
+
+  /// "12.9 t".
+  String tonnes(double kg) {
+    final value = (kg / 100).round() / 10;
+    final text = value.toStringAsFixed(1);
+    return '${es ? text.replaceAll('.', ',') : text} t';
+  }
+
+  String groupDigits(int value) {
+    final digits = value.abs().toString();
+    final out = StringBuffer(value < 0 ? '-' : '');
+    for (var i = 0; i < digits.length; i++) {
+      if (i > 0 && (digits.length - i) % 3 == 0) {
+        out.write(es ? '.' : ',');
+      }
+      out.write(digits[i]);
+    }
+    return out.toString();
+  }
+
+  String volumeVsLast(double percent) {
+    final rounded = percent.round();
+    final sign = rounded > 0 ? '+' : '';
+    return es
+        ? '$sign$rounded % vs. la última'
+        : '$sign$rounded% vs. last time';
+  }
+
+  String plusWarmups(int count) => es
+      ? '+ $count de calentamiento'
+      : '+ $count warm-up${count == 1 ? '' : 's'}';
+
+  String restTarget(Duration target) =>
+      es ? 'objetivo ${restClock(target)}' : 'target ${restClock(target)}';
+
+  String newRecords(int count) => es
+      ? (count == 1 ? '1 récord nuevo' : '$count récords nuevos')
+      : (count == 1 ? '1 new record' : '$count new records');
+
+  /// "Squat · 100 kg × 5 (was 97.5 kg)".
+  String recordLine(Exercise exercise, RecordBreak broken) {
+    final name = exerciseName(exercise);
+    final before = broken.before;
+    String was(String value) => es ? '(antes $value)' : '(was $value)';
+    return switch (broken.kind) {
+      RecordKind.heaviest =>
+        '$name · ${es ? 'más peso' : 'heaviest'} ${formatKg(broken.value)} kg'
+            '${before == null ? '' : ' ${was('${formatKg(before)} kg')}'}',
+      RecordKind.repMax =>
+        '$name · ${formatKg(broken.value)} kg × ${broken.reps}'
+            '${before == null ? '' : ' ${was('${formatKg(before)} kg')}'}',
+      RecordKind.estimatedMax =>
+        '$name · ${es ? '1RM estimado' : 'estimated 1RM'} '
+            '${broken.value.round()} kg'
+            '${before == null ? '' : ' ${was('${before.round()}')}'}',
+      RecordKind.bestSet =>
+        '$name · ${es ? 'mejor serie' : 'best set'} '
+            '${broken.value.round()} kg'
+            '${before == null ? '' : ' ${was('${before.round()}')}'}',
+    };
+  }
+
+  /// "+2.5 kg", "+1 rep", "same", "new".
+  String trend(ExerciseComparison comparison) {
+    switch (comparison.trend) {
+      case Trend.first:
+        return es ? 'nuevo' : 'new';
+      case Trend.same:
+        return es ? 'igual' : 'same';
+      case Trend.up:
+      case Trend.down:
+        if (comparison.deltaKg != 0) {
+          final sign = comparison.deltaKg > 0 ? '+' : '−';
+          return '$sign${formatKg(comparison.deltaKg.abs())} kg';
+        }
+        final reps = comparison.deltaReps;
+        final sign = reps > 0 ? '+' : '−';
+        final count = reps.abs();
+        return '$sign$count ${count == 1 ? 'rep' : 'reps'}';
+    }
+  }
+
+  String repsChip(int reps, double kg) =>
+      '$reps ${reps == 1 ? 'rep' : 'reps'} · ${formatKg(kg)} kg';
+
+  /// "8 – 14 Dec · 3 workouts".
+  String weekRange(DateTime start, DateTime end, int sessions) {
+    final range = start.month == end.month
+        ? '${start.day} – ${chartDay(end)}'
+        : '${chartDay(start)} – ${chartDay(end)}';
+    final count = es
+        ? '$sessions ${sessions == 1 ? 'entreno' : 'entrenos'}'
+        : '$sessions ${sessions == 1 ? 'workout' : 'workouts'}';
+    return '$range · $count';
+  }
+
+  String weekLabel(int weeksAgo) {
+    if (weeksAgo == 0) {
+      return es ? 'Esta semana' : 'This week';
+    }
+    if (weeksAgo == 1) {
+      return es ? 'La semana pasada' : 'Last week';
+    }
+    return es ? 'Hace $weeksAgo semanas' : '$weeksAgo weeks ago';
+  }
+
+  String lowSets(int sets) => es ? '$sets · bajo' : '$sets · low';
+
+  String setsGoal(int low, int high) =>
+      es ? 'meta $low–$high' : 'goal $low–$high';
+
+  String thisWeekTonnes(String tonnes) =>
+      es ? 'Esta semana · $tonnes' : 'This week · $tonnes';
+}
