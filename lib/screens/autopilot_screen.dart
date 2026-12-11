@@ -18,6 +18,7 @@ import 'package:gym_app/widgets/extra_rest_icon.dart';
 import 'package:gym_app/widgets/hold_countdown.dart';
 import 'package:gym_app/widgets/superset_header.dart';
 import 'package:gym_app/widgets/strength_set_row.dart';
+import 'package:gym_app/widgets/plate_view.dart';
 
 /// Fling speed, in logical pixels per second, that turns the set.
 const _swipeVelocity = 250.0;
@@ -196,7 +197,7 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
       return;
     }
     if (edited.applyToFollowing) {
-      _controller.setWeight(following, edited.weightKg);
+      _controller.setLoad(following, edited.weightKg, edited.reps);
     }
     await _controller.editSet(
       step,
@@ -810,8 +811,8 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
         const SizedBox(height: 20),
         Center(
           child: SizedBox(
-            width: 220,
-            height: 220,
+            width: 196,
+            height: 196,
             child: Stack(
               fit: StackFit.expand,
               children: [
@@ -882,8 +883,21 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
         child: Row(
           children: [
             Expanded(
-              child: Text(
-                s.exerciseName(confirming.exercise),
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    // During the rest, the set just done is "Last set".
+                    if (resting)
+                      TextSpan(
+                        text: '${s.text('Last set')} · ',
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    TextSpan(text: s.exerciseName(confirming.exercise)),
+                  ],
+                ),
+                key: const Key('autopilot-last-set'),
                 style: theme.textTheme.titleSmall,
               ),
             ),
@@ -937,8 +951,12 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
         ),
       ],
       if (resting) ...[
-        const SizedBox(height: 20),
-        _UpNextCard(current: confirming, upcoming: upcoming),
+        const SizedBox(height: 14),
+        _UpNextCard(
+          current: confirming,
+          upcoming: upcoming,
+          onEdit: upcoming == null ? null : () => _edit(upcoming),
+        ),
       ],
     ];
   }
@@ -947,10 +965,17 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
 /// What comes after the rest: the next exercise, set and target, or the
 /// end of the workout.
 class _UpNextCard extends StatelessWidget {
-  const _UpNextCard({required this.current, required this.upcoming});
+  const _UpNextCard({
+    required this.current,
+    required this.upcoming,
+    this.onEdit,
+  });
 
   final AutopilotStep current;
   final AutopilotStep? upcoming;
+
+  /// Changes the next set's weight and reps before it comes up.
+  final VoidCallback? onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -1035,20 +1060,54 @@ class _UpNextCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                    Text(
-                      strengthSetLabel(
-                        next.displayKg,
-                        next.displayReps,
-                        exercise: next.exercise,
-                        unit: context.s.unit,
-                      ),
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+                    // Tap to change the weight or reps of the next set.
+                    Material(
+                      color: scheme.surface.withValues(alpha: 0.6),
+                      borderRadius: BorderRadius.circular(16),
+                      child: InkWell(
+                        key: const Key('autopilot-up-next-edit'),
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: onEdit,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                strengthSetLabel(
+                                  next.displayKg,
+                                  next.displayReps,
+                                  repsMax: next.edited
+                                      ? null
+                                      : next.placeholderRepsMax,
+                                  exercise: next.exercise,
+                                  unit: context.s.unit,
+                                ),
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Icon(
+                                Icons.edit_outlined,
+                                size: 18,
+                                semanticLabel: s.text('Edit set'),
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ],
                 ),
+                if (next.exercise.equipment == Equipment.barbell) ...[
+                  const SizedBox(height: 12),
+                  GymPlateView(targetKg: next.displayKg),
+                ],
               ],
             ),
     );

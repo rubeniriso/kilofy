@@ -380,14 +380,15 @@ class AppStrings {
       : workoutName(next.workoutName!);
 
   /// "Next: Workout B · Thu 10".
-  /// Switch in the set editor, e.g. "Same weight for the next 3 sets".
+  /// Switch in the set editor, e.g. "Same weight and reps for the next 3
+  /// sets".
   String applyWeightToFollowing(int sets) => es
       ? (sets == 1
-            ? 'Mismo peso en la siguiente serie'
-            : 'Mismo peso en las $sets series siguientes')
+            ? 'Mismo peso y repeticiones en la siguiente serie'
+            : 'Mismo peso y repeticiones en las $sets series siguientes')
       : (sets == 1
-            ? 'Same weight for the next set'
-            : 'Same weight for the next $sets sets');
+            ? 'Same weight and reps for the next set'
+            : 'Same weight and reps for the next $sets sets');
 
   /// Button that goes back to rest, e.g. "Rest +30 s".
   String extraRest(int seconds) =>

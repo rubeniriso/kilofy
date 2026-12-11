@@ -548,6 +548,7 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
         for (final other in following) {
           other
             ..weight = edited.weightKg
+            ..reps = edited.reps
             ..edited = true;
         }
       }
