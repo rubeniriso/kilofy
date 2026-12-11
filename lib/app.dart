@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:gym_app/backup/auto_backup_binder.dart';
+import 'package:gym_app/backup/backup_files.dart';
+import 'package:gym_app/backup/backup_providers.dart';
+import 'package:gym_app/backup/backup_settings.dart';
 import 'package:gym_app/data/database.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/locale_controller.dart';
@@ -23,6 +27,8 @@ class GymApp extends StatelessWidget {
     this.clock,
     this.restAlerts,
     this.restAlertSettings,
+    this.backupSettings,
+    this.backupFiles,
   });
 
   final ThemeModeController? themeMode;
@@ -35,6 +41,12 @@ class GymApp extends StatelessWidget {
 
   /// Saved sound, vibration and heads-up choices for rest alerts.
   final RestAlertSettings? restAlertSettings;
+
+  /// Last backup and weekly backup choice, saved with the preferences.
+  final BackupSettings? backupSettings;
+
+  /// File pickers and the share sheet. Tests pass a fake.
+  final BackupFiles? backupFiles;
 
   @override
   Widget build(BuildContext context) {
@@ -49,6 +61,10 @@ class GymApp extends StatelessWidget {
           restAlertsProvider.overrideWithValue(restAlerts!),
         if (restAlertSettings != null)
           restAlertSettingsProvider.overrideWithValue(restAlertSettings!),
+        if (backupSettings != null)
+          backupSettingsProvider.overrideWithValue(backupSettings!),
+        if (backupFiles != null)
+          backupFilesProvider.overrideWithValue(backupFiles!),
       ],
       child: const GymScaffold(),
     );
@@ -122,7 +138,10 @@ class _GymScaffoldState extends ConsumerState<GymScaffold>
               child: Directionality(
                 textDirection: TextDirection.ltr,
                 child: RestAlertsBinder(
-                  child: child ?? const SizedBox.shrink(),
+                  child: AutoBackupBinder(
+                    router: _router,
+                    child: child ?? const SizedBox.shrink(),
+                  ),
                 ),
               ),
             );

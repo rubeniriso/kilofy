@@ -334,6 +334,61 @@ class AppStrings {
       ? 'Hecha · $name · serie $set de $total'
       : 'Just done · $name · set $set of $total';
 
+  /// "3 days ago", "Today", for the last backup.
+  String daysAgo(DateTime then, DateTime now) {
+    final days = dateOnly(now).difference(dateOnly(then)).inDays;
+    if (days <= 0) {
+      return es ? 'Hoy' : 'Today';
+    }
+    if (days == 1) {
+      return es ? 'Ayer' : 'Yesterday';
+    }
+    return es ? 'Hace $days días' : '$days days ago';
+  }
+
+  /// "9 Dec, 20:14".
+  String dayAndTime(DateTime value) {
+    final clock =
+        '${value.hour.toString().padLeft(2, '0')}:'
+        '${value.minute.toString().padLeft(2, '0')}';
+    return '${chartDay(value)}, $clock';
+  }
+
+  /// "4 routines · 212 sessions · 3,480 sets".
+  String backupTotals(int routines, int sessions, int sets) {
+    String n(int value) {
+      final digits = value.toString();
+      final out = StringBuffer();
+      for (var i = 0; i < digits.length; i++) {
+        if (i > 0 && (digits.length - i) % 3 == 0) {
+          out.write(es ? '.' : ',');
+        }
+        out.write(digits[i]);
+      }
+      return out.toString();
+    }
+
+    return es
+        ? '${n(routines)} ${routines == 1 ? 'rutina' : 'rutinas'} · ${n(sessions)} ${sessions == 1 ? 'sesión' : 'sesiones'} · ${n(sets)} ${sets == 1 ? 'serie' : 'series'}'
+        : '${n(routines)} ${routines == 1 ? 'routine' : 'routines'} · ${n(sessions)} ${sessions == 1 ? 'session' : 'sessions'} · ${n(sets)} ${sets == 1 ? 'set' : 'sets'}';
+  }
+
+  String restoreQuestion(String name) =>
+      es ? '¿Restaurar $name?' : 'Restore $name?';
+
+  String restoreWarning(int routines, int sessions) {
+    final what = es
+        ? '$routines ${routines == 1 ? 'rutina' : 'rutinas'} y $sessions ${sessions == 1 ? 'sesión' : 'sesiones'}'
+        : '$routines ${routines == 1 ? 'routine' : 'routines'} and $sessions ${sessions == 1 ? 'session' : 'sessions'}';
+    return es
+        ? 'Sustituye todos tus datos por los de la copia: $what. Antes se guarda una copia de lo actual.'
+        : 'Replaces all your data with the backup: $what. A copy of what you have now is saved first.';
+  }
+
+  String keepsLast(String folder, int count) => es
+      ? '$folder · guarda las $count últimas'
+      : '$folder · keeps the last $count';
+
   /// Title of the rest notification, e.g. "Rest until 16:42".
   String restUntil(DateTime endsAt) {
     final clock =
@@ -902,4 +957,25 @@ const _es = <String, String>{
       'Toca una serie para marcarla. Mantén pulsada para editarla.',
   'Tap the star to make a routine current.':
       'Toca la estrella para que una rutina sea la actual.',
+  'Backup': 'Copia de seguridad',
+  'Last backup': 'Última copia',
+  'No backup yet': 'Aún no hay copias',
+  'Back up now': 'Crear copia ahora',
+  'Saves a file with all your routines, logs and settings. Keep it in Downloads, upload it to Drive or share it.': 'Guarda un archivo con todas las rutinas, registros y ajustes. Lo puedes dejar en Descargas, subir a Drive o compartirlo.',
+  'Restore from file': 'Restaurar desde archivo',
+  'Automatic backup': 'Copia automática',
+  'Every week': 'Cada semana',
+  'Once a week, if you have trained': 'Una vez por semana, si has entrenado',
+  'Folder': 'Carpeta',
+  'Choose a folder': 'Elige una carpeta',
+  'Save to a file': 'Guardar en un archivo',
+  'Backup saved': 'Copia guardada',
+  'Restore': 'Restaurar',
+  'Data restored': 'Datos restaurados',
+  'This file is not a Kilo backup, or it is damaged. Nothing was changed.': 'Este archivo no es una copia de Kilo o está dañado. No se ha cambiado nada.',
+  'This backup comes from a newer version of Kilo. Update the app to restore it.': 'Esta copia es de una versión más nueva de Kilo. Actualiza la app para restaurarla.',
+  'The backup folder can no longer be used. Choose it again.':
+      'La carpeta de copias ya no se puede usar. Elígela de nuevo.',
+  'Choose': 'Elegir',
+  'Could not save the backup.': 'No se ha podido guardar la copia.',
 };

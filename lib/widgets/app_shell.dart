@@ -139,6 +139,16 @@ class AppShell extends StatelessWidget {
                         }
                       },
                     ),
+                    ListTile(
+                      key: const Key('drawer-backup'),
+                      leading: const Icon(Icons.backup_outlined),
+                      title: Text(copy.text('Backup')),
+                      onTap: () {
+                        final router = GoRouter.of(context);
+                        Navigator.pop(context);
+                        router.push('/backup');
+                      },
+                    ),
                     const Padding(
                       padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
                       child: Divider(height: 1),
@@ -254,6 +264,9 @@ String _title(AppStrings s, String location) {
   }
   if (location.contains('/progress')) {
     return s.text('Progress');
+  }
+  if (location == '/backup') {
+    return s.text('Backup');
   }
   if (location == '/exercises') {
     return s.text('Exercises');
