@@ -2291,6 +2291,28 @@ class $WorkoutExercisesTable extends WorkoutExercises
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _groupIdMeta = const VerificationMeta(
+    'groupId',
+  );
+  @override
+  late final GeneratedColumn<int> groupId = GeneratedColumn<int>(
+    'group_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _groupRestSecondsMeta = const VerificationMeta(
+    'groupRestSeconds',
+  );
+  @override
+  late final GeneratedColumn<int> groupRestSeconds = GeneratedColumn<int>(
+    'group_rest_seconds',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _setsMeta = const VerificationMeta('sets');
   @override
   late final GeneratedColumn<int> sets = GeneratedColumn<int>(
@@ -2420,6 +2442,8 @@ class $WorkoutExercisesTable extends WorkoutExercises
     id,
     workoutId,
     position,
+    groupId,
+    groupRestSeconds,
     sets,
     reps,
     repsMax,
@@ -2463,6 +2487,21 @@ class $WorkoutExercisesTable extends WorkoutExercises
       );
     } else if (isInserting) {
       context.missing(_positionMeta);
+    }
+    if (data.containsKey('group_id')) {
+      context.handle(
+        _groupIdMeta,
+        groupId.isAcceptableOrUnknown(data['group_id']!, _groupIdMeta),
+      );
+    }
+    if (data.containsKey('group_rest_seconds')) {
+      context.handle(
+        _groupRestSecondsMeta,
+        groupRestSeconds.isAcceptableOrUnknown(
+          data['group_rest_seconds']!,
+          _groupRestSecondsMeta,
+        ),
+      );
     }
     if (data.containsKey('sets')) {
       context.handle(
@@ -2577,6 +2616,14 @@ class $WorkoutExercisesTable extends WorkoutExercises
         DriftSqlType.int,
         data['${effectivePrefix}position'],
       )!,
+      groupId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}group_id'],
+      ),
+      groupRestSeconds: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}group_rest_seconds'],
+      ),
       sets: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}sets'],
@@ -2643,6 +2690,15 @@ class WorkoutExercise extends DataClass implements Insertable<WorkoutExercise> {
   final int id;
   final int workoutId;
   final int position;
+
+  /// Exercises of one workout with the same group are done in rounds, with
+  /// no rest between them: two make a superset, three or more a circuit.
+  /// Members are next to each other. Null is no group.
+  final int? groupId;
+
+  /// Rest after each round of the group. Same on every member. Null uses
+  /// the rest between exercises.
+  final int? groupRestSeconds;
   final int sets;
   final int reps;
 
@@ -2674,6 +2730,8 @@ class WorkoutExercise extends DataClass implements Insertable<WorkoutExercise> {
     required this.id,
     required this.workoutId,
     required this.position,
+    this.groupId,
+    this.groupRestSeconds,
     required this.sets,
     required this.reps,
     this.repsMax,
@@ -2693,6 +2751,12 @@ class WorkoutExercise extends DataClass implements Insertable<WorkoutExercise> {
     map['id'] = Variable<int>(id);
     map['workout_id'] = Variable<int>(workoutId);
     map['position'] = Variable<int>(position);
+    if (!nullToAbsent || groupId != null) {
+      map['group_id'] = Variable<int>(groupId);
+    }
+    if (!nullToAbsent || groupRestSeconds != null) {
+      map['group_rest_seconds'] = Variable<int>(groupRestSeconds);
+    }
     map['sets'] = Variable<int>(sets);
     map['reps'] = Variable<int>(reps);
     if (!nullToAbsent || repsMax != null) {
@@ -2735,6 +2799,12 @@ class WorkoutExercise extends DataClass implements Insertable<WorkoutExercise> {
       id: Value(id),
       workoutId: Value(workoutId),
       position: Value(position),
+      groupId: groupId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(groupId),
+      groupRestSeconds: groupRestSeconds == null && nullToAbsent
+          ? const Value.absent()
+          : Value(groupRestSeconds),
       sets: Value(sets),
       reps: Value(reps),
       repsMax: repsMax == null && nullToAbsent
@@ -2775,6 +2845,8 @@ class WorkoutExercise extends DataClass implements Insertable<WorkoutExercise> {
       id: serializer.fromJson<int>(json['id']),
       workoutId: serializer.fromJson<int>(json['workoutId']),
       position: serializer.fromJson<int>(json['position']),
+      groupId: serializer.fromJson<int?>(json['groupId']),
+      groupRestSeconds: serializer.fromJson<int?>(json['groupRestSeconds']),
       sets: serializer.fromJson<int>(json['sets']),
       reps: serializer.fromJson<int>(json['reps']),
       repsMax: serializer.fromJson<int?>(json['repsMax']),
@@ -2796,6 +2868,8 @@ class WorkoutExercise extends DataClass implements Insertable<WorkoutExercise> {
       'id': serializer.toJson<int>(id),
       'workoutId': serializer.toJson<int>(workoutId),
       'position': serializer.toJson<int>(position),
+      'groupId': serializer.toJson<int?>(groupId),
+      'groupRestSeconds': serializer.toJson<int?>(groupRestSeconds),
       'sets': serializer.toJson<int>(sets),
       'reps': serializer.toJson<int>(reps),
       'repsMax': serializer.toJson<int?>(repsMax),
@@ -2815,6 +2889,8 @@ class WorkoutExercise extends DataClass implements Insertable<WorkoutExercise> {
     int? id,
     int? workoutId,
     int? position,
+    Value<int?> groupId = const Value.absent(),
+    Value<int?> groupRestSeconds = const Value.absent(),
     int? sets,
     int? reps,
     Value<int?> repsMax = const Value.absent(),
@@ -2831,6 +2907,10 @@ class WorkoutExercise extends DataClass implements Insertable<WorkoutExercise> {
     id: id ?? this.id,
     workoutId: workoutId ?? this.workoutId,
     position: position ?? this.position,
+    groupId: groupId.present ? groupId.value : this.groupId,
+    groupRestSeconds: groupRestSeconds.present
+        ? groupRestSeconds.value
+        : this.groupRestSeconds,
     sets: sets ?? this.sets,
     reps: reps ?? this.reps,
     repsMax: repsMax.present ? repsMax.value : this.repsMax,
@@ -2859,6 +2939,10 @@ class WorkoutExercise extends DataClass implements Insertable<WorkoutExercise> {
       id: data.id.present ? data.id.value : this.id,
       workoutId: data.workoutId.present ? data.workoutId.value : this.workoutId,
       position: data.position.present ? data.position.value : this.position,
+      groupId: data.groupId.present ? data.groupId.value : this.groupId,
+      groupRestSeconds: data.groupRestSeconds.present
+          ? data.groupRestSeconds.value
+          : this.groupRestSeconds,
       sets: data.sets.present ? data.sets.value : this.sets,
       reps: data.reps.present ? data.reps.value : this.reps,
       repsMax: data.repsMax.present ? data.repsMax.value : this.repsMax,
@@ -2894,6 +2978,8 @@ class WorkoutExercise extends DataClass implements Insertable<WorkoutExercise> {
           ..write('id: $id, ')
           ..write('workoutId: $workoutId, ')
           ..write('position: $position, ')
+          ..write('groupId: $groupId, ')
+          ..write('groupRestSeconds: $groupRestSeconds, ')
           ..write('sets: $sets, ')
           ..write('reps: $reps, ')
           ..write('repsMax: $repsMax, ')
@@ -2915,6 +3001,8 @@ class WorkoutExercise extends DataClass implements Insertable<WorkoutExercise> {
     id,
     workoutId,
     position,
+    groupId,
+    groupRestSeconds,
     sets,
     reps,
     repsMax,
@@ -2935,6 +3023,8 @@ class WorkoutExercise extends DataClass implements Insertable<WorkoutExercise> {
           other.id == this.id &&
           other.workoutId == this.workoutId &&
           other.position == this.position &&
+          other.groupId == this.groupId &&
+          other.groupRestSeconds == this.groupRestSeconds &&
           other.sets == this.sets &&
           other.reps == this.reps &&
           other.repsMax == this.repsMax &&
@@ -2953,6 +3043,8 @@ class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExercise> {
   final Value<int> id;
   final Value<int> workoutId;
   final Value<int> position;
+  final Value<int?> groupId;
+  final Value<int?> groupRestSeconds;
   final Value<int> sets;
   final Value<int> reps;
   final Value<int?> repsMax;
@@ -2969,6 +3061,8 @@ class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExercise> {
     this.id = const Value.absent(),
     this.workoutId = const Value.absent(),
     this.position = const Value.absent(),
+    this.groupId = const Value.absent(),
+    this.groupRestSeconds = const Value.absent(),
     this.sets = const Value.absent(),
     this.reps = const Value.absent(),
     this.repsMax = const Value.absent(),
@@ -2986,6 +3080,8 @@ class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExercise> {
     this.id = const Value.absent(),
     required int workoutId,
     required int position,
+    this.groupId = const Value.absent(),
+    this.groupRestSeconds = const Value.absent(),
     required int sets,
     required int reps,
     this.repsMax = const Value.absent(),
@@ -3007,6 +3103,8 @@ class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExercise> {
     Expression<int>? id,
     Expression<int>? workoutId,
     Expression<int>? position,
+    Expression<int>? groupId,
+    Expression<int>? groupRestSeconds,
     Expression<int>? sets,
     Expression<int>? reps,
     Expression<int>? repsMax,
@@ -3024,6 +3122,8 @@ class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExercise> {
       if (id != null) 'id': id,
       if (workoutId != null) 'workout_id': workoutId,
       if (position != null) 'position': position,
+      if (groupId != null) 'group_id': groupId,
+      if (groupRestSeconds != null) 'group_rest_seconds': groupRestSeconds,
       if (sets != null) 'sets': sets,
       if (reps != null) 'reps': reps,
       if (repsMax != null) 'reps_max': repsMax,
@@ -3043,6 +3143,8 @@ class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExercise> {
     Value<int>? id,
     Value<int>? workoutId,
     Value<int>? position,
+    Value<int?>? groupId,
+    Value<int?>? groupRestSeconds,
     Value<int>? sets,
     Value<int>? reps,
     Value<int?>? repsMax,
@@ -3060,6 +3162,8 @@ class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExercise> {
       id: id ?? this.id,
       workoutId: workoutId ?? this.workoutId,
       position: position ?? this.position,
+      groupId: groupId ?? this.groupId,
+      groupRestSeconds: groupRestSeconds ?? this.groupRestSeconds,
       sets: sets ?? this.sets,
       reps: reps ?? this.reps,
       repsMax: repsMax ?? this.repsMax,
@@ -3086,6 +3190,12 @@ class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExercise> {
     }
     if (position.present) {
       map['position'] = Variable<int>(position.value);
+    }
+    if (groupId.present) {
+      map['group_id'] = Variable<int>(groupId.value);
+    }
+    if (groupRestSeconds.present) {
+      map['group_rest_seconds'] = Variable<int>(groupRestSeconds.value);
     }
     if (sets.present) {
       map['sets'] = Variable<int>(sets.value);
@@ -3134,6 +3244,8 @@ class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExercise> {
           ..write('id: $id, ')
           ..write('workoutId: $workoutId, ')
           ..write('position: $position, ')
+          ..write('groupId: $groupId, ')
+          ..write('groupRestSeconds: $groupRestSeconds, ')
           ..write('sets: $sets, ')
           ..write('reps: $reps, ')
           ..write('repsMax: $repsMax, ')
@@ -11344,6 +11456,8 @@ typedef $$WorkoutExercisesTableCreateCompanionBuilder =
       Value<int> id,
       required int workoutId,
       required int position,
+      Value<int?> groupId,
+      Value<int?> groupRestSeconds,
       required int sets,
       required int reps,
       Value<int?> repsMax,
@@ -11362,6 +11476,8 @@ typedef $$WorkoutExercisesTableUpdateCompanionBuilder =
       Value<int> id,
       Value<int> workoutId,
       Value<int> position,
+      Value<int?> groupId,
+      Value<int?> groupRestSeconds,
       Value<int> sets,
       Value<int> reps,
       Value<int?> repsMax,
@@ -11468,6 +11584,16 @@ class $$WorkoutExercisesTableFilterComposer
 
   ColumnFilters<int> get position => $composableBuilder(
     column: $table.position,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get groupId => $composableBuilder(
+    column: $table.groupId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get groupRestSeconds => $composableBuilder(
+    column: $table.groupRestSeconds,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -11626,6 +11752,16 @@ class $$WorkoutExercisesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get groupId => $composableBuilder(
+    column: $table.groupId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get groupRestSeconds => $composableBuilder(
+    column: $table.groupRestSeconds,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get sets => $composableBuilder(
     column: $table.sets,
     builder: (column) => ColumnOrderings(column),
@@ -11724,6 +11860,14 @@ class $$WorkoutExercisesTableAnnotationComposer
 
   GeneratedColumn<int> get position =>
       $composableBuilder(column: $table.position, builder: (column) => column);
+
+  GeneratedColumn<int> get groupId =>
+      $composableBuilder(column: $table.groupId, builder: (column) => column);
+
+  GeneratedColumn<int> get groupRestSeconds => $composableBuilder(
+    column: $table.groupRestSeconds,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<int> get sets =>
       $composableBuilder(column: $table.sets, builder: (column) => column);
@@ -11888,6 +12032,8 @@ class $$WorkoutExercisesTableTableManager
                 Value<int> id = const Value.absent(),
                 Value<int> workoutId = const Value.absent(),
                 Value<int> position = const Value.absent(),
+                Value<int?> groupId = const Value.absent(),
+                Value<int?> groupRestSeconds = const Value.absent(),
                 Value<int> sets = const Value.absent(),
                 Value<int> reps = const Value.absent(),
                 Value<int?> repsMax = const Value.absent(),
@@ -11904,6 +12050,8 @@ class $$WorkoutExercisesTableTableManager
                 id: id,
                 workoutId: workoutId,
                 position: position,
+                groupId: groupId,
+                groupRestSeconds: groupRestSeconds,
                 sets: sets,
                 reps: reps,
                 repsMax: repsMax,
@@ -11922,6 +12070,8 @@ class $$WorkoutExercisesTableTableManager
                 Value<int> id = const Value.absent(),
                 required int workoutId,
                 required int position,
+                Value<int?> groupId = const Value.absent(),
+                Value<int?> groupRestSeconds = const Value.absent(),
                 required int sets,
                 required int reps,
                 Value<int?> repsMax = const Value.absent(),
@@ -11938,6 +12088,8 @@ class $$WorkoutExercisesTableTableManager
                 id: id,
                 workoutId: workoutId,
                 position: position,
+                groupId: groupId,
+                groupRestSeconds: groupRestSeconds,
                 sets: sets,
                 reps: reps,
                 repsMax: repsMax,

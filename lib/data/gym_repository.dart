@@ -1132,6 +1132,8 @@ class GymRepository {
             intervals: intervals[exercise.id] ?? const [],
             customSets: customSets[exercise.id] ?? const [],
             note: exercise.note,
+            groupId: exercise.groupId,
+            groupRestSeconds: exercise.groupRestSeconds,
           ),
       ],
     );
@@ -1429,6 +1431,9 @@ class GymRepository {
   }
 
   Future<void> removeExercise(int id) async {
+    final row = await (_db.select(
+      _db.workoutExercises,
+    )..where((row) => row.id.equals(id))).getSingleOrNull();
     await (_db.delete(
       _db.sprintIntervalTargets,
     )..where((row) => row.workoutExerciseId.equals(id))).go();
@@ -1438,6 +1443,180 @@ class GymRepository {
     await (_db.delete(
       _db.workoutExercises,
     )..where((row) => row.id.equals(id))).go();
+    if (row != null) {
+      await _tidyGroups(row.workoutId);
+    }
+  }
+
+  Future<List<WorkoutExercise>> _orderedExercises(int workoutId) {
+    return (_db.select(_db.workoutExercises)
+          ..where((row) => row.workoutId.equals(workoutId))
+          ..orderBy([
+            (row) => OrderingTerm.asc(row.position),
+            (row) => OrderingTerm.asc(row.id),
+          ]))
+        .get();
+  }
+
+  Future<WorkoutExercise> _workoutExercise(int id) async {
+    final row = await (_db.select(
+      _db.workoutExercises,
+    )..where((row) => row.id.equals(id))).getSingleOrNull();
+    if (row == null) {
+      throw ArgumentError('That exercise is gone.');
+    }
+    return row;
+  }
+
+  /// Puts exercise [id] in a superset with the one before it. When that
+  /// one is already in a group, this one joins it and makes a circuit.
+  Future<void> groupWithPrevious(int id) async {
+    final row = await _workoutExercise(id);
+    await _db.transaction(() async {
+      final rows = await _orderedExercises(row.workoutId);
+      final index = rows.indexWhere((other) => other.id == id);
+      if (index < 1) {
+        throw ArgumentError('There is no exercise before this one.');
+      }
+      final previous = rows[index - 1];
+      if (row.exercise.kind != ExerciseKind.strength ||
+          previous.exercise.kind != ExerciseKind.strength) {
+        throw ArgumentError('Only strength exercises can be grouped.');
+      }
+      var group = previous.groupId;
+      if (group == null) {
+        final used = [
+          for (final other in rows)
+            if (other.groupId != null) other.groupId!,
+        ];
+        group = used.isEmpty ? 1 : used.reduce((a, b) => a > b ? a : b) + 1;
+      }
+      final rest = previous.groupRestSeconds;
+      for (final member in [previous.id, id]) {
+        await (_db.update(
+          _db.workoutExercises,
+        )..where((other) => other.id.equals(member))).write(
+          WorkoutExercisesCompanion(
+            groupId: Value(group),
+            groupRestSeconds: Value(rest),
+          ),
+        );
+      }
+      await _tidyGroups(row.workoutId);
+    });
+  }
+
+  /// Takes exercise [id] out of its group. It goes after the group, so the
+  /// members left stay together.
+  Future<void> ungroupExercise(int id) async {
+    final row = await _workoutExercise(id);
+    final group = row.groupId;
+    if (group == null) {
+      return;
+    }
+    await _db.transaction(() async {
+      final rows = await _orderedExercises(row.workoutId);
+      final others = [
+        for (final other in rows)
+          if (other.id != id) other,
+      ];
+      final lastMember = others.lastIndexWhere(
+        (other) => other.groupId == group,
+      );
+      final order = [...others]
+        ..insert(lastMember < 0 ? others.length : lastMember + 1, row);
+      await _writeOrder(order);
+      await (_db.update(_db.workoutExercises)
+            ..where((other) => other.id.equals(id)))
+          .write(
+            const WorkoutExercisesCompanion(
+              groupId: Value(null),
+              groupRestSeconds: Value(null),
+            ),
+          );
+      await _tidyGroups(row.workoutId);
+    });
+  }
+
+  /// Rest after each round of the group exercise [id] is in. Null uses the
+  /// rest between exercises.
+  Future<void> setGroupRest(int id, int? seconds) async {
+    if (seconds != null && seconds < 0) {
+      throw ArgumentError('Enter the rest.');
+    }
+    final row = await _workoutExercise(id);
+    final group = row.groupId;
+    if (group == null) {
+      return;
+    }
+    await (_db.update(_db.workoutExercises)..where(
+          (other) =>
+              other.workoutId.equals(row.workoutId) &
+              other.groupId.equals(group),
+        ))
+        .write(WorkoutExercisesCompanion(groupRestSeconds: Value(seconds)));
+  }
+
+  /// Moves exercise [id] one place up ([by] −1) or down (+1). A group moves
+  /// whole, and passes a whole group.
+  Future<void> moveExercise(int id, int by) async {
+    final row = await _workoutExercise(id);
+    await _db.transaction(() async {
+      final rows = await _orderedExercises(row.workoutId);
+      // Blocks: one exercise, or every member of a group.
+      final blocks = <List<WorkoutExercise>>[];
+      for (final other in rows) {
+        final last = blocks.isEmpty ? null : blocks.last;
+        if (last != null &&
+            other.groupId != null &&
+            last.first.groupId == other.groupId) {
+          last.add(other);
+        } else {
+          blocks.add([other]);
+        }
+      }
+      final index = blocks.indexWhere(
+        (block) => block.any((other) => other.id == id),
+      );
+      final target = index + (by < 0 ? -1 : 1);
+      if (index < 0 || target < 0 || target >= blocks.length) {
+        return;
+      }
+      final moved = blocks.removeAt(index);
+      blocks.insert(target, moved);
+      await _writeOrder([for (final block in blocks) ...block]);
+    });
+  }
+
+  Future<void> _writeOrder(List<WorkoutExercise> order) async {
+    for (var position = 0; position < order.length; position++) {
+      await (_db.update(_db.workoutExercises)
+            ..where((other) => other.id.equals(order[position].id)))
+          .write(WorkoutExercisesCompanion(position: Value(position)));
+    }
+  }
+
+  /// A group left with one member, or split apart, is no group.
+  Future<void> _tidyGroups(int workoutId) async {
+    final rows = await _orderedExercises(workoutId);
+    for (var i = 0; i < rows.length; i++) {
+      final group = rows[i].groupId;
+      if (group == null) {
+        continue;
+      }
+      final joined = i > 0 && rows[i - 1].groupId == group;
+      final next = i + 1 < rows.length && rows[i + 1].groupId == group;
+      if (!joined && !next) {
+        await (_db.update(_db.workoutExercises)
+              ..where((other) => other.id.equals(rows[i].id)))
+            .write(
+              const WorkoutExercisesCompanion(
+                groupId: Value(null),
+                groupRestSeconds: Value(null),
+              ),
+            );
+      }
+    }
   }
 
   Future<void> setRestSeconds(int id, int seconds) async {
@@ -2253,6 +2432,8 @@ class GymRepository {
                 repsMax: exercise.repsMax,
                 customSets: exercise.customSets,
                 note: exercise.note,
+                groupId: exercise.groupId,
+                groupRestSeconds: exercise.groupRestSeconds,
                 targetWeightKg: exercise.targetWeightKg,
                 targetDurationSeconds: exercise.targetDurationSeconds,
                 targetSpeedKmh: exercise.targetSpeedKmh,
@@ -2695,6 +2876,17 @@ class GymRepository {
               id: added.exercises.last.id,
               sets: exercise.customSets,
             );
+          }
+          if (exercise.groupId != null) {
+            final added = await workoutDetails(workoutId);
+            await (_db.update(_db.workoutExercises)
+                  ..where((row) => row.id.equals(added.exercises.last.id)))
+                .write(
+                  WorkoutExercisesCompanion(
+                    groupId: Value(exercise.groupId),
+                    groupRestSeconds: Value(exercise.groupRestSeconds),
+                  ),
+                );
           }
         }
       }
@@ -4228,6 +4420,8 @@ class GymRepository {
           planReps: exercise.reps,
           adjusted: adjusted,
           deloadFromKg: adjusted ? null : suggested?.deloadFromKg,
+          groupId: exercise.groupId,
+          groupRestSeconds: exercise.groupRestSeconds,
           previousKg: previous?.weightKg,
           previousReps: previous?.totalReps,
           weightKg: next?.weightKg,
@@ -4697,6 +4891,8 @@ class GymRepository {
           : const [],
       restSeconds: exercise.restSeconds,
       exerciseRestSeconds: exercise.exerciseRestSeconds,
+      groupId: exercise.groupId,
+      groupRestSeconds: exercise.groupRestSeconds,
       repsMax: exercise.repsMax,
       previousKg: substitute == null ? exercise.previousKg : null,
       previousReps: substitute == null ? exercise.previousReps : null,

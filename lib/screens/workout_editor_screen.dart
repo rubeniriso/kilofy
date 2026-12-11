@@ -8,6 +8,7 @@ import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/domain/sprint.dart';
+import 'package:gym_app/domain/supersets.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/providers.dart';
 import 'package:gym_app/theme.dart';
@@ -137,18 +138,11 @@ class _WorkoutEditorScreenState extends ConsumerState<WorkoutEditorScreen> {
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
-              for (
-                var index = 0;
-                index < workout.exercises.length;
-                index++
-              ) ...[
-                if (index > 0)
-                  _RestDivider(
-                    key: Key('exercise-rest-$index'),
-                    seconds: exerciseRest,
-                    label: context.s.text('Rest between exercises'),
-                  ),
-                _ExerciseCapsule(
+              ..._exerciseBlocks(
+                context,
+                workout,
+                exerciseRest: exerciseRest,
+                capsule: (index) => _ExerciseCapsule(
                   key: ValueKey(workout.exercises[index].id),
                   number: index + 1,
                   exercise: workout.exercises[index],
@@ -231,7 +225,7 @@ class _WorkoutEditorScreenState extends ConsumerState<WorkoutEditorScreen> {
                     );
                   },
                 ),
-              ],
+              ),
               const SizedBox(height: 8),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -253,6 +247,94 @@ class _WorkoutEditorScreenState extends ConsumerState<WorkoutEditorScreen> {
         );
       },
     );
+  }
+
+  /// Exercises in order, each in its capsule. Members of a superset or
+  /// circuit sit together in a bordered box with their rest after a round.
+  List<Widget> _exerciseBlocks(
+    BuildContext context,
+    WorkoutDetails workout, {
+    required int exerciseRest,
+    required Widget Function(int index) capsule,
+  }) {
+    final s = context.s;
+    final exercises = workout.exercises;
+    final letters = groupLetters([for (final e in exercises) e.groupId]);
+    final widgets = <Widget>[];
+    var index = 0;
+    while (index < exercises.length) {
+      final group = exercises[index].groupId;
+      var end = index + 1;
+      while (group != null &&
+          end < exercises.length &&
+          exercises[end].groupId == group) {
+        end++;
+      }
+      if (index > 0) {
+        widgets.add(
+          _RestDivider(
+            key: Key('exercise-rest-$index'),
+            seconds: exerciseRest,
+            label: s.text('Rest between exercises'),
+          ),
+        );
+      }
+      Widget withMenu(int i) => _ExerciseMenuFrame(
+        key: Key('exercise-frame-${exercises[i].id}'),
+        index: i,
+        exercise: exercises[i],
+        canGroup:
+            i > 0 &&
+            exercises[i].exercise.kind == ExerciseKind.strength &&
+            exercises[i - 1].exercise.kind == ExerciseKind.strength &&
+            (group == null || i == index || exercises[i].groupId != group),
+        previousInGroup: i > 0 && exercises[i - 1].groupId != null,
+        child: capsule(i),
+      );
+      if (end - index < 2) {
+        widgets.add(withMenu(index));
+      } else {
+        final members = exercises.sublist(index, end);
+        final rounds = members
+            .map((e) => e.sets)
+            .reduce((a, b) => a > b ? a : b);
+        final first = members.first;
+        widgets.add(
+          _GroupBox(
+            key: Key('group-${letters[group]}'),
+            title: s.groupTitle(letters[group]!, members.length, rounds),
+            restSeconds: first.groupRestSeconds ?? exerciseRest,
+            onRest: () async {
+              final picked = await showDurationPicker(
+                context,
+                title: s.text('Rest after each round'),
+                initialSeconds: first.groupRestSeconds ?? exerciseRest,
+                clearable: true,
+              );
+              if (picked == null) {
+                return;
+              }
+              await ref.mutate(
+                (repository) => repository.setGroupRest(
+                  first.id,
+                  picked.cleared ? null : picked.seconds,
+                ),
+              );
+            },
+            children: [
+              for (var i = index; i < end; i++) ...[
+                if (i > index)
+                  _NoRestLine(key: Key('no-rest-${exercises[i].id}')),
+                _GroupTag(tag: '${letters[group]}${i - index + 1}'),
+                withMenu(i),
+              ],
+            ],
+          ),
+        );
+      }
+      index = end;
+    }
+    return widgets;
   }
 
   Future<Exercise?> _persist(ExerciseDraft draft) async {
@@ -1157,6 +1239,209 @@ class _Stepper extends StatelessWidget {
           icon: const Icon(Icons.add),
         ),
       ],
+    );
+  }
+}
+
+/// An exercise capsule with its menu: superset, ungroup, move.
+class _ExerciseMenuFrame extends ConsumerWidget {
+  const _ExerciseMenuFrame({
+    super.key,
+    required this.index,
+    required this.exercise,
+    required this.canGroup,
+    required this.previousInGroup,
+    required this.child,
+  });
+
+  final int index;
+  final WorkoutExerciseDetails exercise;
+  final bool canGroup;
+  final bool previousInGroup;
+  final Widget child;
+
+  Future<void> _run(
+    BuildContext context,
+    WidgetRef ref,
+    Future<void> Function(GymRepository repository) action,
+  ) async {
+    try {
+      await ref.mutate(action);
+    } on ArgumentError catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(context.s.errorMessage(error))));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = context.s;
+    return Stack(
+      children: [
+        child,
+        Positioned(
+          top: 4,
+          right: 36,
+          child: PopupMenuButton<String>(
+            key: Key('exercise-menu-$index'),
+            tooltip: s.text('More'),
+            icon: const Icon(Icons.more_vert),
+            onSelected: (value) => _run(context, ref, (repository) {
+              return switch (value) {
+                'group' => repository.groupWithPrevious(exercise.id),
+                'ungroup' => repository.ungroupExercise(exercise.id),
+                'up' => repository.moveExercise(exercise.id, -1),
+                _ => repository.moveExercise(exercise.id, 1),
+              };
+            }),
+            itemBuilder: (context) => [
+              if (canGroup)
+                PopupMenuItem(
+                  key: Key('exercise-group-$index'),
+                  value: 'group',
+                  child: Text(
+                    s.text(
+                      previousInGroup
+                          ? 'Add to the circuit'
+                          : 'Superset with the previous one',
+                    ),
+                  ),
+                ),
+              if (exercise.groupId != null)
+                PopupMenuItem(
+                  key: Key('exercise-ungroup-$index'),
+                  value: 'ungroup',
+                  child: Text(s.text('Remove from the group')),
+                ),
+              PopupMenuItem(
+                key: Key('exercise-up-$index'),
+                value: 'up',
+                child: Text(s.text('Move up')),
+              ),
+              PopupMenuItem(
+                key: Key('exercise-down-$index'),
+                value: 'down',
+                child: Text(s.text('Move down')),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The bordered box around a superset or circuit.
+class _GroupBox extends StatelessWidget {
+  const _GroupBox({
+    super.key,
+    required this.title,
+    required this.restSeconds,
+    required this.onRest,
+    required this.children,
+  });
+
+  final String title;
+  final int restSeconds;
+  final VoidCallback onRest;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final s = context.s;
+    return Container(
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: scheme.primaryContainer.withValues(alpha: 0.25),
+        border: Border.all(color: scheme.primary, width: 2),
+        borderRadius: BorderRadius.circular(AppRadius.tile + 6),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 4),
+                  child: Text(
+                    title,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: scheme.primary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+              TextButton.icon(
+                key: const Key('group-rest'),
+                onPressed: onRest,
+                icon: const Icon(Icons.timer_outlined, size: 16),
+                label: Text(formatDuration(restSeconds)),
+              ),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 4),
+            child: Text(
+              s.text('Rest after each round'),
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          ...children,
+        ],
+      ),
+    );
+  }
+}
+
+class _GroupTag extends StatelessWidget {
+  const _GroupTag({required this.tag});
+
+  final String tag;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(6, 4, 0, 2),
+      child: Text(
+        tag,
+        style: theme.textTheme.labelMedium?.copyWith(
+          color: theme.colorScheme.primary,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+}
+
+class _NoRestLine extends StatelessWidget {
+  const _NoRestLine({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.primary;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 0, 0),
+      child: Row(
+        children: [
+          Icon(Icons.south, size: 14, color: color),
+          const SizedBox(width: 6),
+          Text(
+            context.s.text('No rest'),
+            style: Theme.of(context).textTheme.labelSmall
+                ?.copyWith(color: color),
+          ),
+        ],
+      ),
     );
   }
 }
