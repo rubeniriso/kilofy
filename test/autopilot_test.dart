@@ -370,18 +370,117 @@ void main() {
     await _openAutopilot(tester);
     await tester.tap(find.byKey(const Key('autopilot-perform-edit')));
     await tester.pumpAndSettle();
-    expect(find.text('Same weight for the next 4 sets'), findsOneWidget);
+    expect(
+      find.text('Same weight and reps for the next 4 sets'),
+      findsOneWidget,
+    );
     await tester.enterText(find.byType(TextField).first, '30');
+    await tester.enterText(find.byType(TextField).at(1), '3');
     await tester.tap(find.byKey(const Key('edit-set-apply-following')));
     await tester.pump();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
-    expect(find.text('30 kg × 5'), findsOneWidget);
+    expect(find.text('30 kg × 3'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('autopilot-forward')));
     await tester.pump();
     expect(find.text('Set 2 of 5'), findsOneWidget);
-    expect(find.text('30 kg × 5'), findsOneWidget);
+    expect(find.text('30 kg × 3'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('autopilot-end')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('the rest labels the last set, shows the next plates and '
+      'lets the next set change', (tester) async {
+    _usePhone(tester);
+    final database = await _seed(restSeconds: 90);
+    await _pump(tester, database, anchor);
+
+    await _openAutopilot(tester);
+    await tester.tap(find.text('Next'));
+    await tester.pump();
+    expect(
+      find.textContaining('Last set · Squat', findRichText: true),
+      findsOneWidget,
+    );
+    final card = find.byKey(const Key('autopilot-up-next'));
+    await tester.ensureVisible(card);
+    await tester.pump();
+    expect(
+      find.descendant(of: card, matching: find.byKey(const Key('plate-view'))),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: card, matching: find.text('Empty bar')),
+      findsWidgets,
+    );
+
+    await tester.tap(find.byKey(const Key('autopilot-up-next-edit')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, '40');
+    await tester.enterText(find.byType(TextField).at(1), '4');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: card, matching: find.text('40 kg × 4')),
+      findsOneWidget,
+    );
+    await tester.ensureVisible(find.byKey(const Key('plate-view')));
+    await tester.pump();
+    expect(
+      find.descendant(of: card, matching: find.text('10')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Skip'));
+    await tester.pump();
+    expect(find.text('Set 2 of 5', skipOffstage: false), findsOneWidget);
+    expect(find.text('40 kg × 4', skipOffstage: false), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('autopilot-end')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('up next shows the rep range of the next set', (tester) async {
+    _usePhone(tester);
+    final database = AppDatabase.memory();
+    addTearDown(database.close);
+    final repository = GymRepository(database);
+    final routine = await repository.createRoutine('Push');
+    final workout = await repository.createWorkout(
+      routineId: routine,
+      name: 'Push',
+      linkWeekday: DateTime.monday,
+    );
+    await repository.addExercise(
+      workoutId: workout,
+      exercise: Exercise.benchPress,
+      sets: 3,
+      reps: 4,
+      repsMax: 6,
+      targetWeightKg: 55,
+    );
+    await repository.setCurrentRoutine(routine);
+    await repository.setRestSeconds(routine, 90);
+    await _pump(tester, database, anchor);
+
+    await tester.tap(find.text('Train'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const Key('autopilot-start')));
+    await tester.pump();
+    await tester.tap(find.text('Next'));
+    await tester.pump();
+    final card = find.byKey(const Key('autopilot-up-next'));
+    expect(
+      find.descendant(of: card, matching: find.text('55 kg × 4–6')),
+      findsOneWidget,
+    );
 
     await tester.tap(find.byKey(const Key('autopilot-end')));
     await tester.pumpAndSettle();

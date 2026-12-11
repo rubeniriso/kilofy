@@ -678,8 +678,8 @@ class AutopilotController extends Notifier<AutopilotSession?> {
     ];
   }
 
-  /// Gives [steps], sets still to do, the weight [weightKg].
-  void setWeight(List<AutopilotStep> steps, double weightKg) {
+  /// Gives [steps], sets still to do, the weight [weightKg] and [reps].
+  void setLoad(List<AutopilotStep> steps, double weightKg, int reps) {
     final session = state;
     if (session == null || steps.isEmpty) {
       return;
@@ -687,6 +687,7 @@ class AutopilotController extends Notifier<AutopilotSession?> {
     for (final step in steps) {
       step
         ..weight = weightKg
+        ..reps = reps
         ..edited = true;
     }
     _emit();
