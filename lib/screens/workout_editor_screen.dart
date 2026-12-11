@@ -445,7 +445,11 @@ class _ExerciseCapsuleState extends State<_ExerciseCapsule> {
 
   Future<void> _editSet(int index) async {
     final sets = [...widget.exercise.plannedSets];
-    final edited = await editPlannedSet(context, sets[index]);
+    final edited = await editPlannedSet(
+      context,
+      sets[index],
+      bodyweight: widget.exercise.exercise.isBodyweight,
+    );
     if (edited == null || edited == sets[index]) {
       return;
     }
@@ -1079,6 +1083,9 @@ String _strengthSummary(WorkoutExerciseDetails exercise, AppStrings s) {
   }
   final low = weights.reduce((a, b) => a < b ? a : b);
   final high = weights.reduce((a, b) => a > b ? a : b);
+  if (exercise.exercise.isBodyweight || exercise.exercise.timed) {
+    return s.volumeLine(exercise.exercise, working.length, reps, high);
+  }
   final kg = low == high ? s.weight(low) : '${s.weight(low)}–${s.weight(high)}';
   return '$volume · $kg ${s.weightLabel}';
 }

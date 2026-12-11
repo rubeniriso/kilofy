@@ -535,6 +535,7 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
       following: following.length,
       canDelete: true,
       showPlates: _currentExercise(seed).equipment == Equipment.barbell,
+      exercise: _currentExercise(seed),
     );
     if (!mounted || edited == null) {
       return;
@@ -744,6 +745,7 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
                   record: drafts[index].done && records.contains(index),
                   onEdit: () => _editSet(form, exercise, index),
                   onToggle: () => _toggleSet(form, exercise, index),
+                  exercise: _currentExercise(exercise),
                 ),
             ],
           ),

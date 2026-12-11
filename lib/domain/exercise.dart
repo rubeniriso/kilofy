@@ -81,6 +81,7 @@ class Exercise {
     required this.equipment,
     this.kind = ExerciseKind.strength,
     this.custom = false,
+    this.timed = false,
   });
 
   final String storageKey;
@@ -89,6 +90,14 @@ class Exercise {
   final Equipment equipment;
   final ExerciseKind kind;
   final bool custom;
+
+  /// Held for time, like a plank. Its "reps" are seconds.
+  final bool timed;
+
+  /// A strength exercise done with the body's own weight. Its weight is the
+  /// load added (ballast, positive) or taken off (assistance, negative).
+  bool get isBodyweight =>
+      kind == ExerciseKind.strength && equipment == Equipment.none;
 
   static const benchPress = Exercise(
     storageKey: 'bench_press',
@@ -384,6 +393,55 @@ class Exercise {
     muscleGroup: MuscleGroup.core,
     equipment: Equipment.cable,
   );
+  static const pullUp = Exercise(
+    storageKey: 'pull_up',
+    label: 'Pull-Up',
+    muscleGroup: MuscleGroup.back,
+    equipment: Equipment.none,
+  );
+  static const chinUp = Exercise(
+    storageKey: 'chin_up',
+    label: 'Chin-Up',
+    muscleGroup: MuscleGroup.back,
+    equipment: Equipment.none,
+  );
+  static const invertedRow = Exercise(
+    storageKey: 'inverted_row',
+    label: 'Inverted Row',
+    muscleGroup: MuscleGroup.back,
+    equipment: Equipment.none,
+  );
+  static const dip = Exercise(
+    storageKey: 'dip',
+    label: 'Dip',
+    muscleGroup: MuscleGroup.triceps,
+    equipment: Equipment.none,
+  );
+  static const pushUp = Exercise(
+    storageKey: 'push_up',
+    label: 'Push-Up',
+    muscleGroup: MuscleGroup.chest,
+    equipment: Equipment.none,
+  );
+  static const lunge = Exercise(
+    storageKey: 'lunge',
+    label: 'Lunge',
+    muscleGroup: MuscleGroup.legs,
+    equipment: Equipment.none,
+  );
+  static const legRaise = Exercise(
+    storageKey: 'leg_raise',
+    label: 'Leg Raise',
+    muscleGroup: MuscleGroup.core,
+    equipment: Equipment.none,
+  );
+  static const plank = Exercise(
+    storageKey: 'plank',
+    label: 'Plank',
+    muscleGroup: MuscleGroup.core,
+    equipment: Equipment.none,
+    timed: true,
+  );
   static const jogging = Exercise(
     storageKey: 'jogging',
     label: 'Jogging',
@@ -458,6 +516,14 @@ class Exercise {
     dumbbellSideBend,
     cableCrunch,
     cableWoodchop,
+    pullUp,
+    chinUp,
+    invertedRow,
+    dip,
+    pushUp,
+    lunge,
+    legRaise,
+    plank,
     jogging,
     sprinting,
   ];

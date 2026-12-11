@@ -75,6 +75,7 @@ class _RestAlertsBinderState extends ConsumerState<RestAlertsBinder> {
               : strengthSetLabel(
                   step.displayKg,
                   step.displayReps,
+                  exercise: step.exercise,
                   unit: context.s.unit,
                 ),
         ),
@@ -88,7 +89,7 @@ class _RestAlertsBinderState extends ConsumerState<RestAlertsBinder> {
         endsAt: endsAt,
         upNext: upcoming == null
             ? null
-            : '${s.text('Up next')}: ${s.upNext(s.exerciseName(upcoming.exercise), upcoming.setIndex + 1, strengthSetLabel(upcoming.displayKg, upcoming.displayReps, unit: context.s.unit))}',
+            : '${s.text('Up next')}: ${s.upNext(s.exerciseName(upcoming.exercise), upcoming.setIndex + 1, strengthSetLabel(upcoming.displayKg, upcoming.displayReps, exercise: upcoming.exercise, unit: context.s.unit))}',
       ),
     );
   }

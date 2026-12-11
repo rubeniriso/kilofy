@@ -1,3 +1,4 @@
+import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/models.dart';
 
 /// Rounds to the nearest hundredth of a kilogram.
@@ -343,6 +344,15 @@ class VolumeSettings {
   /// Top of the rep range. Going past it adds the weight increment and
   /// drops the reps back to the planned ones. Null means no top.
   final int? maxReps;
+}
+
+/// How linear weight routines move bodyweight lifts: one more rep per
+/// session up to [maxReps], then the weight increment as ballast. Timed
+/// lifts add 5 seconds and have no top.
+VolumeSettings bodyweightVolume(Exercise exercise, int? maxReps) {
+  return exercise.timed
+      ? const VolumeSettings(step: 5)
+      : VolumeSettings(maxReps: maxReps);
 }
 
 /// The values a strategy suggests for the next session of one lift.

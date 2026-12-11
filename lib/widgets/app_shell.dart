@@ -150,6 +150,16 @@ class AppShell extends StatelessWidget {
                       },
                     ),
                     ListTile(
+                      key: const Key('drawer-body-weight'),
+                      leading: const Icon(Icons.monitor_weight_outlined),
+                      title: Text(copy.text('Body weight')),
+                      onTap: () {
+                        final router = GoRouter.of(context);
+                        Navigator.pop(context);
+                        router.push('/bodyweight');
+                      },
+                    ),
+                    ListTile(
                       key: const Key('drawer-weights'),
                       leading: const Icon(Icons.fitness_center),
                       title: Text(copy.text('Weights and progression')),
@@ -283,6 +293,9 @@ String _title(AppStrings s, String location) {
   }
   if (location == '/backup') {
     return s.text('Backup');
+  }
+  if (location == '/bodyweight') {
+    return s.text('Body weight');
   }
   if (location == '/weights') {
     return s.text('Weights and progression');
