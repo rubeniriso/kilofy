@@ -194,6 +194,11 @@ class Sessions extends Table {
       integer().nullable().references(TrainingSlots, #id)();
   IntColumn get workoutId => integer().references(Workouts, #id)();
 
+  /// When Train was started, and when the workout was finished. Older
+  /// sessions and past days logged by hand have neither.
+  DateTimeColumn get startedAt => dateTime().nullable()();
+  DateTimeColumn get finishedAt => dateTime().nullable()();
+
   @override
   List<Set<Column<Object>>> get uniqueKeys => [
     {routineId, loggedOn},
@@ -230,8 +235,7 @@ class DayPicks extends Table {
 
   /// The workout done that day instead of the planned one. Null when
   /// [isRest] turns the day into rest.
-  IntColumn get workoutId =>
-      integer().nullable().references(Workouts, #id)();
+  IntColumn get workoutId => integer().nullable().references(Workouts, #id)();
   BoolColumn get isRest => boolean().withDefault(const Constant(false))();
 
   @override
@@ -258,6 +262,9 @@ class SetLogs extends Table {
 
   /// How hard the set felt, 1 to 10. Advanced mode only.
   RealColumn get rpe => real().nullable()();
+
+  /// When the set was ticked off. Empty for sets logged afterwards.
+  DateTimeColumn get completedAt => dateTime().nullable()();
 }
 
 /// How the user answered a run of skipped workouts.
@@ -328,7 +335,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 17;
+  int get schemaVersion => 18;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -450,6 +457,11 @@ class AppDatabase extends _$AppDatabase {
         await migrator.alterTable(
           TableMigration(dayPicks, newColumns: [dayPicks.isRest]),
         );
+      }
+      if (from < 18) {
+        await migrator.addColumn(sessions, sessions.startedAt);
+        await migrator.addColumn(sessions, sessions.finishedAt);
+        await migrator.addColumn(setLogs, setLogs.completedAt);
       }
     },
     beforeOpen: (details) async {

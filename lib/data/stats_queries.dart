@@ -1,0 +1,312 @@
+import 'package:drift/drift.dart';
+import 'package:gym_app/data/gym_repository.dart';
+import 'package:gym_app/domain/dates.dart';
+import 'package:gym_app/domain/exercise.dart';
+import 'package:gym_app/domain/records.dart';
+import 'package:gym_app/domain/stats.dart';
+
+/// One logged strength set with where it was logged.
+class LoggedSetRow {
+  const LoggedSetRow({
+    required this.routineId,
+    required this.sessionId,
+    required this.workoutId,
+    required this.exercise,
+    required this.set,
+    this.targetReps,
+    this.completedAt,
+  });
+
+  final int routineId;
+  final int sessionId;
+  final int workoutId;
+  final Exercise exercise;
+  final LiftSet set;
+  final int? targetReps;
+  final DateTime? completedAt;
+}
+
+/// Records, session summaries and weekly volume.
+extension StatsQueries on GymRepository {
+  /// Every strength set with a weight, from every routine, oldest first.
+  /// With [exercise], only that exercise's sets.
+  Future<List<LoggedSetRow>> loggedSets({Exercise? exercise}) async {
+    await loadCatalog();
+    final rows = await database
+        .customSelect(
+          '''
+      SELECT s.routine_id, s.id AS session_id, s.workout_id, s.logged_on,
+             el.exercise, el.target_reps, sl.set_index, sl.reps,
+             sl.weight_kg, sl.is_warmup, sl.completed_at
+      FROM set_logs sl
+      JOIN exercise_logs el ON el.id = sl.exercise_log_id
+      JOIN sessions s ON s.id = el.session_id
+      WHERE sl.weight_kg IS NOT NULL
+        ${exercise == null ? '' : 'AND el.exercise = ?'}
+      ORDER BY s.logged_on, s.id, el.id, sl.set_index
+    ''',
+          variables: [if (exercise != null) Variable(exercise.storageKey)],
+        )
+        .get();
+    final result = <LoggedSetRow>[];
+    for (final row in rows) {
+      final Exercise found;
+      try {
+        found = Exercise.fromStorage(row.read<String>('exercise'));
+      } on ArgumentError {
+        continue;
+      }
+      if (found.kind != ExerciseKind.strength) {
+        continue;
+      }
+      result.add(
+        LoggedSetRow(
+          routineId: row.read<int>('routine_id'),
+          sessionId: row.read<int>('session_id'),
+          workoutId: row.read<int>('workout_id'),
+          exercise: found,
+          targetReps: row.readNullable<int>('target_reps'),
+          completedAt: row.readNullable<DateTime>('completed_at'),
+          set: LiftSet(
+            day: parseIsoDate(row.read<String>('logged_on')),
+            weightKg: row.read<double>('weight_kg'),
+            reps: row.read<int>('reps'),
+            warmup: row.read<bool>('is_warmup'),
+            routineId: row.read<int>('routine_id'),
+            setIndex: row.read<int>('set_index'),
+          ),
+        ),
+      );
+    }
+    return result;
+  }
+
+  /// For the session of [routineId] on [day]: the set indexes of each
+  /// exercise that beat a record, with what they beat.
+  Future<Map<Exercise, Map<int, List<RecordBreak>>>> sessionRecords(
+    int routineId,
+    DateTime day,
+  ) async {
+    final target = dateOnly(day);
+    final rows = await loggedSets();
+    final byExercise = <Exercise, List<LiftSet>>{};
+    final inSession = <Exercise>{};
+    for (final row in rows) {
+      byExercise.putIfAbsent(row.exercise, () => []).add(row.set);
+      if (row.routineId == routineId && row.set.day == target) {
+        inSession.add(row.exercise);
+      }
+    }
+    return {
+      for (final exercise in inSession)
+        exercise: recordsOnDay(
+          byExercise[exercise]!,
+          target,
+          routineId: routineId,
+        ),
+    };
+  }
+
+  /// Records of every exercise ever lifted, most recent record first.
+  Future<List<ExerciseRecordCard>> allRecords() async {
+    final rows = await loggedSets();
+    final byExercise = <Exercise, List<LiftSet>>{};
+    for (final row in rows) {
+      byExercise.putIfAbsent(row.exercise, () => []).add(row.set);
+    }
+    final cards = <ExerciseRecordCard>[];
+    for (final entry in byExercise.entries) {
+      final records = recordsOf(entry.value);
+      if (records.isEmpty) {
+        continue;
+      }
+      final lastDay = entry.value
+          .where((set) => set.counts)
+          .map((set) => set.day)
+          .reduce((a, b) => a.isAfter(b) ? a : b);
+      final latest = recordsOnDay(entry.value, lastDay);
+      cards.add(
+        ExerciseRecordCard(
+          exercise: entry.key,
+          records: records,
+          newInLastSession: latest.isNotEmpty && records.sessions > 1,
+          newRepRecords: {
+            for (final breaks in latest.values)
+              for (final broken in breaks)
+                if (broken.kind == RecordKind.repMax) broken.reps!,
+          },
+        ),
+      );
+    }
+    cards.sort((a, b) {
+      final left = a.records.lastRecordDay!;
+      final right = b.records.lastRecordDay!;
+      final byDay = right.compareTo(left);
+      return byDay != 0 ? byDay : a.exercise.label.compareTo(b.exercise.label);
+    });
+    return cards;
+  }
+
+  /// Everything the end-of-workout screen shows for the session of
+  /// [routineId] on [day]. Null when nothing was logged that day.
+  Future<SessionSummary?> sessionSummary(int routineId, DateTime day) async {
+    final target = dateOnly(day);
+    final session =
+        await (database.select(database.sessions)..where(
+              (row) =>
+                  row.routineId.equals(routineId) &
+                  row.loggedOn.equals(formatIsoDate(target)),
+            ))
+            .getSingleOrNull();
+    if (session == null) {
+      return null;
+    }
+    final workout = await (database.select(
+      database.workouts,
+    )..where((row) => row.id.equals(session.workoutId))).getSingle();
+    final rows = await loggedSets();
+    final mine = rows.where((row) => row.sessionId == session.id).toList();
+
+    // The last earlier session of the same workout, for comparisons.
+    final earlier = rows
+        .where(
+          (row) =>
+              row.workoutId == session.workoutId &&
+              row.set.day.isBefore(target),
+        )
+        .toList();
+    final previousDay = earlier.isEmpty
+        ? null
+        : earlier
+              .map((row) => row.set.day)
+              .reduce((a, b) => a.isAfter(b) ? a : b);
+    final previous = previousDay == null
+        ? const <LoggedSetRow>[]
+        : earlier.where((row) => row.set.day == previousDay).toList();
+
+    final form = await loadLogForm(target, routineId: routineId, day: target);
+    var planned = 0;
+    var targetRest = 0;
+    if (form != null && form.workoutId == session.workoutId) {
+      for (final exercise in form.exercises) {
+        if (exercise.exercise.kind == ExerciseKind.strength) {
+          planned += exercise.sets;
+          if (targetRest == 0) {
+            targetRest = exercise.restSeconds;
+          }
+        }
+      }
+    }
+
+    final records = await sessionRecords(routineId, target);
+    final highlights = <SummaryRecord>[];
+    for (final entry in records.entries) {
+      RecordBreak? best;
+      for (final breaks in entry.value.values) {
+        for (final broken in breaks) {
+          if (best == null || _rank(broken) < _rank(best)) {
+            best = broken;
+          } else if (_rank(broken) == _rank(best) &&
+              broken.value > best.value) {
+            best = broken;
+          }
+        }
+      }
+      if (best != null) {
+        highlights.add(SummaryRecord(entry.key, best));
+      }
+    }
+
+    final work = mine.where((row) => !row.set.warmup).toList();
+    final timing = SessionTiming.of(
+      startedAt: session.startedAt,
+      finishedAt: session.finishedAt,
+      completed: [
+        for (final row in mine)
+          if (row.completedAt != null) row.completedAt!,
+      ],
+    );
+    return SessionSummary(
+      routineId: routineId,
+      day: target,
+      workoutName: workout.name,
+      timing: timing,
+      volumeKg: volumeOf(mine.map((row) => row.set)),
+      previousVolumeKg: previous.isEmpty
+          ? null
+          : volumeOf(previous.map((row) => row.set)),
+      workSets: work.length,
+      plannedSets: planned,
+      warmups: mine.length - work.length,
+      targetRestSeconds: targetRest,
+      records: highlights,
+      comparisons: compareExercises(
+        [for (final row in mine) (row.exercise, row.set)],
+        [for (final row in previous) (row.exercise, row.set)],
+      ),
+    );
+  }
+
+  /// Work sets per muscle group in the 7 days from [start], and how many
+  /// sessions those days hold.
+  Future<WeekVolume> weekVolume(DateTime start) async {
+    final from = dateOnly(start);
+    final to = addCalendarDays(from, 7);
+    final rows = await loggedSets();
+    final sets = <MuscleGroup, int>{};
+    final sessions = <int>{};
+    var tonnage = 0.0;
+    for (final row in rows) {
+      if (row.set.day.isBefore(from) || !row.set.day.isBefore(to)) {
+        continue;
+      }
+      sessions.add(row.sessionId);
+      if (!row.set.counts) {
+        continue;
+      }
+      final group = row.exercise.muscleGroup;
+      sets[group] = (sets[group] ?? 0) + 1;
+      tonnage += row.set.volume;
+    }
+    return WeekVolume(
+      start: from,
+      setsByGroup: sets,
+      sessions: sessions.length,
+      tonnageKg: tonnage,
+    );
+  }
+
+  /// Tonnage of the [weeks] weeks ending with the one starting [last].
+  Future<List<WeekTonnage>> weeklyTonnage(
+    DateTime last, {
+    int weeks = 6,
+  }) async {
+    final rows = await loggedSets();
+    final starts = [
+      for (var i = weeks - 1; i >= 0; i--)
+        addCalendarDays(dateOnly(last), -7 * i),
+    ];
+    final totals = List<double>.filled(weeks, 0);
+    for (final row in rows) {
+      if (!row.set.counts) {
+        continue;
+      }
+      for (var i = 0; i < weeks; i++) {
+        final end = addCalendarDays(starts[i], 7);
+        if (!row.set.day.isBefore(starts[i]) && row.set.day.isBefore(end)) {
+          totals[i] += row.set.volume;
+          break;
+        }
+      }
+    }
+    return [for (var i = 0; i < weeks; i++) WeekTonnage(starts[i], totals[i])];
+  }
+}
+
+/// Lower ranks first in the end-of-workout list.
+int _rank(RecordBreak broken) => switch (broken.kind) {
+  RecordKind.heaviest => 0,
+  RecordKind.repMax => 1,
+  RecordKind.estimatedMax => 2,
+  RecordKind.bestSet => 3,
+};

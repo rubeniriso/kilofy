@@ -226,11 +226,11 @@ void main() {
 
     await tester.tap(find.byKey(const Key('home-calendar')));
     await tester.pumpAndSettle();
-    expect(find.byType(SegmentedButton<bool>), findsOneWidget);
-    final segmented = tester.widget<SegmentedButton<bool>>(
-      find.byType(SegmentedButton<bool>),
+    expect(find.byType(SegmentedButton<int>), findsOneWidget);
+    final segmented = tester.widget<SegmentedButton<int>>(
+      find.byType(SegmentedButton<int>),
     );
-    expect(segmented.selected, {true});
+    expect(segmented.selected, {3});
   });
 
   testWidgets("can't train today postpones the workout one day", (
