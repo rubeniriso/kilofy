@@ -351,6 +351,7 @@ String _progressionHint(ProgressionMode mode) {
     ProgressionMode.linearVolume =>
       'Adds reps or sets. Weight goes up at the top of the rep range.',
     ProgressionMode.rpe => 'Suggests weight or reps from the RPE you log.',
+    ProgressionMode.wave => 'Percentages of a training max in 4-week cycles. The max goes up each cycle.',
   };
 }
 
@@ -384,9 +385,11 @@ class _ProgressionDialogState extends State<_ProgressionDialog> {
         mainAxisSize: MainAxisSize.min,
         children: [
           for (final mode in ProgressionMode.values)
-            if (mode != ProgressionMode.rpe ||
-                widget.advanced ||
-                widget.initial == ProgressionMode.rpe)
+            if ((mode != ProgressionMode.rpe ||
+                    widget.advanced ||
+                    widget.initial == ProgressionMode.rpe) &&
+                (mode != ProgressionMode.wave ||
+                    widget.initial == ProgressionMode.wave))
               ListTile(
                 key: Key('progression-${mode.name}'),
                 contentPadding: EdgeInsets.zero,

@@ -117,7 +117,11 @@ enum ProgressionMode {
   linearVolume('linear_volume', 'Linear volume'),
 
   /// Moves weight or reps by how hard the last session felt. Advanced mode.
-  rpe('rpe', 'RPE');
+  rpe('rpe', 'RPE'),
+
+  /// 5/3/1: percentages of a training max in 4-week cycles. See
+  /// [WaveProgression].
+  wave('wave_531', '5/3/1');
 
   const ProgressionMode(this.storageKey, this.label);
 
@@ -176,7 +180,12 @@ class ProgressionInput {
     this.rpe = const RpeSettings(),
     this.recent = const [],
     this.deload = const DeloadSettings(),
+    this.sessionsBefore = 0,
   });
+
+  /// Logged sessions of this lift in the routine before the day planned.
+  /// Only read by [WaveProgression].
+  final int sessionsBefore;
 
   /// Sets and reps written in the routine.
   final int plannedSets;
@@ -362,11 +371,16 @@ class Prescription {
     required this.sets,
     required this.reps,
     this.deloadFromKg,
+    this.setPlan,
   });
 
   final double? weightKg;
   final int sets;
   final int reps;
+
+  /// Every work set with its own weight and reps, when the strategy plans
+  /// them one by one (5/3/1). Null keeps the workout's planned sets.
+  final List<PlannedSet>? setPlan;
 
   /// The stalled weight when this is a deload, so the app can say so.
   final double? deloadFromKg;
@@ -550,5 +564,60 @@ ProgressionStrategy progressionStrategy(ProgressionMode mode) {
     ProgressionMode.linearWeight => const LinearWeightProgression(),
     ProgressionMode.linearVolume => const LinearVolumeProgression(),
     ProgressionMode.rpe => const RpeProgression(),
+    ProgressionMode.wave => const WaveProgression(),
   };
+}
+
+/// One week of a 5/3/1 cycle: the share of the training max and the reps
+/// of each set. The last set of the first three weeks is "as many reps as
+/// you can"; the reps given are the minimum.
+const waveWeeks = <List<({double percent, int reps})>>[
+  [(percent: 65, reps: 5), (percent: 75, reps: 5), (percent: 85, reps: 5)],
+  [(percent: 70, reps: 3), (percent: 80, reps: 3), (percent: 90, reps: 3)],
+  [(percent: 75, reps: 5), (percent: 85, reps: 3), (percent: 95, reps: 1)],
+  // Deload.
+  [(percent: 40, reps: 5), (percent: 50, reps: 5), (percent: 60, reps: 5)],
+];
+
+/// The training max is 90 % of the one-rep max.
+double trainingMaxOf(double oneRepMaxKg) => roundToStep(oneRepMaxKg * 0.9, 2.5);
+
+/// 5/3/1. The start weight of the lift is its training max. Each logged
+/// session moves one week through the 4-week cycle (5s, 3s, 5/3/1, deload);
+/// each finished cycle adds the lift's increment to the max (2.5 kg for
+/// upper body, 5 kg for legs in the template). Weights round to the step.
+class WaveProgression extends ProgressionStrategy {
+  const WaveProgression();
+
+  @override
+  Prescription next(ProgressionInput input) {
+    final max = input.startWeightKg;
+    if (max == null) {
+      return Prescription(
+        weightKg: input.previous?.weightKg,
+        sets: input.plannedSets,
+        reps: input.plannedReps,
+      );
+    }
+    final done = input.sessionsBefore < 0 ? 0 : input.sessionsBefore;
+    final cycle = done ~/ waveWeeks.length;
+    final week = waveWeeks[done % waveWeeks.length];
+    final step = input.increment.unit == IncrementUnit.kilograms
+        ? input.increment.amount
+        : 2.5;
+    final trainingMax = max + cycle * step;
+    final sets = [
+      for (final set in week)
+        PlannedSet(
+          reps: set.reps,
+          weightKg: roundToStep(trainingMax * set.percent / 100, 2.5),
+        ),
+    ];
+    return Prescription(
+      weightKg: sets.last.weightKg,
+      sets: sets.length,
+      reps: sets.last.reps,
+      setPlan: sets,
+    );
+  }
 }
