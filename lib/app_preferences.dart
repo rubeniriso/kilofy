@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:gym_app/backup/backup_settings.dart';
 import 'package:gym_app/locale_controller.dart';
 import 'package:gym_app/rest_alerts/rest_alert_settings.dart';
 import 'package:gym_app/theme_mode_controller.dart';
@@ -19,6 +20,7 @@ class AppPreferences {
   final themeMode = ThemeModeController();
   final locale = LocaleController();
   final restAlerts = RestAlertSettings();
+  final backup = BackupSettings();
 
   Future<void> _pending = Future.value();
 
@@ -47,38 +49,29 @@ class AppPreferences {
     themeMode.addListener(_save);
     locale.addListener(_save);
     restAlerts.addListener(_save);
+    backup.addListener(_save);
   }
 
   @visibleForTesting
   void apply(Map<String, dynamic> data) {
-    final theme = ThemeMode.values.asNameMap()[data['theme']];
-    if (theme != null) {
-      themeMode.setMode(theme);
-    }
-    final language = AppLanguage.values.asNameMap()[data['language']];
-    if (language != null) {
-      locale.setLanguage(language);
-    }
-    if (data['restSound'] case final bool sound) {
-      restAlerts.setSound(sound);
-    }
-    if (data['restVibration'] case final bool vibration) {
-      restAlerts.setVibration(vibration);
-    }
-    if (data['restWarnings'] case final List<dynamic> warnings) {
-      final wanted = warnings.whereType<int>().toSet();
-      for (final seconds in {...restAlerts.warnings, ...wanted}) {
-        restAlerts.setWarning(seconds, wanted.contains(seconds));
-      }
+    applyPreferences(
+      data,
+      themeMode: themeMode,
+      locale: locale,
+      restAlerts: restAlerts,
+    );
+    if (data['backup'] case final Map<String, dynamic> saved) {
+      backup.apply(saved);
     }
   }
 
   Map<String, dynamic> toJson() => {
-    'theme': themeMode.mode.name,
-    'language': locale.language.name,
-    'restSound': restAlerts.sound,
-    'restVibration': restAlerts.vibration,
-    'restWarnings': (restAlerts.warnings.toList()..sort()),
+    ...preferencesToJson(
+      themeMode: themeMode,
+      locale: locale,
+      restAlerts: restAlerts,
+    ),
+    'backup': backup.toJson(),
   };
 
   /// Writes are chained so an older snapshot never lands after a newer one.
@@ -103,5 +96,48 @@ class AppPreferences {
     themeMode.dispose();
     locale.dispose();
     restAlerts.dispose();
+    backup.dispose();
+  }
+}
+
+/// The choices a backup carries: theme, language and rest alerts.
+Map<String, dynamic> preferencesToJson({
+  required ThemeModeController themeMode,
+  required LocaleController locale,
+  required RestAlertSettings restAlerts,
+}) => {
+  'theme': themeMode.mode.name,
+  'language': locale.language.name,
+  'restSound': restAlerts.sound,
+  'restVibration': restAlerts.vibration,
+  'restWarnings': (restAlerts.warnings.toList()..sort()),
+};
+
+/// Applies what [preferencesToJson] wrote. Unknown values are skipped.
+void applyPreferences(
+  Map<String, dynamic> data, {
+  required ThemeModeController themeMode,
+  required LocaleController locale,
+  required RestAlertSettings restAlerts,
+}) {
+  final theme = ThemeMode.values.asNameMap()[data['theme']];
+  if (theme != null) {
+    themeMode.setMode(theme);
+  }
+  final language = AppLanguage.values.asNameMap()[data['language']];
+  if (language != null) {
+    locale.setLanguage(language);
+  }
+  if (data['restSound'] case final bool sound) {
+    restAlerts.setSound(sound);
+  }
+  if (data['restVibration'] case final bool vibration) {
+    restAlerts.setVibration(vibration);
+  }
+  if (data['restWarnings'] case final List<dynamic> warnings) {
+    final wanted = warnings.whereType<int>().toSet();
+    for (final seconds in {...restAlerts.warnings, ...wanted}) {
+      restAlerts.setWarning(seconds, wanted.contains(seconds));
+    }
   }
 }

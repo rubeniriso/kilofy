@@ -10,6 +10,7 @@ Future<void> main() async {
       themeMode: preferences.themeMode,
       locale: preferences.locale,
       restAlertSettings: preferences.restAlerts,
+      backupSettings: preferences.backup,
     ),
   );
 }
