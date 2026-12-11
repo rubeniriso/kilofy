@@ -103,7 +103,7 @@ void main() {
     expect((later as TodayWorkout).workoutId, ids.push);
   });
 
-  test('a logged day keeps its workout and refuses a swap', () async {
+  test('a logged day refuses rest', () async {
     final repository = await open();
     final ids = await weekly(repository);
     await repository.saveStrengthSet(
@@ -123,6 +123,46 @@ void main() {
     );
     final day = await repository.loadDay(ids.routine, thursday);
     expect((day as TodayWorkout).workoutId, ids.push);
+  });
+
+  test('a logged day changes workout and keeps its sets', () async {
+    final repository = await open();
+    final ids = await weekly(repository);
+    await repository.saveStrengthSet(
+      routineId: ids.routine,
+      loggedOn: thursday,
+      workoutId: ids.push,
+      exercise: Exercise.benchPress,
+      targetReps: 5,
+      setIndex: 0,
+      weightKg: 40,
+      reps: 5,
+    );
+    await repository.swapDay(
+      routineId: ids.routine,
+      day: thursday,
+      workoutId: ids.pull,
+    );
+    final day = await repository.loadDay(ids.routine, thursday);
+    expect((day as TodayWorkout).workoutId, ids.pull);
+    expect(day.logged, isTrue);
+
+    final form = await repository.loadLogForm(
+      friday,
+      routineId: ids.routine,
+      day: thursday,
+    );
+    expect(form!.workoutId, ids.pull);
+    expect(form.updating, isTrue);
+    // The bench sets fill the pull slot as a substitute.
+    final seed = form.exercises.single;
+    expect(seed.substitute, Exercise.benchPress);
+    expect(seed.weightKg, 40);
+
+    final plan = await repository.planDays(ids.routine, thursday);
+    final shown = plan.firstWhere((entry) => entry.date == thursday);
+    expect(shown.workoutName, 'Pull');
+    expect(shown.logged, isTrue);
   });
 
   test('swaps to rest travel with an exported routine', () async {

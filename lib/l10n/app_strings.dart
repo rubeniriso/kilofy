@@ -799,6 +799,8 @@ const _es = <String, String>{
   'Rest': 'Descanso',
   'Swap workout': 'Cambiar entreno',
   'Only this day changes.': 'Solo cambia este día.',
+  'Logged sets move to the new workout.':
+      'Las series registradas pasan al nuevo entreno.',
   'Back to the plan': 'Volver al plan',
   'This day is already logged.': 'Este día ya está registrado.',
   'This day is already logged. Clear its sets to swap it.':
