@@ -306,15 +306,14 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
                     ],
                   ],
                 ),
-                if (!form.updating)
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: SwapWorkoutButton(
-                      routineId: form.routineId,
-                      day: form.day,
-                      onSwapped: _load,
-                    ),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: SwapWorkoutButton(
+                    routineId: form.routineId,
+                    day: form.day,
+                    onSwapped: _load,
                   ),
+                ),
                 if (_pastDay) ...[
                   const SizedBox(height: 8),
                   Text(

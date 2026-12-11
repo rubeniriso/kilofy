@@ -6,7 +6,8 @@ import 'package:gym_app/providers.dart';
 import 'package:gym_app/widgets/bottom_sheet.dart';
 
 /// Swaps the workout of one day for another of the routine, or for rest.
-/// Only that day changes. [onSwapped] runs after a change is saved.
+/// Only that day changes. A logged day can change workout and keeps its
+/// sets, but can't become rest. [onSwapped] runs after a change is saved.
 class SwapWorkoutButton extends ConsumerWidget {
   const SwapWorkoutButton({
     super.key,
@@ -36,16 +37,6 @@ class SwapWorkoutButton extends ConsumerWidget {
       return;
     }
     final s = context.s;
-    if (swap.logged) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            s.text('This day is already logged. Clear its sets to swap it.'),
-          ),
-        ),
-      );
-      return;
-    }
     final choice = await showAppBottomSheet<_SwapChoice>(
       context: context,
       showDragHandle: true,
@@ -75,6 +66,8 @@ class SwapWorkoutButton extends ConsumerWidget {
     onSwapped?.call();
   }
 }
+
+const _loggedNote = 'Logged sets move to the new workout.';
 
 class _SwapChoice {
   const _SwapChoice({this.workoutId, this.reset = false});
@@ -112,7 +105,7 @@ class _SwapSheet extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
               child: Text(
                 '${s.longDate(swap.day)} · '
-                '${s.text('Only this day changes.')}',
+                '${s.text(swap.logged ? _loggedNote : 'Only this day changes.')}',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -130,14 +123,17 @@ class _SwapSheet extends StatelessWidget {
                     Navigator.of(context)
                         .pop(_SwapChoice(workoutId: workout.id)),
               ),
-            ListTile(
-              key: const Key('swap-to-rest'),
-              leading: const Icon(Icons.bedtime_outlined),
-              title: Text(s.text('Rest')),
-              trailing: swap.isRest ? Icon(Icons.check, color: selected) : null,
-              onTap: () => Navigator.of(context).pop(const _SwapChoice()),
-            ),
-            if (swap.swapped) ...[
+            if (!swap.logged)
+              ListTile(
+                key: const Key('swap-to-rest'),
+                leading: const Icon(Icons.bedtime_outlined),
+                title: Text(s.text('Rest')),
+                trailing: swap.isRest
+                    ? Icon(Icons.check, color: selected)
+                    : null,
+                onTap: () => Navigator.of(context).pop(const _SwapChoice()),
+              ),
+            if (swap.swapped && !swap.logged) ...[
               const Divider(),
               ListTile(
                 key: const Key('swap-reset'),
