@@ -3,6 +3,7 @@ import 'package:gym_app/data/database.dart';
 import 'package:gym_app/domain/dates.dart';
 import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/models.dart';
+import 'package:gym_app/domain/program_templates.dart';
 import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/domain/routine_kind.dart';
 import 'package:gym_app/domain/schedule.dart';
@@ -1526,14 +1527,14 @@ class GymRepository {
       final order = [...others]
         ..insert(lastMember < 0 ? others.length : lastMember + 1, row);
       await _writeOrder(order);
-      await (_db.update(_db.workoutExercises)
-            ..where((other) => other.id.equals(id)))
-          .write(
-            const WorkoutExercisesCompanion(
-              groupId: Value(null),
-              groupRestSeconds: Value(null),
-            ),
-          );
+      await (_db.update(
+        _db.workoutExercises,
+      )..where((other) => other.id.equals(id))).write(
+        const WorkoutExercisesCompanion(
+          groupId: Value(null),
+          groupRestSeconds: Value(null),
+        ),
+      );
       await _tidyGroups(row.workoutId);
     });
   }
@@ -1607,14 +1608,14 @@ class GymRepository {
       final joined = i > 0 && rows[i - 1].groupId == group;
       final next = i + 1 < rows.length && rows[i + 1].groupId == group;
       if (!joined && !next) {
-        await (_db.update(_db.workoutExercises)
-              ..where((other) => other.id.equals(rows[i].id)))
-            .write(
-              const WorkoutExercisesCompanion(
-                groupId: Value(null),
-                groupRestSeconds: Value(null),
-              ),
-            );
+        await (_db.update(
+          _db.workoutExercises,
+        )..where((other) => other.id.equals(rows[i].id))).write(
+          const WorkoutExercisesCompanion(
+            groupId: Value(null),
+            groupRestSeconds: Value(null),
+          ),
+        );
       }
     }
   }
@@ -2043,10 +2044,9 @@ class GymRepository {
 
   /// Every body weight entry, oldest first.
   Future<List<BodyWeightEntry>> bodyWeights() async {
-    final rows =
-        await (_db.select(_db.bodyWeights)
-              ..orderBy([(row) => OrderingTerm.asc(row.day)]))
-            .get();
+    final rows = await (_db.select(
+      _db.bodyWeights,
+    )..orderBy([(row) => OrderingTerm.asc(row.day)])).get();
     return [
       for (final row in rows)
         BodyWeightEntry(day: parseIsoDate(row.day), weightKg: row.weightKg),
@@ -2057,7 +2057,9 @@ class GymRepository {
   Future<double?> bodyWeightOn(DateTime day) async {
     final row =
         await (_db.select(_db.bodyWeights)
-              ..where((row) => row.day.isSmallerOrEqualValue(formatIsoDate(day)))
+              ..where(
+                (row) => row.day.isSmallerOrEqualValue(formatIsoDate(day)),
+              )
               ..orderBy([(row) => OrderingTerm.desc(row.day)])
               ..limit(1))
             .getSingleOrNull();
@@ -2799,7 +2801,32 @@ class GymRepository {
 
   Future<int> importRoutine(String source) async {
     await loadCatalog();
-    final file = decodeTemplate(source);
+    return importTemplate(decodeTemplate(source));
+  }
+
+  /// Creates [program] from the user's weights and makes it the current
+  /// routine. See [ProgramTemplate.build].
+  Future<int> createProgram(
+    ProgramTemplate program, {
+    required String name,
+    required Map<Exercise, double> weightsKg,
+    int? days,
+    String Function(String english) translate = _identity,
+  }) async {
+    final file = program.build(
+      name: _requireName(name),
+      weightsKg: weightsKg,
+      days: days,
+      translate: translate,
+    );
+    final id = await importTemplate(file);
+    await setCurrentRoutine(id);
+    return id;
+  }
+
+  /// Creates a routine from [file], as an import or a program template.
+  Future<int> importTemplate(TemplateFile file) async {
+    await loadCatalog();
     return _db.transaction(() async {
       for (final exercise in file.customExercises) {
         await _ensureCustom(exercise);
@@ -2879,14 +2906,14 @@ class GymRepository {
           }
           if (exercise.groupId != null) {
             final added = await workoutDetails(workoutId);
-            await (_db.update(_db.workoutExercises)
-                  ..where((row) => row.id.equals(added.exercises.last.id)))
-                .write(
-                  WorkoutExercisesCompanion(
-                    groupId: Value(exercise.groupId),
-                    groupRestSeconds: Value(exercise.groupRestSeconds),
-                  ),
-                );
+            await (_db.update(
+              _db.workoutExercises,
+            )..where((row) => row.id.equals(added.exercises.last.id))).write(
+              WorkoutExercisesCompanion(
+                groupId: Value(exercise.groupId),
+                groupRestSeconds: Value(exercise.groupRestSeconds),
+              ),
+            );
           }
         }
       }
@@ -3156,7 +3183,9 @@ class GymRepository {
         );
     var chosen = mode ?? ProgressionMode.fromStorage(routine.progressionMode);
     var volumeRules = volume ?? _volumeOf(routine);
-    if (exercise.isBodyweight && chosen == ProgressionMode.linearWeight) {
+    if (exercise.isBodyweight &&
+        (chosen == ProgressionMode.linearWeight ||
+            chosen == ProgressionMode.wave)) {
       // Bodyweight lifts add reps (or seconds) up to the top of the range,
       // then ballast. See `bodyweightVolume`.
       chosen = ProgressionMode.linearVolume;
@@ -3194,8 +3223,41 @@ class GymRepository {
         rpe: _rpeOf(routine),
         recent: recent,
         deload: deload,
+        sessionsBefore: strategy is WaveProgression
+            ? await _sessionsBefore(
+                routineId: routineId,
+                exercise: exercise,
+                beforeIso: formatIsoDate(day),
+              )
+            : 0,
       ),
     );
+  }
+
+  /// Logged sessions with work sets of one lift in a routine before a day.
+  Future<int> _sessionsBefore({
+    required int routineId,
+    required Exercise exercise,
+    required String beforeIso,
+  }) async {
+    final row = await _db
+        .customSelect(
+          '''
+          SELECT COUNT(DISTINCT el.id) AS n
+          FROM exercise_logs el
+          INNER JOIN sessions s ON s.id = el.session_id
+          INNER JOIN set_logs sl ON sl.exercise_log_id = el.id
+          WHERE s.routine_id = ? AND el.exercise = ? AND s.logged_on < ?
+            AND sl.is_warmup = 0
+          ''',
+          variables: [
+            Variable.withInt(routineId),
+            Variable.withString(exercise.storageKey),
+            Variable.withString(beforeIso),
+          ],
+        )
+        .getSingle();
+    return row.read<int>('n');
   }
 
   Future<void> logSession({
@@ -4425,7 +4487,13 @@ class GymRepository {
           previousKg: previous?.weightKg,
           previousReps: previous?.totalReps,
           weightKg: next?.weightKg,
-          plannedSets: strength
+          plannedSets: strength && next?.setPlan != null
+              ? [
+                  for (final set in exercise.plannedSets)
+                    if (set.warmup) set,
+                  ...next!.setPlan!,
+                ]
+              : strength
               ? _progressSets(
                   _shiftSets(
                     exercise.plannedSets,
@@ -5371,3 +5439,5 @@ const _skipTodayKind = 'skip_today';
 
 /// [days] rounded up to whole weeks, at least one.
 int _wholeWeeks(int days) => days <= 7 ? 7 : (days + 6) ~/ 7 * 7;
+
+String _identity(String text) => text;

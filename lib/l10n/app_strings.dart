@@ -1186,4 +1186,43 @@ const _es = <String, String>{
   'Enter your weight.': 'Indica tu peso.',
   'Log your weight a few days to see the chart.':
       'Registra tu peso unos días para ver la gráfica.',
+  'Start from a template': 'Parte de una plantilla',
+  '12-week 5×5': '5×5 de 12 semanas',
+  '3 days · A/B · beginner · adds 2.5 kg per session':
+      '3 días · A/B · principiante · sube 2,5 kg por sesión',
+  'Choose a template': 'Elige una plantilla',
+  'One-rep max of each lift': '1RM de cada básico',
+  'Working weight of each lift': 'Peso de trabajo de cada básico',
+  'Filled in from your records. You can change them.':
+      'Rellenados con tus récords. Puedes cambiarlos.',
+  'The other lifts start from these weights.':
+      'El resto de ejercicios parte de estos pesos.',
+  'From a template': 'Desde una plantilla',
+  '5×5, 5/3/1, PPL, full body, upper/lower':
+      '5×5, 5/3/1, PPL, full body, torso/pierna',
+  '4 days · 4-week cycles with a deload · intermediate':
+      '4 días · ciclos de 4 semanas con descarga · intermedio',
+  'Push / Pull / Legs': 'Push / Pull / Legs',
+  '6 days (or 3) · hypertrophy · 8–12 rep ranges':
+      '6 días (o 3) · hipertrofia · rangos de 8–12',
+  'Full body 3 days': 'Full body 3 días',
+  '3 days · whole body · volume progression':
+      '3 días · cuerpo completo · progresión de volumen',
+  'Upper / Lower': 'Torso / Pierna',
+  '4 days · strength and hypertrophy': '4 días · fuerza e hipertrofia',
+  'Press day': 'Día de press militar',
+  'Deadlift day': 'Día de peso muerto',
+  'Bench day': 'Día de press banca',
+  'Squat day': 'Día de sentadilla',
+  'Push': 'Empuje',
+  'Pull': 'Tirón',
+  'Day 1': 'Día 1',
+  'Day 2': 'Día 2',
+  'Day 3': 'Día 3',
+  'Upper A': 'Torso A',
+  'Lower A': 'Pierna A',
+  'Upper B': 'Torso B',
+  'Lower B': 'Pierna B',
+  'Percentages of a training max in 4-week cycles. The max goes up each cycle.':
+      'Porcentajes de un máximo de entrenamiento en ciclos de 4 semanas. El máximo sube en cada ciclo.',
 };

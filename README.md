@@ -8,7 +8,7 @@ Puedes tener varias rutinas y marcar una como actual. Home muestra esa rutina y 
 
 ## Una rutina
 
-Al crear una rutina eliges si es static o dynamic. También puedes partir de la plantilla de 12 semanas, o importar un JSON que otra persona te haya pasado. Desde la rutina, Export copia ese JSON.
+Al crear una rutina eliges si es static o dynamic. También puedes partir de una plantilla (5×5 de 12 semanas, 5/3/1, Push/Pull/Legs de 3 o 6 días, full body 3 días o torso/pierna 4 días, con los pesos rellenados desde tus récords), o importar un JSON que otra persona te haya pasado. Desde la rutina, Export copia ese JSON.
 
 Una rutina static sigue la semana. Una dynamic no: tienes varios entrenamientos y cada día eliges cuál hacer, aunque no sea el siguiente. Una static se puede pasar a dynamic. No al revés.
 

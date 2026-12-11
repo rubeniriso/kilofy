@@ -93,10 +93,16 @@ class RoutinesScreen extends ConsumerWidget {
                 },
               ),
               ListTile(
-                title: Text(sheetContext.s.text('12-week template')),
+                key: const ValueKey('create-from-template'),
+                title: Text(sheetContext.s.text('From a template')),
+                subtitle: Text(
+                  sheetContext.s.text(
+                    '5×5, 5/3/1, PPL, full body, upper/lower',
+                  ),
+                ),
                 onTap: () {
                   Navigator.pop(sheetContext);
-                  context.push('/routines/new/template');
+                  context.push('/routines/new');
                 },
               ),
               ListTile(
