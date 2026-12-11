@@ -4,6 +4,7 @@ import 'package:gym_app/autopilot/autopilot_controller.dart';
 import 'package:gym_app/domain/sprint.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/theme.dart';
+import 'package:gym_app/widgets/bottom_sheet.dart';
 import 'package:gym_app/widgets/strength_set_row.dart';
 
 enum StepStatus { done, current, pending }
@@ -242,7 +243,7 @@ class _SetLine extends StatelessWidget {
 
 /// Opens the summary of the running session in a sheet that follows it.
 Future<void> showAutopilotSummary(BuildContext context) {
-  return showModalBottomSheet<void>(
+  return showAppBottomSheet<void>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,

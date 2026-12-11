@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/l10n/app_strings.dart';
+import 'package:gym_app/widgets/bottom_sheet.dart';
 import 'package:gym_app/widgets/exercise_creator.dart';
 
 Future<Exercise?> showExercisePicker(
@@ -10,7 +11,7 @@ Future<Exercise?> showExercisePicker(
   Future<Exercise?> Function(ExerciseDraft draft)? onCreate,
   MuscleGroup? initialGroup,
 }) {
-  return showModalBottomSheet<Exercise>(
+  return showAppBottomSheet<Exercise>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,

@@ -14,6 +14,7 @@ import 'package:gym_app/theme.dart';
 import 'package:gym_app/screens/progress_screen.dart';
 import 'package:gym_app/widgets/activity_calendar.dart';
 import 'package:gym_app/screens/stats_tabs.dart';
+import 'package:gym_app/widgets/bottom_sheet.dart';
 import 'package:gym_app/widgets/database_view.dart';
 import 'package:gym_app/widgets/plan_day_card.dart';
 import 'package:gym_app/widgets/plan_summary.dart';
@@ -691,7 +692,7 @@ class _WorkoutsTab extends ConsumerWidget {
   }
 
   Future<void> _pickWeekStart(BuildContext context, WidgetRef ref) async {
-    final picked = await showModalBottomSheet<int>(
+    final picked = await showAppBottomSheet<int>(
       context: context,
       showDragHandle: true,
       builder: (context) => SafeArea(
@@ -1081,7 +1082,7 @@ Future<int?> _pickDayWorkout(
   RoutineDetails routine, {
   required bool offerRest,
 }) {
-  return showModalBottomSheet<int>(
+  return showAppBottomSheet<int>(
     context: context,
     showDragHandle: true,
     builder: (context) {

@@ -4,6 +4,7 @@ import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/l10n/app_strings.dart';
+import 'package:gym_app/widgets/bottom_sheet.dart';
 import 'package:gym_app/widgets/duration_picker.dart';
 import 'package:gym_app/widgets/gym_icons.dart';
 import 'package:gym_app/widgets/increment_picker.dart';
@@ -41,7 +42,7 @@ Future<ExerciseTargets?> showExerciseTargets(
   List<LoggedInterval> intervals = const [],
   bool editing = false,
 }) {
-  return showModalBottomSheet<ExerciseTargets>(
+  return showAppBottomSheet<ExerciseTargets>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
