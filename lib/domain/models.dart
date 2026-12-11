@@ -345,10 +345,14 @@ class WorkoutExerciseDetails {
     this.volumeStep,
     this.intervals = const [],
     this.customSets = const [],
+    this.note,
   });
 
   final int id;
   final Exercise exercise;
+
+  /// Fixed note shown every session of the workout.
+  final String? note;
 
   /// Working sets. Warm-ups are not counted.
   final int sets;

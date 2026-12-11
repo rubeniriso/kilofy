@@ -26,6 +26,46 @@ class LoggedSetRow {
   final DateTime? completedAt;
 }
 
+/// The last session of an exercise before a day.
+class LastTime {
+  const LastTime({required this.day, required this.sets, this.note});
+
+  final DateTime day;
+
+  /// Work sets, in order.
+  final List<LiftSet> sets;
+
+  /// Note of that session on this exercise, if any.
+  final String? note;
+}
+
+/// One session of an exercise, for its history screen.
+class HistoryEntry {
+  const HistoryEntry({
+    required this.day,
+    required this.routineId,
+    required this.routineName,
+    required this.workoutName,
+    required this.targetReps,
+    required this.sets,
+    required this.warmups,
+    required this.record,
+    this.note,
+  });
+
+  final DateTime day;
+  final int routineId;
+  final String routineName;
+  final String workoutName;
+  final int? targetReps;
+  final List<LiftSet> sets;
+  final List<LiftSet> warmups;
+
+  /// A set of this session beat a record.
+  final bool record;
+  final String? note;
+}
+
 /// Records, session summaries and weekly volume.
 extension StatsQueries on GymRepository {
   /// Every strength set with a weight, from every routine, oldest first.
@@ -300,6 +340,96 @@ extension StatsQueries on GymRepository {
       }
     }
     return [for (var i = 0; i < weeks; i++) WeekTonnage(starts[i], totals[i])];
+  }
+
+  /// The last session of [exercise] before [before] in any routine, with
+  /// the same rep target when [targetReps] is given.
+  Future<LastTime?> lastTime(
+    Exercise exercise, {
+    int? targetReps,
+    required DateTime before,
+  }) async {
+    final day = dateOnly(before);
+    final rows = (await loggedSets(exercise: exercise))
+        .where(
+          (row) =>
+              row.set.day.isBefore(day) &&
+              (targetReps == null ||
+                  row.targetReps == null ||
+                  row.targetReps == targetReps),
+        )
+        .toList();
+    if (rows.isEmpty) {
+      return null;
+    }
+    final last = rows.last.sessionId;
+    final session = rows.where((row) => row.sessionId == last).toList();
+    final notes = await sessionNotes(
+      session.first.routineId,
+      session.first.set.day,
+    );
+    return LastTime(
+      day: session.first.set.day,
+      sets: [
+        for (final row in session)
+          if (!row.set.warmup) row.set,
+      ],
+      note: notes[exercise.storageKey],
+    );
+  }
+
+  /// Every session of [exercise], newest first.
+  Future<List<HistoryEntry>> exerciseHistory(Exercise exercise) async {
+    final rows = await loggedSets(exercise: exercise);
+    final routines = {
+      for (final routine in await database.select(database.routines).get())
+        routine.id: routine.name,
+    };
+    final workouts = {
+      for (final workout in await database.select(database.workouts).get())
+        workout.id: workout.name,
+    };
+    final notes = await (database.select(
+      database.sessionNotes,
+    )..where((row) => row.exercise.equals(exercise.storageKey))).get();
+    final noteOf = {
+      for (final note in notes) '${note.routineId}/${note.day}': note.body,
+    };
+    final bySession = <int, List<LoggedSetRow>>{};
+    for (final row in rows) {
+      bySession.putIfAbsent(row.sessionId, () => []).add(row);
+    }
+    final all = [for (final row in rows) row.set];
+    final entries = <HistoryEntry>[];
+    for (final session in bySession.values) {
+      final first = session.first;
+      final records = recordsOnDay(
+        all,
+        first.set.day,
+        routineId: first.routineId,
+      );
+      entries.add(
+        HistoryEntry(
+          day: first.set.day,
+          routineId: first.routineId,
+          routineName: routines[first.routineId] ?? '',
+          workoutName: workouts[first.workoutId] ?? '',
+          targetReps: first.targetReps,
+          sets: [
+            for (final row in session)
+              if (!row.set.warmup) row.set,
+          ],
+          warmups: [
+            for (final row in session)
+              if (row.set.warmup) row.set,
+          ],
+          record: records.isNotEmpty,
+          note: noteOf['${first.routineId}/${formatIsoDate(first.set.day)}'],
+        ),
+      );
+    }
+    entries.sort((a, b) => b.day.compareTo(a.day));
+    return entries;
   }
 }
 

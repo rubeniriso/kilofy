@@ -10,6 +10,7 @@ import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/screens/session_summary_screen.dart';
 import 'package:gym_app/providers.dart';
 import 'package:gym_app/domain/exercise.dart';
+import 'package:gym_app/widgets/exercise_aids.dart';
 import 'package:gym_app/widgets/exercise_picker.dart';
 import 'package:gym_app/theme.dart';
 import 'package:gym_app/widgets/adjust_next_sheet.dart';
@@ -178,6 +179,7 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
       rpe: step.rpe,
       askRpe: ref.read(advancedModeProvider).value ?? false,
       following: following.length,
+      showPlates: step.exercise.equipment == Equipment.barbell,
     );
     if (!mounted || edited == null) {
       return;
@@ -541,12 +543,18 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
     final theme = Theme.of(context);
     final s = context.s;
     final brightness = theme.brightness;
+    final form = ref.read(autopilotProvider)!.form;
     return [
       const SizedBox(height: 40),
-      Text(
-        s.exerciseName(step.exercise),
-        textAlign: TextAlign.center,
-        style: theme.textTheme.headlineMedium,
+      InkWell(
+        key: const Key('autopilot-exercise-history'),
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => openExerciseHistory(context, step.exercise),
+        child: Text(
+          s.exerciseName(step.exercise),
+          textAlign: TextAlign.center,
+          style: theme.textTheme.headlineMedium,
+        ),
       ),
       const SizedBox(height: 8),
       if (step.warmup)
@@ -647,6 +655,15 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
               label: Text(s.text('Add warm-up')),
             ),
         ],
+      ),
+      const SizedBox(height: 12),
+      ExerciseAids(
+        routineId: form.routineId,
+        workoutId: form.workoutId,
+        day: form.day,
+        exercise: step.exercise,
+        targetReps: step.targetReps,
+        weightKg: step.displayKg,
       ),
     ];
   }

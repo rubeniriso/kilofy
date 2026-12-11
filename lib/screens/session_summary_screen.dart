@@ -8,6 +8,7 @@ import 'package:gym_app/domain/stats.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/l10n/stats_strings.dart';
 import 'package:gym_app/providers.dart';
+import 'package:gym_app/widgets/exercise_aids.dart';
 import 'package:gym_app/widgets/record_badge.dart';
 
 /// Route of the end-of-workout summary for a routine's session on [day].
@@ -73,7 +74,12 @@ class SessionSummaryScreen extends ConsumerWidget {
                 child: Text(context.s.text('Done')),
               ),
             )
-          : _Summary(data, extra: extra),
+          : _Summary(
+              data,
+              extra:
+                  extra ??
+                  SessionNoteField(routineId: data.routineId, day: data.day),
+            ),
     );
   }
 }

@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/l10n/app_strings.dart';
+import 'package:gym_app/domain/plates.dart';
+import 'package:gym_app/widgets/plate_view.dart';
 import 'package:gym_app/widgets/record_badge.dart';
 import 'package:gym_app/theme.dart';
 
@@ -349,6 +351,7 @@ Future<EditedSet?> editStrengthSet(
   bool askRpe = false,
   int following = 0,
   bool canDelete = false,
+  bool showPlates = false,
 }) {
   return showModalBottomSheet<EditedSet>(
     context: context,
@@ -363,6 +366,7 @@ Future<EditedSet?> editStrengthSet(
       askRpe: askRpe,
       following: following,
       canDelete: canDelete,
+      showPlates: showPlates,
     ),
   );
 }
@@ -379,10 +383,14 @@ class _EditSetSheet extends StatefulWidget {
     this.askRpe = false,
     this.following = 0,
     this.canDelete = false,
+    this.showPlates = false,
   });
 
   /// Shows a bin button that removes the set, after asking.
   final bool canDelete;
+
+  /// Shows the plates per side for the weight, for barbell lifts.
+  final bool showPlates;
 
   final double weightKg;
   final int reps;
@@ -630,6 +638,19 @@ class _EditSetSheetState extends State<_EditSetSheet> {
               ),
             ],
             const SizedBox(height: 24),
+            if (widget.showPlates)
+              ValueListenableBuilder(
+                valueListenable: _weight,
+                builder: (context, value, _) {
+                  final kg = tryParseKg(value.text);
+                  return kg == null
+                      ? const SizedBox.shrink()
+                      : Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: PlateView(load: loadBar(kg)),
+                        );
+                },
+              ),
             FilledButton(
               key: const Key('edit-set-save'),
               onPressed: _submit,

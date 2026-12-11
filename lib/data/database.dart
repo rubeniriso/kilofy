@@ -110,6 +110,9 @@ class WorkoutExercises extends Table {
   /// Overrides the routine volume step. Null uses the routine default.
   IntColumn get volumeStep => integer().nullable()();
 
+  /// Fixed note shown every session, such as "Rack on hole 12".
+  TextColumn get note => text().nullable()();
+
   @override
   List<Set<Column<Object>>> get uniqueKeys => [
     {workoutId, exercise},
@@ -267,6 +270,23 @@ class SetLogs extends Table {
   DateTimeColumn get completedAt => dateTime().nullable()();
 }
 
+/// A note on the workout of [day], or on one [exercise] in it. The day is
+/// the key, so a note can be written before the first set is logged.
+@DataClassName('SessionNote')
+class SessionNotes extends Table {
+  IntColumn get routineId => integer().references(Routines, #id)();
+
+  /// YYYY-MM-DD.
+  TextColumn get day => text()();
+
+  /// Storage key of the exercise, or empty for the whole session.
+  TextColumn get exercise => text().withDefault(const Constant(''))();
+  TextColumn get body => text()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {routineId, day, exercise};
+}
+
 /// How the user answered a run of skipped workouts.
 @DataClassName('ScheduleAdjustment')
 class ScheduleAdjustments extends Table {
@@ -321,6 +341,7 @@ class NextAdjustments extends Table {
     CustomExercises,
     ScheduleAdjustments,
     NextAdjustments,
+    SessionNotes,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -335,7 +356,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 18;
+  int get schemaVersion => 19;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -462,6 +483,10 @@ class AppDatabase extends _$AppDatabase {
         await migrator.addColumn(sessions, sessions.startedAt);
         await migrator.addColumn(sessions, sessions.finishedAt);
         await migrator.addColumn(setLogs, setLogs.completedAt);
+      }
+      if (from < 19) {
+        await migrator.addColumn(workoutExercises, workoutExercises.note);
+        await migrator.createTable(sessionNotes);
       }
     },
     beforeOpen: (details) async {
