@@ -254,6 +254,19 @@ void main() {
     await tester.pump();
 
     expect(find.text('Custom Pattern'), findsOneWidget);
+    expect(
+      find.text('Each workout has a fixed day of the week.'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('You choose the workout each day you train.'),
+      findsOneWidget,
+    );
+    expect(find.text('Numbered days repeat on the calendar.'), findsOneWidget);
+    expect(find.byIcon(Icons.calendar_view_week_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.shuffle_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.repeat_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
     await tester.tap(find.text('Custom Pattern'));
     await tester.pump();
     await tester.enterText(find.byType(TextField), 'Split');
