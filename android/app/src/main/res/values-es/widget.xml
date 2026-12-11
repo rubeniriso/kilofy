@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_today_name">Hoy</string>
+    <string name="widget_today_description">El entreno de hoy con sus pesos</string>
+    <string name="widget_week_name">Semana</string>
+    <string name="widget_week_description">Entrenos de esta semana y tu racha</string>
+    <string name="widget_open_app">Abrir Kilo</string>
+    <string name="widget_train">Entrenar</string>
+    <string name="widget_week">Esta semana</string>
+    <string name="widget_streak">Racha</string>
+</resources>

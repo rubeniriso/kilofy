@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_surface">#FAF9FD</color>
+    <color name="widget_on_surface">#1A1B21</color>
+    <color name="widget_muted">#44474F</color>
+    <color name="widget_primary">#2E5AAC</color>
+    <string name="widget_today_name">Today</string>
+    <string name="widget_today_description">Today\'s workout with its weights</string>
+    <string name="widget_week_name">Week</string>
+    <string name="widget_week_description">Workouts this week and your streak</string>
+    <string name="widget_open_app">Open Kilo</string>
+    <string name="widget_train">Train</string>
+    <string name="widget_week">This week</string>
+    <string name="widget_streak">Streak</string>
+</resources>

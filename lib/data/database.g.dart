@@ -1636,8 +1636,18 @@ class $BodyWeightsTable extends BodyWeights
     type: DriftSqlType.double,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
   @override
-  List<GeneratedColumn> get $columns => [day, weightKg];
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+    'source',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('manual'),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [day, weightKg, source];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -1666,6 +1676,12 @@ class $BodyWeightsTable extends BodyWeights
     } else if (isInserting) {
       context.missing(_weightKgMeta);
     }
+    if (data.containsKey('source')) {
+      context.handle(
+        _sourceMeta,
+        source.isAcceptableOrUnknown(data['source']!, _sourceMeta),
+      );
+    }
     return context;
   }
 
@@ -1683,6 +1699,10 @@ class $BodyWeightsTable extends BodyWeights
         DriftSqlType.double,
         data['${effectivePrefix}weight_kg'],
       )!,
+      source: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source'],
+      )!,
     );
   }
 
@@ -1696,17 +1716,30 @@ class BodyWeight extends DataClass implements Insertable<BodyWeight> {
   /// ISO date, `YYYY-MM-DD`.
   final String day;
   final double weightKg;
-  const BodyWeight({required this.day, required this.weightKg});
+
+  /// `manual` (typed in the app) or `health` (read from Health Connect).
+  /// A manual entry is never replaced by an imported one.
+  final String source;
+  const BodyWeight({
+    required this.day,
+    required this.weightKg,
+    required this.source,
+  });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['day'] = Variable<String>(day);
     map['weight_kg'] = Variable<double>(weightKg);
+    map['source'] = Variable<String>(source);
     return map;
   }
 
   BodyWeightsCompanion toCompanion(bool nullToAbsent) {
-    return BodyWeightsCompanion(day: Value(day), weightKg: Value(weightKg));
+    return BodyWeightsCompanion(
+      day: Value(day),
+      weightKg: Value(weightKg),
+      source: Value(source),
+    );
   }
 
   factory BodyWeight.fromJson(
@@ -1717,6 +1750,7 @@ class BodyWeight extends DataClass implements Insertable<BodyWeight> {
     return BodyWeight(
       day: serializer.fromJson<String>(json['day']),
       weightKg: serializer.fromJson<double>(json['weightKg']),
+      source: serializer.fromJson<String>(json['source']),
     );
   }
   @override
@@ -1725,15 +1759,21 @@ class BodyWeight extends DataClass implements Insertable<BodyWeight> {
     return <String, dynamic>{
       'day': serializer.toJson<String>(day),
       'weightKg': serializer.toJson<double>(weightKg),
+      'source': serializer.toJson<String>(source),
     };
   }
 
-  BodyWeight copyWith({String? day, double? weightKg}) =>
-      BodyWeight(day: day ?? this.day, weightKg: weightKg ?? this.weightKg);
+  BodyWeight copyWith({String? day, double? weightKg, String? source}) =>
+      BodyWeight(
+        day: day ?? this.day,
+        weightKg: weightKg ?? this.weightKg,
+        source: source ?? this.source,
+      );
   BodyWeight copyWithCompanion(BodyWeightsCompanion data) {
     return BodyWeight(
       day: data.day.present ? data.day.value : this.day,
       weightKg: data.weightKg.present ? data.weightKg.value : this.weightKg,
+      source: data.source.present ? data.source.value : this.source,
     );
   }
 
@@ -1741,44 +1781,51 @@ class BodyWeight extends DataClass implements Insertable<BodyWeight> {
   String toString() {
     return (StringBuffer('BodyWeight(')
           ..write('day: $day, ')
-          ..write('weightKg: $weightKg')
+          ..write('weightKg: $weightKg, ')
+          ..write('source: $source')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(day, weightKg);
+  int get hashCode => Object.hash(day, weightKg, source);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is BodyWeight &&
           other.day == this.day &&
-          other.weightKg == this.weightKg);
+          other.weightKg == this.weightKg &&
+          other.source == this.source);
 }
 
 class BodyWeightsCompanion extends UpdateCompanion<BodyWeight> {
   final Value<String> day;
   final Value<double> weightKg;
+  final Value<String> source;
   final Value<int> rowid;
   const BodyWeightsCompanion({
     this.day = const Value.absent(),
     this.weightKg = const Value.absent(),
+    this.source = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   BodyWeightsCompanion.insert({
     required String day,
     required double weightKg,
+    this.source = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : day = Value(day),
        weightKg = Value(weightKg);
   static Insertable<BodyWeight> custom({
     Expression<String>? day,
     Expression<double>? weightKg,
+    Expression<String>? source,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (day != null) 'day': day,
       if (weightKg != null) 'weight_kg': weightKg,
+      if (source != null) 'source': source,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1786,11 +1833,13 @@ class BodyWeightsCompanion extends UpdateCompanion<BodyWeight> {
   BodyWeightsCompanion copyWith({
     Value<String>? day,
     Value<double>? weightKg,
+    Value<String>? source,
     Value<int>? rowid,
   }) {
     return BodyWeightsCompanion(
       day: day ?? this.day,
       weightKg: weightKg ?? this.weightKg,
+      source: source ?? this.source,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1804,6 +1853,9 @@ class BodyWeightsCompanion extends UpdateCompanion<BodyWeight> {
     if (weightKg.present) {
       map['weight_kg'] = Variable<double>(weightKg.value);
     }
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1815,6 +1867,7 @@ class BodyWeightsCompanion extends UpdateCompanion<BodyWeight> {
     return (StringBuffer('BodyWeightsCompanion(')
           ..write('day: $day, ')
           ..write('weightKg: $weightKg, ')
+          ..write('source: $source, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -10404,12 +10457,14 @@ typedef $$BodyWeightsTableCreateCompanionBuilder =
     BodyWeightsCompanion Function({
       required String day,
       required double weightKg,
+      Value<String> source,
       Value<int> rowid,
     });
 typedef $$BodyWeightsTableUpdateCompanionBuilder =
     BodyWeightsCompanion Function({
       Value<String> day,
       Value<double> weightKg,
+      Value<String> source,
       Value<int> rowid,
     });
 
@@ -10429,6 +10484,11 @@ class $$BodyWeightsTableFilterComposer
 
   ColumnFilters<double> get weightKg => $composableBuilder(
     column: $table.weightKg,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get source => $composableBuilder(
+    column: $table.source,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -10451,6 +10511,11 @@ class $$BodyWeightsTableOrderingComposer
     column: $table.weightKg,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$BodyWeightsTableAnnotationComposer
@@ -10467,6 +10532,9 @@ class $$BodyWeightsTableAnnotationComposer
 
   GeneratedColumn<double> get weightKg =>
       $composableBuilder(column: $table.weightKg, builder: (column) => column);
+
+  GeneratedColumn<String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
 }
 
 class $$BodyWeightsTableTableManager
@@ -10502,20 +10570,24 @@ class $$BodyWeightsTableTableManager
               ({
                 Value<String> day = const Value.absent(),
                 Value<double> weightKg = const Value.absent(),
+                Value<String> source = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => BodyWeightsCompanion(
                 day: day,
                 weightKg: weightKg,
+                source: source,
                 rowid: rowid,
               ),
           createCompanionCallback:
               ({
                 required String day,
                 required double weightKg,
+                Value<String> source = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => BodyWeightsCompanion.insert(
                 day: day,
                 weightKg: weightKg,
+                source: source,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

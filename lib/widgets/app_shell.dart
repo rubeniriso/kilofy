@@ -160,6 +160,16 @@ class AppShell extends StatelessWidget {
                       },
                     ),
                     ListTile(
+                      key: const Key('drawer-health'),
+                      leading: const Icon(Icons.favorite_border),
+                      title: Text(copy.text('Widget and Health Connect')),
+                      onTap: () {
+                        final router = GoRouter.of(context);
+                        Navigator.pop(context);
+                        router.push('/health');
+                      },
+                    ),
+                    ListTile(
                       key: const Key('drawer-weights'),
                       leading: const Icon(Icons.fitness_center),
                       title: Text(copy.text('Weights and progression')),

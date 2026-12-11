@@ -861,9 +861,52 @@ class DeloadNotice {
 }
 
 /// One day's body weight.
+const bodyWeightManual = 'manual';
+const bodyWeightHealth = 'health';
+
 class BodyWeightEntry {
-  const BodyWeightEntry({required this.day, required this.weightKg});
+  const BodyWeightEntry({
+    required this.day,
+    required this.weightKg,
+    this.fromHealth = false,
+  });
 
   final DateTime day;
   final double weightKg;
+
+  /// Read from Health Connect, not typed in the app.
+  final bool fromHealth;
+}
+
+/// A workout with a start and an end, as Health Connect stores it.
+class FinishedSession {
+  const FinishedSession({
+    required this.id,
+    required this.title,
+    required this.start,
+    required this.end,
+    required this.running,
+  });
+
+  final int id;
+  final String title;
+  final DateTime start;
+  final DateTime end;
+
+  /// Only jogging or sprints: a run, not strength training.
+  final bool running;
+}
+
+/// Workouts this week for the home widget. [planned] is null when the
+/// routine has no fixed days this week.
+class WeekProgress {
+  const WeekProgress({
+    required this.done,
+    required this.planned,
+    required this.streakWeeks,
+  });
+
+  final int done;
+  final int? planned;
+  final int streakWeeks;
 }

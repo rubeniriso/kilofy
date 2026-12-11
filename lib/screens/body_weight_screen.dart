@@ -175,7 +175,11 @@ class _BodyWeightScreenState extends ConsumerState<BodyWeightScreen> {
             key: Key('body-weight-${formatIsoDate(entry.day)}'),
             contentPadding: EdgeInsets.zero,
             title: Text(s.weightWithUnit(entry.weightKg)),
-            subtitle: Text(s.longDate(entry.day)),
+            subtitle: Text(
+              entry.fromHealth
+                  ? '${s.longDate(entry.day)} · ${s.text('From Health Connect')}'
+                  : s.longDate(entry.day),
+            ),
             trailing: IconButton(
               tooltip: s.text('Delete'),
               icon: const Icon(Icons.delete_outline),
