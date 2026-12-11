@@ -83,14 +83,13 @@ class DayScreen extends ConsumerWidget {
           s.workoutName(today.workoutName),
           style: theme.textTheme.headlineSmall,
         ),
-        if (!today.logged)
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: SwapWorkoutButton(
-              routineId: routineId,
-              day: parseIsoDate(iso),
-            ),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: SwapWorkoutButton(
+            routineId: routineId,
+            day: parseIsoDate(iso),
           ),
+        ),
         if ((isToday || isPast) &&
             today.choices.length > 1 &&
             !today.logged) ...[

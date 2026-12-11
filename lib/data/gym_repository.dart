@@ -2385,7 +2385,9 @@ class GymRepository {
 
   /// Does [workoutId] on [day] instead of what the plan says, or rest when
   /// [workoutId] is null. Only that day changes; the rest of the calendar
-  /// stays as it is. A day that already has logs can't be swapped.
+  /// stays as it is. A logged day can change to another workout and keeps
+  /// its logged sets, which the log form fits to the new workout's
+  /// exercises; it can't become rest while it has logs.
   Future<void> swapDay({
     required int routineId,
     required DateTime day,
@@ -2398,6 +2400,30 @@ class GymRepository {
       )..where((row) => row.id.equals(workoutId))).getSingleOrNull();
       if (workout == null || workout.routineId != routineId) {
         throw ArgumentError('That workout is not in this routine.');
+      }
+      final session = await _sessionOn(routineId, iso);
+      if (session != null && await _sessionHasLogs(session.id)) {
+        await _db.transaction(() async {
+          await (_db.update(
+            _db.sessions,
+          )..where((row) => row.id.equals(session.id))).write(
+            SessionsCompanion(
+              workoutId: Value(workoutId),
+              trainingSlotId: const Value(null),
+            ),
+          );
+          await _db
+              .into(_db.dayPicks)
+              .insertOnConflictUpdate(
+                DayPicksCompanion.insert(
+                  routineId: routineId,
+                  day: iso,
+                  workoutId: Value(workoutId),
+                  isRest: const Value(false),
+                ),
+              );
+        });
+        return;
       }
     }
     await _requireSwappable(routineId, iso);
@@ -4349,6 +4375,19 @@ class GymRepository {
         (lift) =>
             lift.exercise.kind == exercise.exercise.kind &&
             (lift.targetReps == null || lift.targetReps == exercise.planReps),
+      );
+      if (match >= 0) {
+        assigned[index] = unused.removeAt(match);
+      }
+    }
+    // A day moved to another workout: its sets still fill the slots of the
+    // same kind, whatever the reps.
+    for (var index = 0; index < planned.length; index++) {
+      if (assigned[index] != null) {
+        continue;
+      }
+      final match = unused.indexWhere(
+        (lift) => lift.exercise.kind == planned[index].exercise.kind,
       );
       if (match >= 0) {
         assigned[index] = unused.removeAt(match);

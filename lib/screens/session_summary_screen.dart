@@ -317,13 +317,32 @@ class _Summary extends StatelessWidget {
           top: false,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-            child: FilledButton(
-              key: const Key('summary-done'),
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(52),
-              ),
-              onPressed: () => context.go('/'),
-              child: Text(s.text('Done')),
+            child: Row(
+              children: [
+                OutlinedButton.icon(
+                  key: const Key('summary-edit'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 52),
+                  ),
+                  onPressed: () => context.push(
+                    '/routines/${summary.routineId}/log'
+                    '?day=${formatIsoDate(summary.day)}',
+                  ),
+                  icon: const Icon(Icons.edit_outlined),
+                  label: Text(s.text('Edit log')),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton(
+                    key: const Key('summary-done'),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(52),
+                    ),
+                    onPressed: () => context.go('/'),
+                    child: Text(s.text('Done')),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
