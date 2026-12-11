@@ -248,9 +248,15 @@ class TemplateExercise {
     this.intervals = const [],
     this.customSets = const [],
     this.note,
+    this.groupId,
+    this.groupRestSeconds,
   });
 
   final Exercise exercise;
+
+  /// Superset or circuit within the workout, and its rest after a round.
+  final int? groupId;
+  final int? groupRestSeconds;
 
   /// Fixed note of the exercise in its workout.
   final String? note;
@@ -453,6 +459,8 @@ Map<String, Object?> _toMap(TemplateFile file) {
                 'reps': exercise.reps,
                 'repsMax': ?exercise.repsMax,
                 'note': ?exercise.note,
+                'group': ?exercise.groupId,
+                'groupRestSeconds': ?exercise.groupRestSeconds,
                 if (exercise.customSets.isNotEmpty)
                   'customSets': [
                     for (final set in exercise.customSets)
@@ -804,6 +812,10 @@ TemplateExercise _exercise(Map<String, Object?> exercise) {
     reps: exercise['reps'] is int ? exercise['reps']! as int : 1,
     repsMax: exercise['repsMax'] is int ? exercise['repsMax']! as int : null,
     note: exercise['note'] is String ? exercise['note']! as String : null,
+    groupId: exercise['group'] is int ? exercise['group']! as int : null,
+    groupRestSeconds: exercise['groupRestSeconds'] is int
+        ? exercise['groupRestSeconds']! as int
+        : null,
     customSets: [
       if (customSets is List)
         for (final set in customSets)

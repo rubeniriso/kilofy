@@ -16,6 +16,7 @@ import 'package:gym_app/theme.dart';
 import 'package:gym_app/widgets/adjust_next_sheet.dart';
 import 'package:gym_app/widgets/extra_rest_icon.dart';
 import 'package:gym_app/widgets/hold_countdown.dart';
+import 'package:gym_app/widgets/superset_header.dart';
 import 'package:gym_app/widgets/strength_set_row.dart';
 
 /// Fling speed, in logical pixels per second, that turns the set.
@@ -490,6 +491,15 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
                   seconds: session.current.displayReps,
                   onFinished: (held) => _finishHold(session.current, held),
                 ),
+              AutopilotPhase.perform
+                  when session.current.group != null &&
+                      session.current.restSeconds == 0 &&
+                      session.upcoming?.groupTag != null =>
+                FilledButton(
+                  key: const Key('superset-next'),
+                  onPressed: _controller.finishSet,
+                  child: Text(s.doneGoTo(session.upcoming!.groupTag!)),
+                ),
               AutopilotPhase.perform => FilledButton(
                 onPressed: _controller.finishSet,
                 child: Text(s.text('Next')),
@@ -563,9 +573,15 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
     final theme = Theme.of(context);
     final s = context.s;
     final brightness = theme.brightness;
-    final form = ref.read(autopilotProvider)!.form;
+    final session = ref.read(autopilotProvider)!;
+    final form = session.form;
     return [
-      const SizedBox(height: 40),
+      if (step.group != null) ...[
+        const SizedBox(height: 8),
+        SupersetHeader(step: step, next: session.upcoming),
+        const SizedBox(height: 16),
+      ] else
+        const SizedBox(height: 40),
       InkWell(
         key: const Key('autopilot-exercise-history'),
         borderRadius: BorderRadius.circular(12),

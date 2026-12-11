@@ -26,14 +26,14 @@ String stepTitle(AppStrings s, AutopilotStep step) => s.plannedSetOf(
   total: step.workCount,
 );
 
-/// Splits [steps] into runs of the same exercise.
+/// Splits [steps] into runs of the same exercise, or of the same superset
+/// or circuit.
 List<SummaryGroup> summaryGroups(List<AutopilotStep> steps) {
   final groups = <SummaryGroup>[];
   for (var index = 0; index < steps.length; index++) {
     final step = steps[index];
     final last = groups.lastOrNull;
-    if (last != null &&
-        last.first.exercise.storageKey == step.exercise.storageKey) {
+    if (last != null && sameBlock(last.first, step)) {
       last.steps.add(step);
     } else {
       groups.add(SummaryGroup(index, [step]));
@@ -121,7 +121,16 @@ class SummaryCapsule extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  s.exerciseName(group.first.exercise),
+                  group.first.group == null
+                      ? s.exerciseName(group.first.exercise)
+                      : s.groupTitle(
+                          group.first.group!.letter,
+                          {
+                            for (final step in group.steps)
+                              step.exercise.storageKey,
+                          }.length,
+                          group.first.group!.rounds,
+                        ),
                   style: theme.textTheme.titleMedium?.copyWith(
                     color: finished ? scheme.onSurfaceVariant : null,
                   ),
@@ -196,12 +205,20 @@ class _SetLine extends StatelessWidget {
                     ),
                   )
                 : Text(
-                    '${step.number}',
+                    step.groupTag ?? '${step.number}',
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
                   ),
           ),
+          if (step.group != null)
+            Flexible(
+              child: Text(
+                '${context.s.exerciseName(step.exercise)} · ',
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodyMedium,
+              ),
+            ),
           Text(
             strengthSetLabel(
               step.displayKg,

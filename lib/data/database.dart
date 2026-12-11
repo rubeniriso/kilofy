@@ -108,6 +108,15 @@ class WorkoutExercises extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get workoutId => integer().references(Workouts, #id)();
   IntColumn get position => integer()();
+
+  /// Exercises of one workout with the same group are done in rounds, with
+  /// no rest between them: two make a superset, three or more a circuit.
+  /// Members are next to each other. Null is no group.
+  IntColumn get groupId => integer().nullable()();
+
+  /// Rest after each round of the group. Same on every member. Null uses
+  /// the rest between exercises.
+  IntColumn get groupRestSeconds => integer().nullable()();
   IntColumn get sets => integer()();
   IntColumn get reps => integer()();
 
@@ -380,7 +389,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 21;
+  int get schemaVersion => 22;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -521,6 +530,13 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 21) {
         await migrator.createTable(bodyWeights);
+      }
+      if (from < 22) {
+        await migrator.addColumn(workoutExercises, workoutExercises.groupId);
+        await migrator.addColumn(
+          workoutExercises,
+          workoutExercises.groupRestSeconds,
+        );
       }
     },
     beforeOpen: (details) async {

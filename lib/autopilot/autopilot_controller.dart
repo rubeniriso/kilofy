@@ -6,6 +6,7 @@ import 'package:gym_app/data/gym_repository.dart';
 import 'package:gym_app/domain/dates.dart';
 import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/models.dart';
+import 'package:gym_app/domain/supersets.dart';
 import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/providers.dart';
 
@@ -55,6 +56,14 @@ class AutopilotStep {
   final int? placeholderRepsMax;
   double? weight;
   int? reps;
+
+  /// Superset or circuit this set belongs to: "A" and member 1 read "A1".
+  /// Null outside a group.
+  ({String letter, int member, int round, int rounds})? group;
+
+  /// "A1", or null outside a group.
+  String? get groupTag =>
+      group == null ? null : '${group!.letter}${group!.member}';
 
   /// How hard the set felt. Only asked in advanced mode.
   double? rpe;
@@ -162,24 +171,44 @@ class AutopilotSession {
   }
 
   static List<AutopilotStep> stepsFor(LogFormData form) {
+    final strength = [
+      for (final exercise in form.exercises)
+        if (exercise.exercise.kind == ExerciseKind.strength) exercise,
+    ];
+    final groups = [for (final exercise in strength) exercise.groupId];
+    final letters = groupLetters(groups);
     final steps = <AutopilotStep>[];
-    for (final exercise in form.exercises) {
-      if (exercise.exercise.kind != ExerciseKind.strength) {
-        continue;
+    for (final slot in interleavedSets(groups, [
+      for (final exercise in strength) exercise.strengthSets.length,
+    ])) {
+      final exercise = strength[slot.exercise];
+      final index = slot.set;
+      final set = exercise.strengthSets[index];
+      final group = exercise.groupId;
+      final grouped =
+          group != null && groups.where((other) => other == group).length > 1;
+      final last = index == exercise.strengthSets.length - 1;
+      final int rest;
+      if (grouped) {
+        // No rest inside a round. After a round, the group rest; after the
+        // last round, the rest before the next exercise.
+        rest = !slot.endsRound
+            ? 0
+            : slot.round == slot.rounds
+            ? exercise.exerciseRestSeconds
+            : exercise.groupRestSeconds ?? exercise.exerciseRestSeconds;
+      } else {
+        // After the last set comes the next exercise.
+        rest = last ? exercise.exerciseRestSeconds : exercise.restSeconds;
       }
-      for (var index = 0; index < exercise.strengthSets.length; index++) {
-        final set = exercise.strengthSets[index];
-        steps.add(
-          AutopilotStep(
+      steps.add(
+        AutopilotStep(
             exercise: exercise.exercise,
             setIndex: index,
             setCount: exercise.sets,
             placeholderKg: set.placeholderKg,
             placeholderReps: set.placeholderReps,
-            // After the last set comes the next exercise.
-            restSeconds: index == exercise.strengthSets.length - 1
-                ? exercise.exerciseRestSeconds
-                : exercise.restSeconds,
+            restSeconds: rest,
             targetReps: exercise.targetReps,
             warmup: set.warmup,
             warmupCount: exercise.warmupCount,
@@ -188,13 +217,40 @@ class AutopilotSession {
             weight: set.loggedKg,
             reps: set.loggedReps,
             rpe: set.loggedRpe,
-          ),
-        );
-      }
+          )
+          ..group = grouped
+              ? (
+                  letter: letters[group]!,
+                  member: _memberNumber(strength, slot.exercise),
+                  round: slot.round,
+                  rounds: slot.rounds,
+                )
+              : null,
+      );
     }
     renumberSteps(steps);
     return steps;
   }
+
+  /// 1-based place of exercise [index] in its group.
+  static int _memberNumber(List<LogExerciseSeed> exercises, int index) {
+    final group = exercises[index].groupId;
+    var number = 1;
+    for (var i = index - 1; i >= 0 && exercises[i].groupId == group; i--) {
+      number++;
+    }
+    return number;
+  }
+}
+
+/// Whether [b] goes with [a] when the plan is shown or reordered: the same
+/// exercise, or the same superset or circuit.
+bool sameBlock(AutopilotStep a, AutopilotStep b) {
+  final group = a.group;
+  if (group != null) {
+    return b.group?.letter == group.letter;
+  }
+  return b.group == null && a.exercise.storageKey == b.exercise.storageKey;
 }
 
 /// Numbers warm-ups and work sets of each exercise apart, so the lifter
@@ -308,6 +364,14 @@ class AutopilotController extends Notifier<AutopilotSession?> {
           !session.current.done) {
         return;
       }
+    }
+    if (session.current.group != null && session.current.restSeconds == 0) {
+      // Inside a round: straight to the next exercise of the group.
+      session.phase = AutopilotPhase.rest;
+      goToNextSet();
+      session.canExtendRest = false;
+      _emit();
+      return;
     }
     session
       ..phase = AutopilotPhase.rest
@@ -425,8 +489,8 @@ class AutopilotController extends Notifier<AutopilotSession?> {
     }
     final steps = session.steps;
     var index = session.index;
-    final key = steps[index].exercise.storageKey;
-    while (index < steps.length && steps[index].exercise.storageKey == key) {
+    final current = steps[index];
+    while (index < steps.length && sameBlock(current, steps[index])) {
       index++;
     }
     return index;
@@ -443,8 +507,7 @@ class AutopilotController extends Notifier<AutopilotSession?> {
     final groups = <List<AutopilotStep>>[];
     for (final step in session.steps.skip(start)) {
       final last = groups.lastOrNull;
-      if (last != null &&
-          last.first.exercise.storageKey == step.exercise.storageKey) {
+      if (last != null && sameBlock(last.first, step)) {
         last.add(step);
       } else {
         groups.add([step]);

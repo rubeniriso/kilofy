@@ -87,6 +87,23 @@ class AppStrings {
     return es ? '$amount en 30 días' : '$amount in 30 days';
   }
 
+  String supersetRound(String letter, int round, int rounds) => es
+      ? 'Superserie $letter · ronda $round de $rounds'
+      : 'Superset $letter · round $round of $rounds';
+
+  String doneGoTo(String tag) => es ? 'Hecha · ir a $tag' : 'Done · go to $tag';
+
+  /// "Superset A · 3 rounds" or "Circuit B · 3 rounds".
+  String groupTitle(String letter, int members, int rounds) {
+    final kind = members > 2
+        ? (es ? 'Circuito' : 'Circuit')
+        : (es ? 'Superserie' : 'Superset');
+    final count = es
+        ? '$rounds ${rounds == 1 ? 'ronda' : 'rondas'}'
+        : '$rounds ${rounds == 1 ? 'round' : 'rounds'}';
+    return '$kind $letter · $count';
+  }
+
   /// "kg" or "lb".
   String get weightLabel => unit.label;
 
@@ -1147,6 +1164,21 @@ const _es = <String, String>{
   'Body weight': 'Peso corporal',
   'Weighted': 'Lastre',
   'Bodyweight only': 'Solo cuerpo',
+  'More': 'Más',
+  'now': 'ahora',
+  'next': 'después',
+  'Then': 'Luego',
+  'No rest': 'Sin descanso',
+  'Superset with the previous one': 'Superserie con el anterior',
+  'Add to the circuit': 'Añadir al circuito',
+  'Remove from the group': 'Quitar del grupo',
+  'Move up': 'Subir',
+  'Move down': 'Bajar',
+  'Rest after each round': 'Descanso tras la ronda',
+  'There is no exercise before this one.':
+      'No hay ningún ejercicio antes de este.',
+  'Only strength exercises can be grouped.':
+      'Solo se pueden agrupar ejercicios de fuerza.',
   'Assisted': 'Asistencia',
   'Ballast': 'Lastre',
   'Assistance': 'Asistencia',

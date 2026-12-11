@@ -350,10 +350,16 @@ class WorkoutExerciseDetails {
     this.intervals = const [],
     this.customSets = const [],
     this.note,
+    this.groupId,
+    this.groupRestSeconds,
   });
 
   final int id;
   final Exercise exercise;
+
+  /// Superset or circuit. See `WorkoutExercises.groupId`.
+  final int? groupId;
+  final int? groupRestSeconds;
 
   /// Fixed note shown every session of the workout.
   final String? note;
@@ -442,6 +448,8 @@ class PrescribedExercise {
     this.plannedSets = const [],
     this.adjusted = false,
     this.deloadFromKg,
+    this.groupId,
+    this.groupRestSeconds,
     int? planReps,
   }) : planReps = planReps ?? reps;
 
@@ -461,6 +469,11 @@ class PrescribedExercise {
 
   /// The stalled weight when progression deloads today. See `deloadWeight`.
   final double? deloadFromKg;
+
+  /// Superset or circuit, and the rest after each round (null uses the
+  /// rest between exercises).
+  final int? groupId;
+  final int? groupRestSeconds;
 
   /// Reps written in the workout. Logs are keyed by these, so a 4-rep and an
   /// 8-rep stream of one lift stay apart even when progression adds reps.
@@ -741,9 +754,15 @@ class LogExerciseSeed {
     this.repsMax,
     this.previousKg,
     this.previousReps,
+    this.groupId,
+    this.groupRestSeconds,
   });
 
   final Exercise exercise;
+
+  /// Superset or circuit, as on [PrescribedExercise].
+  final int? groupId;
+  final int? groupRestSeconds;
 
   /// Previous logged session of this lift, as on [PrescribedExercise].
   final double? previousKg;
