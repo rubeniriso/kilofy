@@ -217,6 +217,9 @@ class GymRepository {
       await (_db.delete(
         _db.scheduleAdjustments,
       )..where((row) => row.routineId.equals(id))).go();
+      await (_db.delete(
+        _db.sessionNotes,
+      )..where((row) => row.routineId.equals(id))).go();
 
       final workouts = await (_db.select(
         _db.workouts,
@@ -1121,6 +1124,7 @@ class GymRepository {
             volumeStep: exercise.volumeStep,
             intervals: intervals[exercise.id] ?? const [],
             customSets: customSets[exercise.id] ?? const [],
+            note: exercise.note,
           ),
       ],
     );
@@ -2019,6 +2023,7 @@ class GymRepository {
                 reps: exercise.reps,
                 repsMax: exercise.repsMax,
                 customSets: exercise.customSets,
+                note: exercise.note,
                 targetWeightKg: exercise.targetWeightKg,
                 targetDurationSeconds: exercise.targetDurationSeconds,
                 targetSpeedKmh: exercise.targetSpeedKmh,
@@ -2203,7 +2208,22 @@ class GymRepository {
               ..where((row) => row.routineId.equals(routineId))
               ..orderBy([(row) => OrderingTerm.asc(row.id)]))
             .get();
+    final notes =
+        await (_db.select(_db.sessionNotes)
+              ..where((row) => row.routineId.equals(routineId))
+              ..orderBy([(row) => OrderingTerm.asc(row.day)]))
+            .get();
     return TemplateHistory(
+      notes: [
+        for (final note in notes)
+          TemplateNote(
+            day: note.day,
+            body: note.body,
+            exercise: note.exercise.isEmpty
+                ? null
+                : Exercise.fromStorage(note.exercise),
+          ),
+      ],
       sessions: exported,
       scheduleAdjustments: [
         for (final adjustment in adjustments)
@@ -2332,6 +2352,18 @@ class GymRepository {
             ),
           );
     }
+    for (final note in history.notes) {
+      await _db
+          .into(_db.sessionNotes)
+          .insertOnConflictUpdate(
+            SessionNotesCompanion.insert(
+              routineId: routineId,
+              day: note.day,
+              exercise: Value(note.exercise?.storageKey ?? ''),
+              body: note.body,
+            ),
+          );
+    }
     for (final next in history.nextAdjustments) {
       final workoutId = workoutIds[next.workoutName];
       if (workoutId == null) {
@@ -2418,6 +2450,13 @@ class GymRepository {
                 ),
             ],
           );
+          if (exercise.note case final note?) {
+            await setExerciseNote(
+              workoutId: workoutId,
+              exercise: exercise.exercise,
+              note: note,
+            );
+          }
           if (exercise.customSets.isNotEmpty &&
               exercise.exercise.kind == ExerciseKind.strength) {
             final added = await workoutDetails(workoutId);
@@ -2909,6 +2948,71 @@ class GymRepository {
           );
       await _refreshExerciseWeight(logId);
     });
+  }
+
+  /// Sets the fixed note of [exercise] in [workoutId]. Blank clears it.
+  Future<void> setExerciseNote({
+    required int workoutId,
+    required Exercise exercise,
+    required String? note,
+  }) async {
+    final clean = note?.trim();
+    await (_db.update(_db.workoutExercises)..where(
+          (row) =>
+              row.workoutId.equals(workoutId) &
+              row.exercise.equalsValue(exercise),
+        ))
+        .write(
+          WorkoutExercisesCompanion(
+            note: Value(clean == null || clean.isEmpty ? null : clean),
+          ),
+        );
+  }
+
+  /// Sets the note of the session of [routineId] on [day], or of one
+  /// [exercise] in it. Blank removes it.
+  Future<void> setSessionNote({
+    required int routineId,
+    required DateTime day,
+    Exercise? exercise,
+    required String note,
+  }) async {
+    final iso = formatIsoDate(day);
+    final key = exercise?.storageKey ?? '';
+    final clean = note.trim();
+    if (clean.isEmpty) {
+      await (_db.delete(_db.sessionNotes)..where(
+            (row) =>
+                row.routineId.equals(routineId) &
+                row.day.equals(iso) &
+                row.exercise.equals(key),
+          ))
+          .go();
+      return;
+    }
+    await _db
+        .into(_db.sessionNotes)
+        .insertOnConflictUpdate(
+          SessionNotesCompanion.insert(
+            routineId: routineId,
+            day: iso,
+            exercise: Value(key),
+            body: clean,
+          ),
+        );
+  }
+
+  /// Notes of the session of [routineId] on [day], keyed by exercise
+  /// storage key, with the empty key for the whole session.
+  Future<Map<String, String>> sessionNotes(int routineId, DateTime day) async {
+    final rows =
+        await (_db.select(_db.sessionNotes)..where(
+              (row) =>
+                  row.routineId.equals(routineId) &
+                  row.day.equals(formatIsoDate(day)),
+            ))
+            .get();
+    return {for (final row in rows) row.exercise: row.body};
   }
 
   /// Stamps the end of the session on [loggedOn], if there is one.

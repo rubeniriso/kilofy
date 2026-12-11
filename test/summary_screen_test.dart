@@ -61,6 +61,13 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('autopilot-toggle')));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(
+      find.byKey(const Key('plate-view'), skipOffstage: false),
+      findsOneWidget,
+    );
+    expect(find.text('Last time · 3 Dec', skipOffstage: false), findsOneWidget);
+    expect(find.text('55 kg × 3, 3', skipOffstage: false), findsOneWidget);
 
     await tester.tap(find.text('Next'));
     await tester.pump();
@@ -86,6 +93,14 @@ void main() {
     expect(find.text('550 kg'), findsOneWidget);
     expect(find.text('1 new record'), findsOneWidget);
     expect(find.text('+4 reps'), findsOneWidget);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('session-note')),
+      'Felt strong',
+    );
+    await tester.pumpAndSettle();
+    final notes = await GymRepository(database).sessionNotes(1, thursday);
+    expect(notes[''], 'Felt strong');
 
     await tester.tap(find.byKey(const Key('summary-done')));
     await tester.pumpAndSettle();

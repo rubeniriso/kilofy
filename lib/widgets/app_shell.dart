@@ -265,6 +265,9 @@ String _title(AppStrings s, String location) {
   if (location.contains('/progress')) {
     return s.text('Progress');
   }
+  if (location.endsWith('/history')) {
+    return s.text('History');
+  }
   if (location == '/summary') {
     return s.text('Summary');
   }

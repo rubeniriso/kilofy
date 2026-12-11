@@ -10,6 +10,7 @@ import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/l10n/stats_strings.dart';
 import 'package:gym_app/providers.dart';
 import 'package:gym_app/widgets/database_view.dart';
+import 'package:gym_app/widgets/exercise_aids.dart';
 import 'package:gym_app/widgets/record_badge.dart';
 
 final allRecordsProvider = FutureProvider<List<ExerciseRecordCard>>((
@@ -140,10 +141,13 @@ class _RecordCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: Text(
-                  s.exerciseName(card.exercise),
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
+                child: InkWell(
+                  onTap: () => openExerciseHistory(context, card.exercise),
+                  child: Text(
+                    s.exerciseName(card.exercise),
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ),

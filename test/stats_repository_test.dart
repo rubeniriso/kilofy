@@ -51,6 +51,10 @@ void main() {
     await first.customStatement(
       'ALTER TABLE set_logs DROP COLUMN completed_at',
     );
+    await first.customStatement(
+      'ALTER TABLE workout_exercises DROP COLUMN note',
+    );
+    await first.customStatement('DROP TABLE session_notes');
     await first.customStatement('PRAGMA user_version = 17');
     await first.close();
 
@@ -64,6 +68,10 @@ void main() {
       containsAll(['started_at', 'finished_at']),
     );
     expect(await GymRepository(second).listRoutines(), hasLength(1));
+    final notes = await second
+        .customSelect('PRAGMA table_info(session_notes)')
+        .get();
+    expect(notes, isNotEmpty);
   });
 
   test('sets keep their time and the session its start and end', () async {

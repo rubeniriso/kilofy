@@ -63,8 +63,11 @@ class TemplateHistory {
     this.scheduleAdjustments = const [],
     this.dayPicks = const [],
     this.nextAdjustments = const [],
+    this.notes = const [],
   });
 
+  /// Session notes, and notes on one exercise in a session.
+  final List<TemplateNote> notes;
   final List<TemplateSession> sessions;
   final List<TemplateScheduleAdjustment> scheduleAdjustments;
   final List<TemplateDayPick> dayPicks;
@@ -74,7 +77,17 @@ class TemplateHistory {
       sessions.isEmpty &&
       scheduleAdjustments.isEmpty &&
       dayPicks.isEmpty &&
-      nextAdjustments.isEmpty;
+      nextAdjustments.isEmpty &&
+      notes.isEmpty;
+}
+
+class TemplateNote {
+  const TemplateNote({required this.day, required this.body, this.exercise});
+
+  /// YYYY-MM-DD.
+  final String day;
+  final Exercise? exercise;
+  final String body;
 }
 
 class TemplateSession {
@@ -232,9 +245,13 @@ class TemplateExercise {
     this.increment,
     this.intervals = const [],
     this.customSets = const [],
+    this.note,
   });
 
   final Exercise exercise;
+
+  /// Fixed note of the exercise in its workout.
+  final String? note;
   final int sets;
   final int reps;
   final int? repsMax;
@@ -421,6 +438,7 @@ Map<String, Object?> _toMap(TemplateFile file) {
                 'sets': exercise.sets,
                 'reps': exercise.reps,
                 'repsMax': ?exercise.repsMax,
+                'note': ?exercise.note,
                 if (exercise.customSets.isNotEmpty)
                   'customSets': [
                     for (final set in exercise.customSets)
@@ -504,6 +522,14 @@ Map<String, Object?> _historyToMap(TemplateHistory history) {
           {'day': pick.day, 'rest': true}
         else
           {'day': pick.day, 'workout': pick.workoutName},
+    ],
+    'notes': [
+      for (final note in history.notes)
+        {
+          'day': note.day,
+          'exercise': ?note.exercise?.storageKey,
+          'body': note.body,
+        },
     ],
     'nextAdjustments': [
       for (final adjustment in history.nextAdjustments)
@@ -614,6 +640,17 @@ TemplateHistory _history(Map<String, Object?> map) {
             deltaReps: adjustment['deltaReps'] is int
                 ? adjustment['deltaReps']! as int
                 : 0,
+          ),
+    ],
+    notes: [
+      for (final note in _maps(map['notes']))
+        if (note['day'] is String && note['body'] is String)
+          TemplateNote(
+            day: note['day']! as String,
+            body: note['body']! as String,
+            exercise: note['exercise'] is String
+                ? Exercise.fromStorage(note['exercise']! as String)
+                : null,
           ),
     ],
   );
@@ -752,6 +789,7 @@ TemplateExercise _exercise(Map<String, Object?> exercise) {
     sets: exercise['sets'] is int ? exercise['sets']! as int : 1,
     reps: exercise['reps'] is int ? exercise['reps']! as int : 1,
     repsMax: exercise['repsMax'] is int ? exercise['repsMax']! as int : null,
+    note: exercise['note'] is String ? exercise['note']! as String : null,
     customSets: [
       if (customSets is List)
         for (final set in customSets)

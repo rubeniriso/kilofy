@@ -12,6 +12,7 @@ import 'package:gym_app/providers.dart';
 import 'package:gym_app/widgets/adjust_next_sheet.dart';
 import 'package:gym_app/screens/sprint_timer_screen.dart';
 import 'package:gym_app/widgets/duration_picker.dart';
+import 'package:gym_app/widgets/exercise_aids.dart';
 import 'package:gym_app/widgets/exercise_picker.dart';
 import 'package:gym_app/widgets/strength_set_row.dart';
 import 'package:gym_app/widgets/swap_workout.dart';
@@ -368,15 +369,11 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
                         padding: const EdgeInsets.only(bottom: 12),
                         child: _ExerciseLogCard(
                           title: s.exerciseName(_currentExercise(exercise)),
-                          caption:
-                              !_swapped.containsKey(exercise.exercise) &&
-                                  exercise.previousKg != null &&
-                                  exercise.previousReps != null
-                              ? s.lastTime(
-                                  exercise.previousKg!,
-                                  exercise.previousReps!,
-                                )
-                              : null,
+                          onTitle: () => openExerciseHistory(
+                            context,
+                            _currentExercise(exercise),
+                          ),
+                          caption: null,
                           complete: _complete(exercise),
                           onSwap:
                               exercise.exercise.kind == ExerciseKind.strength
@@ -537,6 +534,7 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
       askRpe: ref.read(advancedModeProvider).value ?? false,
       following: following.length,
       canDelete: true,
+      showPlates: _currentExercise(seed).equipment == Equipment.barbell,
     );
     if (!mounted || edited == null) {
       return;
@@ -749,6 +747,13 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
                 ),
             ],
           ),
+          ExerciseAids(
+            routineId: form.routineId,
+            workoutId: form.workoutId,
+            day: form.day,
+            exercise: _currentExercise(exercise),
+            targetReps: exercise.targetReps,
+          ),
         ];
       case ExerciseKind.jogging:
         return [
@@ -861,6 +866,7 @@ class _SetDraft {
 class _ExerciseLogCard extends StatelessWidget {
   const _ExerciseLogCard({
     required this.title,
+    this.onTitle,
     required this.caption,
     required this.complete,
     required this.onSwap,
@@ -872,6 +878,9 @@ class _ExerciseLogCard extends StatelessWidget {
   final Widget? dragHandle;
 
   final String title;
+
+  /// Opens the exercise history.
+  final VoidCallback? onTitle;
   final String? caption;
   final bool complete;
   final VoidCallback? onSwap;
@@ -899,7 +908,10 @@ class _ExerciseLogCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(title, style: theme.textTheme.titleMedium),
+                      InkWell(
+                        onTap: onTitle,
+                        child: Text(title, style: theme.textTheme.titleMedium),
+                      ),
                       if (caption != null)
                         Text(
                           caption!,

@@ -5,6 +5,7 @@ import 'package:gym_app/screens/backup_screen.dart';
 import 'package:gym_app/screens/session_summary_screen.dart';
 import 'package:gym_app/screens/create_template_screen.dart';
 import 'package:gym_app/screens/day_screen.dart';
+import 'package:gym_app/screens/exercise_history_screen.dart';
 import 'package:gym_app/screens/exercises_screen.dart';
 import 'package:gym_app/screens/home_screen.dart';
 import 'package:gym_app/screens/log_session_screen.dart';
@@ -82,6 +83,20 @@ GoRouter createRouter(ThemeModeController themeMode, LocaleController locale) {
             child: const ExercisesScreen(),
           );
         },
+        routes: [
+          GoRoute(
+            path: ':key/history',
+            builder: (context, state) {
+              return AppShell(
+                themeMode: themeMode,
+                locale: locale,
+                child: ExerciseHistoryScreen(
+                  exerciseKey: state.pathParameters['key']!,
+                ),
+              );
+            },
+          ),
+        ],
       ),
       GoRoute(
         path: '/routines',

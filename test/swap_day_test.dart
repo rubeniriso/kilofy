@@ -56,10 +56,7 @@ void main() {
     );
     day = await repository.loadDay(ids.routine, thursday);
     expect((day as TodayWorkout).workoutId, ids.pull);
-    final form = await repository.loadLogForm(
-      thursday,
-      routineId: ids.routine,
-    );
+    final form = await repository.loadLogForm(thursday, routineId: ids.routine);
     expect(form!.workoutId, ids.pull);
     expect(form.exercises.single.exercise, Exercise.deadlift);
 

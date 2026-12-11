@@ -4,6 +4,7 @@ import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/providers.dart';
 import 'package:gym_app/widgets/database_view.dart';
+import 'package:gym_app/widgets/exercise_aids.dart';
 import 'package:gym_app/widgets/exercise_creator.dart';
 
 class ExercisesScreen extends ConsumerStatefulWidget {
@@ -193,6 +194,8 @@ class _ExercisesScreenState extends ConsumerState<ExercisesScreen> {
       key: Key('exercise-${exercise.storageKey}'),
       title: Text(context.s.exerciseName(exercise)),
       subtitle: Text(context.s.exerciseDetail(exercise)),
+      trailing: const Icon(Icons.history),
+      onTap: () => openExerciseHistory(context, exercise),
     );
   }
 }
