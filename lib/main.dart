@@ -12,6 +12,7 @@ Future<void> main() async {
       weightUnit: preferences.weightUnit,
       restAlertSettings: preferences.restAlerts,
       backupSettings: preferences.backup,
+      healthSettings: preferences.health,
     ),
   );
 }
