@@ -72,7 +72,11 @@ class _RestAlertsBinderState extends ConsumerState<RestAlertsBinder> {
                     '${s.plannedSetOf(warmup: step.warmup, number: step.number, total: step.workCount)}',
           body: finished
               ? s.text('Done')
-              : strengthSetLabel(step.displayKg, step.displayReps),
+              : strengthSetLabel(
+                  step.displayKg,
+                  step.displayReps,
+                  unit: context.s.unit,
+                ),
         ),
       );
     }
@@ -84,7 +88,7 @@ class _RestAlertsBinderState extends ConsumerState<RestAlertsBinder> {
         endsAt: endsAt,
         upNext: upcoming == null
             ? null
-            : '${s.text('Up next')}: ${s.upNext(s.exerciseName(upcoming.exercise), upcoming.setIndex + 1, strengthSetLabel(upcoming.displayKg, upcoming.displayReps))}',
+            : '${s.text('Up next')}: ${s.upNext(s.exerciseName(upcoming.exercise), upcoming.setIndex + 1, strengthSetLabel(upcoming.displayKg, upcoming.displayReps, unit: context.s.unit))}',
       ),
     );
   }

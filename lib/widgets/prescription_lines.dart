@@ -21,6 +21,26 @@ class PrescriptionLines extends StatelessWidget {
         ],
       );
     }
+    final deloadFrom = exercise.deloadFromKg;
+    if (deloadFrom != null) {
+      final color = Theme.of(context).colorScheme.tertiary;
+      return Row(
+        key: Key('deload-line-${exercise.exercise.storageKey}'),
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(child: Text(s.prescription(exercise))),
+          const SizedBox(width: 6),
+          Icon(Icons.trending_down, size: 16, color: color),
+          const SizedBox(width: 2),
+          Flexible(
+            child: Text(
+              s.deloadFrom(deloadFrom),
+              style: TextStyle(color: color),
+            ),
+          ),
+        ],
+      );
+    }
     if (!exercise.adjusted) {
       return Text(s.prescription(exercise));
     }

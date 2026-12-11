@@ -184,6 +184,45 @@ class $RoutinesTable extends Routines with TableInfo<$RoutinesTable, Routine> {
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _deloadEnabledMeta = const VerificationMeta(
+    'deloadEnabled',
+  );
+  @override
+  late final GeneratedColumn<bool> deloadEnabled = GeneratedColumn<bool>(
+    'deload_enabled',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("deload_enabled" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  static const VerificationMeta _deloadAfterMeta = const VerificationMeta(
+    'deloadAfter',
+  );
+  @override
+  late final GeneratedColumn<int> deloadAfter = GeneratedColumn<int>(
+    'deload_after',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(3),
+  );
+  static const VerificationMeta _deloadPercentMeta = const VerificationMeta(
+    'deloadPercent',
+  );
+  @override
+  late final GeneratedColumn<double> deloadPercent = GeneratedColumn<double>(
+    'deload_percent',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(10),
+  );
   static const VerificationMeta _rpeTargetMeta = const VerificationMeta(
     'rpeTarget',
   );
@@ -249,6 +288,9 @@ class $RoutinesTable extends Routines with TableInfo<$RoutinesTable, Routine> {
     volumeTarget,
     volumeStep,
     volumeMaxReps,
+    deloadEnabled,
+    deloadAfter,
+    deloadPercent,
     rpeTarget,
     rpeAdjust,
     rpeKgPerPoint,
@@ -382,6 +424,33 @@ class $RoutinesTable extends Routines with TableInfo<$RoutinesTable, Routine> {
         ),
       );
     }
+    if (data.containsKey('deload_enabled')) {
+      context.handle(
+        _deloadEnabledMeta,
+        deloadEnabled.isAcceptableOrUnknown(
+          data['deload_enabled']!,
+          _deloadEnabledMeta,
+        ),
+      );
+    }
+    if (data.containsKey('deload_after')) {
+      context.handle(
+        _deloadAfterMeta,
+        deloadAfter.isAcceptableOrUnknown(
+          data['deload_after']!,
+          _deloadAfterMeta,
+        ),
+      );
+    }
+    if (data.containsKey('deload_percent')) {
+      context.handle(
+        _deloadPercentMeta,
+        deloadPercent.isAcceptableOrUnknown(
+          data['deload_percent']!,
+          _deloadPercentMeta,
+        ),
+      );
+    }
     if (data.containsKey('rpe_target')) {
       context.handle(
         _rpeTargetMeta,
@@ -481,6 +550,18 @@ class $RoutinesTable extends Routines with TableInfo<$RoutinesTable, Routine> {
         DriftSqlType.int,
         data['${effectivePrefix}volume_max_reps'],
       ),
+      deloadEnabled: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}deload_enabled'],
+      )!,
+      deloadAfter: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}deload_after'],
+      )!,
+      deloadPercent: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}deload_percent'],
+      )!,
       rpeTarget: attachedDatabase.typeMapping.read(
         DriftSqlType.double,
         data['${effectivePrefix}rpe_target'],
@@ -542,6 +623,11 @@ class Routine extends DataClass implements Insertable<Routine> {
   final int volumeStep;
   final int? volumeMaxReps;
 
+  /// Linear weight deloads. See `DeloadSettings`.
+  final bool deloadEnabled;
+  final int deloadAfter;
+  final double deloadPercent;
+
   /// RPE progression rules. See `RpeSettings`.
   final double rpeTarget;
   final String rpeAdjust;
@@ -563,6 +649,9 @@ class Routine extends DataClass implements Insertable<Routine> {
     required this.volumeTarget,
     required this.volumeStep,
     this.volumeMaxReps,
+    required this.deloadEnabled,
+    required this.deloadAfter,
+    required this.deloadPercent,
     required this.rpeTarget,
     required this.rpeAdjust,
     required this.rpeKgPerPoint,
@@ -590,6 +679,9 @@ class Routine extends DataClass implements Insertable<Routine> {
     if (!nullToAbsent || volumeMaxReps != null) {
       map['volume_max_reps'] = Variable<int>(volumeMaxReps);
     }
+    map['deload_enabled'] = Variable<bool>(deloadEnabled);
+    map['deload_after'] = Variable<int>(deloadAfter);
+    map['deload_percent'] = Variable<double>(deloadPercent);
     map['rpe_target'] = Variable<double>(rpeTarget);
     map['rpe_adjust'] = Variable<String>(rpeAdjust);
     map['rpe_kg_per_point'] = Variable<double>(rpeKgPerPoint);
@@ -618,6 +710,9 @@ class Routine extends DataClass implements Insertable<Routine> {
       volumeMaxReps: volumeMaxReps == null && nullToAbsent
           ? const Value.absent()
           : Value(volumeMaxReps),
+      deloadEnabled: Value(deloadEnabled),
+      deloadAfter: Value(deloadAfter),
+      deloadPercent: Value(deloadPercent),
       rpeTarget: Value(rpeTarget),
       rpeAdjust: Value(rpeAdjust),
       rpeKgPerPoint: Value(rpeKgPerPoint),
@@ -648,6 +743,9 @@ class Routine extends DataClass implements Insertable<Routine> {
       volumeTarget: serializer.fromJson<String>(json['volumeTarget']),
       volumeStep: serializer.fromJson<int>(json['volumeStep']),
       volumeMaxReps: serializer.fromJson<int?>(json['volumeMaxReps']),
+      deloadEnabled: serializer.fromJson<bool>(json['deloadEnabled']),
+      deloadAfter: serializer.fromJson<int>(json['deloadAfter']),
+      deloadPercent: serializer.fromJson<double>(json['deloadPercent']),
       rpeTarget: serializer.fromJson<double>(json['rpeTarget']),
       rpeAdjust: serializer.fromJson<String>(json['rpeAdjust']),
       rpeKgPerPoint: serializer.fromJson<double>(json['rpeKgPerPoint']),
@@ -673,6 +771,9 @@ class Routine extends DataClass implements Insertable<Routine> {
       'volumeTarget': serializer.toJson<String>(volumeTarget),
       'volumeStep': serializer.toJson<int>(volumeStep),
       'volumeMaxReps': serializer.toJson<int?>(volumeMaxReps),
+      'deloadEnabled': serializer.toJson<bool>(deloadEnabled),
+      'deloadAfter': serializer.toJson<int>(deloadAfter),
+      'deloadPercent': serializer.toJson<double>(deloadPercent),
       'rpeTarget': serializer.toJson<double>(rpeTarget),
       'rpeAdjust': serializer.toJson<String>(rpeAdjust),
       'rpeKgPerPoint': serializer.toJson<double>(rpeKgPerPoint),
@@ -696,6 +797,9 @@ class Routine extends DataClass implements Insertable<Routine> {
     String? volumeTarget,
     int? volumeStep,
     Value<int?> volumeMaxReps = const Value.absent(),
+    bool? deloadEnabled,
+    int? deloadAfter,
+    double? deloadPercent,
     double? rpeTarget,
     String? rpeAdjust,
     double? rpeKgPerPoint,
@@ -718,6 +822,9 @@ class Routine extends DataClass implements Insertable<Routine> {
     volumeMaxReps: volumeMaxReps.present
         ? volumeMaxReps.value
         : this.volumeMaxReps,
+    deloadEnabled: deloadEnabled ?? this.deloadEnabled,
+    deloadAfter: deloadAfter ?? this.deloadAfter,
+    deloadPercent: deloadPercent ?? this.deloadPercent,
     rpeTarget: rpeTarget ?? this.rpeTarget,
     rpeAdjust: rpeAdjust ?? this.rpeAdjust,
     rpeKgPerPoint: rpeKgPerPoint ?? this.rpeKgPerPoint,
@@ -760,6 +867,15 @@ class Routine extends DataClass implements Insertable<Routine> {
       volumeMaxReps: data.volumeMaxReps.present
           ? data.volumeMaxReps.value
           : this.volumeMaxReps,
+      deloadEnabled: data.deloadEnabled.present
+          ? data.deloadEnabled.value
+          : this.deloadEnabled,
+      deloadAfter: data.deloadAfter.present
+          ? data.deloadAfter.value
+          : this.deloadAfter,
+      deloadPercent: data.deloadPercent.present
+          ? data.deloadPercent.value
+          : this.deloadPercent,
       rpeTarget: data.rpeTarget.present ? data.rpeTarget.value : this.rpeTarget,
       rpeAdjust: data.rpeAdjust.present ? data.rpeAdjust.value : this.rpeAdjust,
       rpeKgPerPoint: data.rpeKgPerPoint.present
@@ -789,6 +905,9 @@ class Routine extends DataClass implements Insertable<Routine> {
           ..write('volumeTarget: $volumeTarget, ')
           ..write('volumeStep: $volumeStep, ')
           ..write('volumeMaxReps: $volumeMaxReps, ')
+          ..write('deloadEnabled: $deloadEnabled, ')
+          ..write('deloadAfter: $deloadAfter, ')
+          ..write('deloadPercent: $deloadPercent, ')
           ..write('rpeTarget: $rpeTarget, ')
           ..write('rpeAdjust: $rpeAdjust, ')
           ..write('rpeKgPerPoint: $rpeKgPerPoint, ')
@@ -798,7 +917,7 @@ class Routine extends DataClass implements Insertable<Routine> {
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     id,
     name,
     createdAt,
@@ -814,11 +933,14 @@ class Routine extends DataClass implements Insertable<Routine> {
     volumeTarget,
     volumeStep,
     volumeMaxReps,
+    deloadEnabled,
+    deloadAfter,
+    deloadPercent,
     rpeTarget,
     rpeAdjust,
     rpeKgPerPoint,
     rpeRepsPerPoint,
-  );
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -838,6 +960,9 @@ class Routine extends DataClass implements Insertable<Routine> {
           other.volumeTarget == this.volumeTarget &&
           other.volumeStep == this.volumeStep &&
           other.volumeMaxReps == this.volumeMaxReps &&
+          other.deloadEnabled == this.deloadEnabled &&
+          other.deloadAfter == this.deloadAfter &&
+          other.deloadPercent == this.deloadPercent &&
           other.rpeTarget == this.rpeTarget &&
           other.rpeAdjust == this.rpeAdjust &&
           other.rpeKgPerPoint == this.rpeKgPerPoint &&
@@ -860,6 +985,9 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
   final Value<String> volumeTarget;
   final Value<int> volumeStep;
   final Value<int?> volumeMaxReps;
+  final Value<bool> deloadEnabled;
+  final Value<int> deloadAfter;
+  final Value<double> deloadPercent;
   final Value<double> rpeTarget;
   final Value<String> rpeAdjust;
   final Value<double> rpeKgPerPoint;
@@ -880,6 +1008,9 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
     this.volumeTarget = const Value.absent(),
     this.volumeStep = const Value.absent(),
     this.volumeMaxReps = const Value.absent(),
+    this.deloadEnabled = const Value.absent(),
+    this.deloadAfter = const Value.absent(),
+    this.deloadPercent = const Value.absent(),
     this.rpeTarget = const Value.absent(),
     this.rpeAdjust = const Value.absent(),
     this.rpeKgPerPoint = const Value.absent(),
@@ -901,6 +1032,9 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
     this.volumeTarget = const Value.absent(),
     this.volumeStep = const Value.absent(),
     this.volumeMaxReps = const Value.absent(),
+    this.deloadEnabled = const Value.absent(),
+    this.deloadAfter = const Value.absent(),
+    this.deloadPercent = const Value.absent(),
     this.rpeTarget = const Value.absent(),
     this.rpeAdjust = const Value.absent(),
     this.rpeKgPerPoint = const Value.absent(),
@@ -922,6 +1056,9 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
     Expression<String>? volumeTarget,
     Expression<int>? volumeStep,
     Expression<int>? volumeMaxReps,
+    Expression<bool>? deloadEnabled,
+    Expression<int>? deloadAfter,
+    Expression<double>? deloadPercent,
     Expression<double>? rpeTarget,
     Expression<String>? rpeAdjust,
     Expression<double>? rpeKgPerPoint,
@@ -944,6 +1081,9 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
       if (volumeTarget != null) 'volume_target': volumeTarget,
       if (volumeStep != null) 'volume_step': volumeStep,
       if (volumeMaxReps != null) 'volume_max_reps': volumeMaxReps,
+      if (deloadEnabled != null) 'deload_enabled': deloadEnabled,
+      if (deloadAfter != null) 'deload_after': deloadAfter,
+      if (deloadPercent != null) 'deload_percent': deloadPercent,
       if (rpeTarget != null) 'rpe_target': rpeTarget,
       if (rpeAdjust != null) 'rpe_adjust': rpeAdjust,
       if (rpeKgPerPoint != null) 'rpe_kg_per_point': rpeKgPerPoint,
@@ -967,6 +1107,9 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
     Value<String>? volumeTarget,
     Value<int>? volumeStep,
     Value<int?>? volumeMaxReps,
+    Value<bool>? deloadEnabled,
+    Value<int>? deloadAfter,
+    Value<double>? deloadPercent,
     Value<double>? rpeTarget,
     Value<String>? rpeAdjust,
     Value<double>? rpeKgPerPoint,
@@ -988,6 +1131,9 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
       volumeTarget: volumeTarget ?? this.volumeTarget,
       volumeStep: volumeStep ?? this.volumeStep,
       volumeMaxReps: volumeMaxReps ?? this.volumeMaxReps,
+      deloadEnabled: deloadEnabled ?? this.deloadEnabled,
+      deloadAfter: deloadAfter ?? this.deloadAfter,
+      deloadPercent: deloadPercent ?? this.deloadPercent,
       rpeTarget: rpeTarget ?? this.rpeTarget,
       rpeAdjust: rpeAdjust ?? this.rpeAdjust,
       rpeKgPerPoint: rpeKgPerPoint ?? this.rpeKgPerPoint,
@@ -1043,6 +1189,15 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
     if (volumeMaxReps.present) {
       map['volume_max_reps'] = Variable<int>(volumeMaxReps.value);
     }
+    if (deloadEnabled.present) {
+      map['deload_enabled'] = Variable<bool>(deloadEnabled.value);
+    }
+    if (deloadAfter.present) {
+      map['deload_after'] = Variable<int>(deloadAfter.value);
+    }
+    if (deloadPercent.present) {
+      map['deload_percent'] = Variable<double>(deloadPercent.value);
+    }
     if (rpeTarget.present) {
       map['rpe_target'] = Variable<double>(rpeTarget.value);
     }
@@ -1076,6 +1231,9 @@ class RoutinesCompanion extends UpdateCompanion<Routine> {
           ..write('volumeTarget: $volumeTarget, ')
           ..write('volumeStep: $volumeStep, ')
           ..write('volumeMaxReps: $volumeMaxReps, ')
+          ..write('deloadEnabled: $deloadEnabled, ')
+          ..write('deloadAfter: $deloadAfter, ')
+          ..write('deloadPercent: $deloadPercent, ')
           ..write('rpeTarget: $rpeTarget, ')
           ..write('rpeAdjust: $rpeAdjust, ')
           ..write('rpeKgPerPoint: $rpeKgPerPoint, ')
@@ -1129,8 +1287,36 @@ class $AppSettingsTable extends AppSettings
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _barKgMeta = const VerificationMeta('barKg');
   @override
-  List<GeneratedColumn> get $columns => [id, currentRoutineId, advancedMode];
+  late final GeneratedColumn<double> barKg = GeneratedColumn<double>(
+    'bar_kg',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(20),
+  );
+  static const VerificationMeta _platesKgMeta = const VerificationMeta(
+    'platesKg',
+  );
+  @override
+  late final GeneratedColumn<String> platesKg = GeneratedColumn<String>(
+    'plates_kg',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('25,20,15,10,5,2.5,1.25'),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    currentRoutineId,
+    advancedMode,
+    barKg,
+    platesKg,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -1164,6 +1350,18 @@ class $AppSettingsTable extends AppSettings
         ),
       );
     }
+    if (data.containsKey('bar_kg')) {
+      context.handle(
+        _barKgMeta,
+        barKg.isAcceptableOrUnknown(data['bar_kg']!, _barKgMeta),
+      );
+    }
+    if (data.containsKey('plates_kg')) {
+      context.handle(
+        _platesKgMeta,
+        platesKg.isAcceptableOrUnknown(data['plates_kg']!, _platesKgMeta),
+      );
+    }
     return context;
   }
 
@@ -1185,6 +1383,14 @@ class $AppSettingsTable extends AppSettings
         DriftSqlType.bool,
         data['${effectivePrefix}advanced_mode'],
       )!,
+      barKg: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}bar_kg'],
+      )!,
+      platesKg: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}plates_kg'],
+      )!,
     );
   }
 
@@ -1200,10 +1406,18 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
 
   /// Shows advanced features such as RPE progression.
   final bool advancedMode;
+
+  /// Bar of the user's gym, in kilograms. Read by the plate calculator.
+  final double barKg;
+
+  /// Plates of the user's gym in kilograms, comma separated, heaviest first.
+  final String platesKg;
   const AppSetting({
     required this.id,
     this.currentRoutineId,
     required this.advancedMode,
+    required this.barKg,
+    required this.platesKg,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1213,6 +1427,8 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
       map['current_routine_id'] = Variable<int>(currentRoutineId);
     }
     map['advanced_mode'] = Variable<bool>(advancedMode);
+    map['bar_kg'] = Variable<double>(barKg);
+    map['plates_kg'] = Variable<String>(platesKg);
     return map;
   }
 
@@ -1223,6 +1439,8 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
           ? const Value.absent()
           : Value(currentRoutineId),
       advancedMode: Value(advancedMode),
+      barKg: Value(barKg),
+      platesKg: Value(platesKg),
     );
   }
 
@@ -1235,6 +1453,8 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
       id: serializer.fromJson<int>(json['id']),
       currentRoutineId: serializer.fromJson<int?>(json['currentRoutineId']),
       advancedMode: serializer.fromJson<bool>(json['advancedMode']),
+      barKg: serializer.fromJson<double>(json['barKg']),
+      platesKg: serializer.fromJson<String>(json['platesKg']),
     );
   }
   @override
@@ -1244,6 +1464,8 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
       'id': serializer.toJson<int>(id),
       'currentRoutineId': serializer.toJson<int?>(currentRoutineId),
       'advancedMode': serializer.toJson<bool>(advancedMode),
+      'barKg': serializer.toJson<double>(barKg),
+      'platesKg': serializer.toJson<String>(platesKg),
     };
   }
 
@@ -1251,12 +1473,16 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
     int? id,
     Value<int?> currentRoutineId = const Value.absent(),
     bool? advancedMode,
+    double? barKg,
+    String? platesKg,
   }) => AppSetting(
     id: id ?? this.id,
     currentRoutineId: currentRoutineId.present
         ? currentRoutineId.value
         : this.currentRoutineId,
     advancedMode: advancedMode ?? this.advancedMode,
+    barKg: barKg ?? this.barKg,
+    platesKg: platesKg ?? this.platesKg,
   );
   AppSetting copyWithCompanion(AppSettingsCompanion data) {
     return AppSetting(
@@ -1267,6 +1493,8 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
       advancedMode: data.advancedMode.present
           ? data.advancedMode.value
           : this.advancedMode,
+      barKg: data.barKg.present ? data.barKg.value : this.barKg,
+      platesKg: data.platesKg.present ? data.platesKg.value : this.platesKg,
     );
   }
 
@@ -1275,45 +1503,60 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
     return (StringBuffer('AppSetting(')
           ..write('id: $id, ')
           ..write('currentRoutineId: $currentRoutineId, ')
-          ..write('advancedMode: $advancedMode')
+          ..write('advancedMode: $advancedMode, ')
+          ..write('barKg: $barKg, ')
+          ..write('platesKg: $platesKg')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, currentRoutineId, advancedMode);
+  int get hashCode =>
+      Object.hash(id, currentRoutineId, advancedMode, barKg, platesKg);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is AppSetting &&
           other.id == this.id &&
           other.currentRoutineId == this.currentRoutineId &&
-          other.advancedMode == this.advancedMode);
+          other.advancedMode == this.advancedMode &&
+          other.barKg == this.barKg &&
+          other.platesKg == this.platesKg);
 }
 
 class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
   final Value<int> id;
   final Value<int?> currentRoutineId;
   final Value<bool> advancedMode;
+  final Value<double> barKg;
+  final Value<String> platesKg;
   const AppSettingsCompanion({
     this.id = const Value.absent(),
     this.currentRoutineId = const Value.absent(),
     this.advancedMode = const Value.absent(),
+    this.barKg = const Value.absent(),
+    this.platesKg = const Value.absent(),
   });
   AppSettingsCompanion.insert({
     this.id = const Value.absent(),
     this.currentRoutineId = const Value.absent(),
     this.advancedMode = const Value.absent(),
+    this.barKg = const Value.absent(),
+    this.platesKg = const Value.absent(),
   });
   static Insertable<AppSetting> custom({
     Expression<int>? id,
     Expression<int>? currentRoutineId,
     Expression<bool>? advancedMode,
+    Expression<double>? barKg,
+    Expression<String>? platesKg,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (currentRoutineId != null) 'current_routine_id': currentRoutineId,
       if (advancedMode != null) 'advanced_mode': advancedMode,
+      if (barKg != null) 'bar_kg': barKg,
+      if (platesKg != null) 'plates_kg': platesKg,
     });
   }
 
@@ -1321,11 +1564,15 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
     Value<int>? id,
     Value<int?>? currentRoutineId,
     Value<bool>? advancedMode,
+    Value<double>? barKg,
+    Value<String>? platesKg,
   }) {
     return AppSettingsCompanion(
       id: id ?? this.id,
       currentRoutineId: currentRoutineId ?? this.currentRoutineId,
       advancedMode: advancedMode ?? this.advancedMode,
+      barKg: barKg ?? this.barKg,
+      platesKg: platesKg ?? this.platesKg,
     );
   }
 
@@ -1341,6 +1588,12 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
     if (advancedMode.present) {
       map['advanced_mode'] = Variable<bool>(advancedMode.value);
     }
+    if (barKg.present) {
+      map['bar_kg'] = Variable<double>(barKg.value);
+    }
+    if (platesKg.present) {
+      map['plates_kg'] = Variable<String>(platesKg.value);
+    }
     return map;
   }
 
@@ -1349,7 +1602,9 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
     return (StringBuffer('AppSettingsCompanion(')
           ..write('id: $id, ')
           ..write('currentRoutineId: $currentRoutineId, ')
-          ..write('advancedMode: $advancedMode')
+          ..write('advancedMode: $advancedMode, ')
+          ..write('barKg: $barKg, ')
+          ..write('platesKg: $platesKg')
           ..write(')'))
         .toString();
   }
@@ -8027,6 +8282,9 @@ typedef $$RoutinesTableCreateCompanionBuilder = RoutinesCompanion Function({
   Value<String> volumeTarget,
   Value<int> volumeStep,
   Value<int?> volumeMaxReps,
+  Value<bool> deloadEnabled,
+  Value<int> deloadAfter,
+  Value<double> deloadPercent,
   Value<double> rpeTarget,
   Value<String> rpeAdjust,
   Value<double> rpeKgPerPoint,
@@ -8048,6 +8306,9 @@ typedef $$RoutinesTableUpdateCompanionBuilder = RoutinesCompanion Function({
   Value<String> volumeTarget,
   Value<int> volumeStep,
   Value<int?> volumeMaxReps,
+  Value<bool> deloadEnabled,
+  Value<int> deloadAfter,
+  Value<double> deloadPercent,
   Value<double> rpeTarget,
   Value<String> rpeAdjust,
   Value<double> rpeKgPerPoint,
@@ -8333,6 +8594,21 @@ class $$RoutinesTableFilterComposer
 
   ColumnFilters<int> get volumeMaxReps => $composableBuilder(
     column: $table.volumeMaxReps,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get deloadEnabled => $composableBuilder(
+    column: $table.deloadEnabled,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get deloadAfter => $composableBuilder(
+    column: $table.deloadAfter,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get deloadPercent => $composableBuilder(
+    column: $table.deloadPercent,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -8691,6 +8967,21 @@ class $$RoutinesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get deloadEnabled => $composableBuilder(
+    column: $table.deloadEnabled,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get deloadAfter => $composableBuilder(
+    column: $table.deloadAfter,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get deloadPercent => $composableBuilder(
+    column: $table.deloadPercent,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<double> get rpeTarget => $composableBuilder(
     column: $table.rpeTarget,
     builder: (column) => ColumnOrderings(column),
@@ -8783,6 +9074,21 @@ class $$RoutinesTableAnnotationComposer
 
   GeneratedColumn<int> get volumeMaxReps => $composableBuilder(
     column: $table.volumeMaxReps,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get deloadEnabled => $composableBuilder(
+    column: $table.deloadEnabled,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get deloadAfter => $composableBuilder(
+    column: $table.deloadAfter,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get deloadPercent => $composableBuilder(
+    column: $table.deloadPercent,
     builder: (column) => column,
   );
 
@@ -9108,6 +9414,9 @@ class $$RoutinesTableTableManager
                 Value<String> volumeTarget = const Value.absent(),
                 Value<int> volumeStep = const Value.absent(),
                 Value<int?> volumeMaxReps = const Value.absent(),
+                Value<bool> deloadEnabled = const Value.absent(),
+                Value<int> deloadAfter = const Value.absent(),
+                Value<double> deloadPercent = const Value.absent(),
                 Value<double> rpeTarget = const Value.absent(),
                 Value<String> rpeAdjust = const Value.absent(),
                 Value<double> rpeKgPerPoint = const Value.absent(),
@@ -9128,6 +9437,9 @@ class $$RoutinesTableTableManager
                 volumeTarget: volumeTarget,
                 volumeStep: volumeStep,
                 volumeMaxReps: volumeMaxReps,
+                deloadEnabled: deloadEnabled,
+                deloadAfter: deloadAfter,
+                deloadPercent: deloadPercent,
                 rpeTarget: rpeTarget,
                 rpeAdjust: rpeAdjust,
                 rpeKgPerPoint: rpeKgPerPoint,
@@ -9150,6 +9462,9 @@ class $$RoutinesTableTableManager
                 Value<String> volumeTarget = const Value.absent(),
                 Value<int> volumeStep = const Value.absent(),
                 Value<int?> volumeMaxReps = const Value.absent(),
+                Value<bool> deloadEnabled = const Value.absent(),
+                Value<int> deloadAfter = const Value.absent(),
+                Value<double> deloadPercent = const Value.absent(),
                 Value<double> rpeTarget = const Value.absent(),
                 Value<String> rpeAdjust = const Value.absent(),
                 Value<double> rpeKgPerPoint = const Value.absent(),
@@ -9170,6 +9485,9 @@ class $$RoutinesTableTableManager
                 volumeTarget: volumeTarget,
                 volumeStep: volumeStep,
                 volumeMaxReps: volumeMaxReps,
+                deloadEnabled: deloadEnabled,
+                deloadAfter: deloadAfter,
+                deloadPercent: deloadPercent,
                 rpeTarget: rpeTarget,
                 rpeAdjust: rpeAdjust,
                 rpeKgPerPoint: rpeKgPerPoint,
@@ -9451,12 +9769,16 @@ typedef $$AppSettingsTableCreateCompanionBuilder =
       Value<int> id,
       Value<int?> currentRoutineId,
       Value<bool> advancedMode,
+      Value<double> barKg,
+      Value<String> platesKg,
     });
 typedef $$AppSettingsTableUpdateCompanionBuilder =
     AppSettingsCompanion Function({
       Value<int> id,
       Value<int?> currentRoutineId,
       Value<bool> advancedMode,
+      Value<double> barKg,
+      Value<String> platesKg,
     });
 
 final class $$AppSettingsTableReferences
@@ -9497,6 +9819,16 @@ class $$AppSettingsTableFilterComposer
 
   ColumnFilters<bool> get advancedMode => $composableBuilder(
     column: $table.advancedMode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get barKg => $composableBuilder(
+    column: $table.barKg,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get platesKg => $composableBuilder(
+    column: $table.platesKg,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -9543,6 +9875,16 @@ class $$AppSettingsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<double> get barKg => $composableBuilder(
+    column: $table.barKg,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get platesKg => $composableBuilder(
+    column: $table.platesKg,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$RoutinesTableOrderingComposer get currentRoutineId {
     final $$RoutinesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -9583,6 +9925,12 @@ class $$AppSettingsTableAnnotationComposer
     column: $table.advancedMode,
     builder: (column) => column,
   );
+
+  GeneratedColumn<double> get barKg =>
+      $composableBuilder(column: $table.barKg, builder: (column) => column);
+
+  GeneratedColumn<String> get platesKg =>
+      $composableBuilder(column: $table.platesKg, builder: (column) => column);
 
   $$RoutinesTableAnnotationComposer get currentRoutineId {
     final $$RoutinesTableAnnotationComposer composer = $composerBuilder(
@@ -9639,20 +9987,28 @@ class $$AppSettingsTableTableManager
                 Value<int> id = const Value.absent(),
                 Value<int?> currentRoutineId = const Value.absent(),
                 Value<bool> advancedMode = const Value.absent(),
+                Value<double> barKg = const Value.absent(),
+                Value<String> platesKg = const Value.absent(),
               }) => AppSettingsCompanion(
                 id: id,
                 currentRoutineId: currentRoutineId,
                 advancedMode: advancedMode,
+                barKg: barKg,
+                platesKg: platesKg,
               ),
           createCompanionCallback:
               ({
                 Value<int> id = const Value.absent(),
                 Value<int?> currentRoutineId = const Value.absent(),
                 Value<bool> advancedMode = const Value.absent(),
+                Value<double> barKg = const Value.absent(),
+                Value<String> platesKg = const Value.absent(),
               }) => AppSettingsCompanion.insert(
                 id: id,
                 currentRoutineId: currentRoutineId,
                 advancedMode: advancedMode,
+                barKg: barKg,
+                platesKg: platesKg,
               ),
           withReferenceMapper: (p0) => p0
               .map(

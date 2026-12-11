@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:gym_app/data/stats_queries.dart';
 import 'package:gym_app/domain/dates.dart';
 import 'package:gym_app/domain/exercise.dart';
-import 'package:gym_app/domain/plates.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/l10n/train_strings.dart';
 import 'package:gym_app/providers.dart';
@@ -104,7 +103,7 @@ class ExerciseAids extends ConsumerWidget {
       children: [
         if (weight != null && exercise.equipment == Equipment.barbell) ...[
           const SizedBox(height: 12),
-          PlateView(load: loadBar(weight)),
+          GymPlateView(targetKg: weight),
         ],
         if (last != null) ...[
           const SizedBox(height: 10),

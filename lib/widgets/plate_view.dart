@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gym_app/domain/units.dart';
+import 'package:gym_app/providers.dart';
 import 'package:gym_app/domain/plates.dart';
-import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/l10n/train_strings.dart';
 
@@ -28,7 +30,7 @@ class PlateView extends StatelessWidget {
     final plates = load.perSide;
     final label = plates.isEmpty
         ? s.text('Empty bar')
-        : plates.map(formatKg).join(' · ');
+        : plates.map(s.weight).join(' · ');
     return Container(
       key: const Key('plate-view'),
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
@@ -112,7 +114,7 @@ class PlateView extends StatelessWidget {
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
-                      formatKg(plate),
+                      context.s.weight(plate),
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                   ),
@@ -142,4 +144,19 @@ class PlateView extends StatelessWidget {
       borderRadius: BorderRadius.circular(3),
     ),
   );
+}
+
+/// [PlateView] for [targetKg] with the bar and plates of the user's gym.
+class GymPlateView extends ConsumerWidget {
+  const GymPlateView({super.key, required this.targetKg});
+
+  final double targetKg;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final gym = ref.watch(gymSetupProvider).value ?? GymSetup.kilograms;
+    return PlateView(
+      load: loadBar(targetKg, barKg: gym.barKg, plates: gym.platesKg),
+    );
+  }
 }

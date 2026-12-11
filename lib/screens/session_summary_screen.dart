@@ -8,6 +8,7 @@ import 'package:gym_app/domain/stats.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/l10n/stats_strings.dart';
 import 'package:gym_app/providers.dart';
+import 'package:gym_app/widgets/deload_notice.dart';
 import 'package:gym_app/widgets/exercise_aids.dart';
 import 'package:gym_app/widgets/record_badge.dart';
 
@@ -78,7 +79,16 @@ class SessionSummaryScreen extends ConsumerWidget {
               data,
               extra:
                   extra ??
-                  SessionNoteField(routineId: data.routineId, day: data.day),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      DeloadNotices(routineId: data.routineId, day: data.day),
+                      SessionNoteField(
+                        routineId: data.routineId,
+                        day: data.day,
+                      ),
+                    ],
+                  ),
             ),
     );
   }

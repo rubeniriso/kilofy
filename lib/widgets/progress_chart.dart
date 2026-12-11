@@ -3,7 +3,6 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:gym_app/domain/models.dart';
-import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 
 class ProgressChart extends StatelessWidget {
@@ -26,6 +25,7 @@ class ProgressChart extends StatelessWidget {
           grid: theme.colorScheme.outlineVariant,
           label: theme.colorScheme.onSurfaceVariant,
           formatDay: context.s.chartDay,
+          formatWeight: context.s.weight,
         ),
       ),
     );
@@ -40,6 +40,7 @@ class _LineChartPainter extends CustomPainter {
     required this.grid,
     required this.label,
     required this.formatDay,
+    required this.formatWeight,
   });
 
   final List<ProgressPoint> points;
@@ -48,6 +49,7 @@ class _LineChartPainter extends CustomPainter {
   final Color grid;
   final Color label;
   final String Function(DateTime day) formatDay;
+  final String Function(double kg) formatWeight;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -139,7 +141,7 @@ class _LineChartPainter extends CustomPainter {
     if (unit == 'min') {
       return value.round().toString();
     }
-    return formatKg(value);
+    return formatWeight(value);
   }
 
   String _day(DateTime day) => formatDay(day);

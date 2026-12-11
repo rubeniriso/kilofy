@@ -6,6 +6,7 @@ import 'package:gym_app/data/gym_repository.dart';
 import 'package:gym_app/domain/dates.dart';
 import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/models.dart';
+import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/domain/routine_kind.dart';
 import 'package:gym_app/domain/schedule.dart';
 import 'package:gym_app/providers.dart';
@@ -207,6 +208,12 @@ void main() {
         name: 'StrongLifts',
         anchorMonday: anchor,
         startWeightsKg: _weights(),
+      );
+      // Three short squat sessions would deload. This test is about reading
+      // only the previous session, so deloads are off.
+      await repository.setDeloadSettings(
+        id,
+        const DeloadSettings(enabled: false),
       );
       final monday = (await repository.loadHome(anchor)).today as TodayWorkout;
       await repository.logSession(

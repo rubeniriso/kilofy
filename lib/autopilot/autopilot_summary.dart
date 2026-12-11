@@ -203,7 +203,11 @@ class _SetLine extends StatelessWidget {
                   ),
           ),
           Text(
-            strengthSetLabel(step.displayKg, step.displayReps),
+            strengthSetLabel(
+              step.displayKg,
+              step.displayReps,
+              unit: context.s.unit,
+            ),
             style: theme.textTheme.bodyMedium?.copyWith(
               fontWeight: status == StepStatus.current ? FontWeight.w600 : null,
               fontFeatures: const [FontFeature.tabularFigures()],

@@ -260,6 +260,7 @@ class RoutineDetails {
     this.progressionMode = ProgressionMode.linearWeight,
     this.volume = const VolumeSettings(),
     this.rpe = const RpeSettings(),
+    this.deload = const DeloadSettings(),
     required this.days,
     required this.workouts,
     required this.startWeightsKg,
@@ -290,6 +291,9 @@ class RoutineDetails {
 
   /// Used when [progressionMode] is RPE.
   final RpeSettings rpe;
+
+  /// Used when [progressionMode] is linear weight.
+  final DeloadSettings deload;
   final List<WeekdayRow> days;
   final List<WorkoutSummary> workouts;
   final Map<Exercise, double> startWeightsKg;
@@ -437,6 +441,7 @@ class PrescribedExercise {
     this.previousReps,
     this.plannedSets = const [],
     this.adjusted = false,
+    this.deloadFromKg,
     int? planReps,
   }) : planReps = planReps ?? reps;
 
@@ -453,6 +458,9 @@ class PrescribedExercise {
 
   /// A change set after a previous session moved today's values.
   final bool adjusted;
+
+  /// The stalled weight when progression deloads today. See `deloadWeight`.
+  final double? deloadFromKg;
 
   /// Reps written in the workout. Logs are keyed by these, so a 4-rep and an
   /// 8-rep stream of one lift stay apart even when progression adds reps.
@@ -539,6 +547,8 @@ class RoutineExerciseProgress {
     required this.title,
     required this.sessions,
     required this.latestLabel,
+    this.latestValue,
+    this.latestUnit,
     this.targetReps,
   });
 
@@ -547,6 +557,10 @@ class RoutineExerciseProgress {
   final int? targetReps;
   final int sessions;
   final String? latestLabel;
+
+  /// The figure behind [latestLabel], so screens can show it in lb.
+  final double? latestValue;
+  final String? latestUnit;
 }
 
 class ActivityDay {
@@ -810,4 +824,19 @@ class LogFormData {
   final String workoutName;
   final bool updating;
   final List<LogExerciseSeed> exercises;
+}
+
+/// A lift whose next session will be lighter after a stall.
+class DeloadNotice {
+  const DeloadNotice({
+    required this.workoutId,
+    required this.exercise,
+    required this.fromKg,
+    required this.toKg,
+  });
+
+  final int workoutId;
+  final Exercise exercise;
+  final double fromKg;
+  final double toKg;
 }

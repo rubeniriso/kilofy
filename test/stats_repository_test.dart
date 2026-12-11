@@ -55,6 +55,14 @@ void main() {
       'ALTER TABLE workout_exercises DROP COLUMN note',
     );
     await first.customStatement('DROP TABLE session_notes');
+    for (final column in ['deload_enabled', 'deload_after', 'deload_percent']) {
+      await first.customStatement('ALTER TABLE routines DROP COLUMN $column');
+    }
+    for (final column in ['bar_kg', 'plates_kg']) {
+      await first.customStatement(
+        'ALTER TABLE app_settings DROP COLUMN $column',
+      );
+    }
     await first.customStatement('PRAGMA user_version = 17');
     await first.close();
 

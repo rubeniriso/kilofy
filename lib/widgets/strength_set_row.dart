@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/l10n/app_strings.dart';
-import 'package:gym_app/domain/plates.dart';
+import 'package:gym_app/domain/units.dart';
 import 'package:gym_app/widgets/plate_view.dart';
 import 'package:gym_app/widgets/record_badge.dart';
 import 'package:gym_app/theme.dart';
@@ -242,7 +242,7 @@ class SetPill extends StatelessWidget {
       _ => (null, placeholder ? scheme.onSurfaceVariant : scheme.onSurface),
     };
     final s = context.s;
-    final label = strengthSetLabel(kg, reps);
+    final label = strengthSetLabel(kg, reps, unit: context.s.unit);
     return Semantics(
       button: true,
       checked: done,
@@ -313,7 +313,7 @@ class SetPill extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        formatKg(kg),
+                        context.s.weight(kg),
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: foreground.withValues(alpha: 0.85),
                         ),
@@ -372,7 +372,6 @@ Future<EditedSet?> editStrengthSet(
 }
 
 /// Kilograms the − and + buttons of the weight move.
-const _weightStep = 2.5;
 
 class _EditSetSheet extends StatefulWidget {
   const _EditSetSheet({
@@ -409,13 +408,15 @@ class _EditSetSheetState extends State<_EditSetSheet> {
   late final TextEditingController _weight;
   late final TextEditingController _reps;
   late final TextEditingController _rpe;
+  late final WeightUnit _unit;
   String? _error;
   var _applyToFollowing = false;
 
   @override
   void initState() {
     super.initState();
-    _weight = TextEditingController(text: formatKg(widget.weightKg));
+    _unit = AppStringsScope.read(context).unit;
+    _weight = TextEditingController(text: formatWeight(widget.weightKg, _unit));
     _reps = TextEditingController(text: '${widget.reps}');
     _rpe = TextEditingController(
       text: widget.rpe == null ? '' : formatKg(widget.rpe!),
@@ -431,10 +432,10 @@ class _EditSetSheetState extends State<_EditSetSheet> {
   }
 
   void _stepWeight(int sign) {
-    final now = tryParseKg(_weight.text) ?? widget.weightKg;
-    final next = now + sign * _weightStep;
+    final now = parseWeight(_weight.text, _unit) ?? widget.weightKg;
+    final next = now + sign * defaultIncrementKg(_unit);
     setState(() {
-      _weight.text = formatKg(next < 0 ? 0 : next);
+      _weight.text = formatWeight(next < 0 ? 0 : next, _unit);
       _error = null;
     });
   }
@@ -449,7 +450,7 @@ class _EditSetSheetState extends State<_EditSetSheet> {
   }
 
   void _submit() {
-    final weight = tryParseKg(_weight.text);
+    final weight = parseWeight(_weight.text, _unit);
     final reps = int.tryParse(_reps.text.trim());
     if (weight == null) {
       setState(() => _error = 'Enter a weight.');
@@ -567,7 +568,7 @@ class _EditSetSheetState extends State<_EditSetSheet> {
                     textAlign: TextAlign.center,
                     style: bigNumber,
                     decoration: InputDecoration(
-                      labelText: s.text('Weight (kg)'),
+                      labelText: s.weightFieldLabel,
                       errorText: _error == null ? null : s.text(_error!),
                       border: const OutlineInputBorder(),
                     ),
@@ -642,12 +643,12 @@ class _EditSetSheetState extends State<_EditSetSheet> {
               ValueListenableBuilder(
                 valueListenable: _weight,
                 builder: (context, value, _) {
-                  final kg = tryParseKg(value.text);
+                  final kg = parseWeight(value.text, _unit);
                   return kg == null
                       ? const SizedBox.shrink()
                       : Padding(
                           padding: const EdgeInsets.only(bottom: 12),
-                          child: PlateView(load: loadBar(kg)),
+                          child: GymPlateView(targetKg: kg),
                         );
                 },
               ),
@@ -663,6 +664,12 @@ class _EditSetSheetState extends State<_EditSetSheet> {
   }
 }
 
-String strengthSetLabel(double weightKg, int reps, {int? repsMax}) {
-  return '${formatKg(weightKg)} kg × ${repsLabel(reps, repsMax)}';
+String strengthSetLabel(
+  double weightKg,
+  int reps, {
+  int? repsMax,
+  WeightUnit unit = WeightUnit.kg,
+}) {
+  return '${formatWeight(weightKg, unit)} ${unit.label} × '
+      '${repsLabel(reps, repsMax)}';
 }

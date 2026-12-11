@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:gym_app/domain/models.dart';
-import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 
 /// Edits one planned set: weight, reps or a rep range, and whether it is a
@@ -35,7 +34,9 @@ class _PlannedSetDialogState extends State<_PlannedSetDialog> {
     super.initState();
     final set = widget.set;
     _weight = TextEditingController(
-      text: set.weightKg == null ? '' : formatKg(set.weightKg!),
+      text: set.weightKg == null
+          ? ''
+          : AppStringsScope.read(context).weight(set.weightKg!),
     );
     _reps = TextEditingController(text: '${set.reps}');
     _range = set.isRange;
@@ -52,7 +53,7 @@ class _PlannedSetDialogState extends State<_PlannedSetDialog> {
   }
 
   void _submit() {
-    final weight = tryParseKg(_weight.text);
+    final weight = context.s.parseWeightText(_weight.text);
     final reps = int.tryParse(_reps.text.trim());
     final repsMax = int.tryParse(_repsMax.text.trim());
     if (weight == null) {
@@ -93,7 +94,7 @@ class _PlannedSetDialogState extends State<_PlannedSetDialog> {
               controller: _weight,
               autofocus: true,
               decoration: InputDecoration(
-                labelText: s.text('Weight (kg)'),
+                labelText: s.weightFieldLabel,
                 border: const OutlineInputBorder(),
               ),
               keyboardType: const TextInputType.numberWithOptions(

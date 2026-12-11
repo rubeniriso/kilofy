@@ -9,6 +9,7 @@ Future<void> main() async {
     GymApp(
       themeMode: preferences.themeMode,
       locale: preferences.locale,
+      weightUnit: preferences.weightUnit,
       restAlertSettings: preferences.restAlerts,
       backupSettings: preferences.backup,
     ),

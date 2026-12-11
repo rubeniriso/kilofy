@@ -8,6 +8,7 @@ import 'package:gym_app/domain/routine_kind.dart';
 import 'package:gym_app/domain/schedule.dart';
 import 'package:gym_app/domain/skipped.dart';
 import 'package:gym_app/domain/template_file.dart';
+import 'package:gym_app/domain/units.dart';
 
 class GymRepository {
   GymRepository(this._db);
@@ -119,8 +120,10 @@ class GymRepository {
     ProgressionMode progressionMode = ProgressionMode.linearWeight,
     VolumeSettings volume = const VolumeSettings(),
     RpeSettings rpe = const RpeSettings(),
+    DeloadSettings deload = const DeloadSettings(),
   }) {
     final cleanName = _requireName(name);
+    _checkDeload(deload);
     final String? anchor;
     if (restSeconds < 0) {
       throw ArgumentError('Enter the rest.');
@@ -159,6 +162,9 @@ class GymRepository {
               rpeAdjust: Value(rpe.adjust.storageKey),
               rpeKgPerPoint: Value(rpe.kgPerPoint),
               rpeRepsPerPoint: Value(rpe.repsPerPoint),
+              deloadEnabled: Value(deload.enabled),
+              deloadAfter: Value(deload.after),
+              deloadPercent: Value(deload.percent),
             ),
           );
       if (!pattern) {
@@ -412,6 +418,7 @@ class GymRepository {
       progressionMode: ProgressionMode.fromStorage(routine.progressionMode),
       volume: _volumeOf(routine),
       rpe: _rpeOf(routine),
+      deload: _deloadOf(routine),
       days: [
         if (!pattern)
           for (final day in days)
@@ -1680,6 +1687,178 @@ class GymRepository {
   }
 
   /// Rules of RPE progression for this routine.
+  Future<void> setDeloadSettings(int id, DeloadSettings settings) async {
+    _checkDeload(settings);
+    final updated =
+        await (_db.update(
+          _db.routines,
+        )..where((row) => row.id.equals(id))).write(
+          RoutinesCompanion(
+            deloadEnabled: Value(settings.enabled),
+            deloadAfter: Value(settings.after),
+            deloadPercent: Value(settings.percent),
+          ),
+        );
+    if (updated == 0) {
+      throw ArgumentError('That routine is gone.');
+    }
+  }
+
+  /// Lifts that will deload the next time the workout logged on [day] is
+  /// done, because of how that session went. Empty when none will.
+  Future<List<DeloadNotice>> upcomingDeloads(
+    int routineId,
+    DateTime day,
+  ) async {
+    final session = await _sessionOn(routineId, formatIsoDate(day));
+    if (session == null) {
+      return const [];
+    }
+    final routine = await routineDetails(routineId);
+    if (routine.progressionMode != ProgressionMode.linearWeight ||
+        !routine.deload.enabled) {
+      return const [];
+    }
+    final next = await _workoutToday(
+      routine: routine,
+      workoutId: session.workoutId,
+      day: dateOnly(day).add(const Duration(days: 1)),
+    );
+    return [
+      for (final exercise in next.exercises)
+        if (exercise.deloadFromKg != null && exercise.weightKg != null)
+          DeloadNotice(
+            workoutId: session.workoutId,
+            exercise: exercise.exercise,
+            fromKg: exercise.deloadFromKg!,
+            toKg: exercise.weightKg!,
+          ),
+    ];
+  }
+
+  /// "Keep": the next session of that workout stays at the stalled weight.
+  Future<void> keepDeloadWeight({
+    required int routineId,
+    required DeloadNotice notice,
+    required DateTime afterDay,
+  }) {
+    return addNextAdjustment(
+      routineId: routineId,
+      workoutId: notice.workoutId,
+      exercise: notice.exercise,
+      afterDay: afterDay,
+      change: NextChange(deltaKg: notice.fromKg - notice.toKg),
+    );
+  }
+
+  /// Strength lifts of a routine with their own increment, or null where
+  /// they use the routine default. In workout order, each lift once.
+  Future<List<({Exercise exercise, WeightIncrement? increment})>>
+  exerciseIncrements(int routineId) async {
+    final rows = await _db
+        .customSelect(
+          '''
+          SELECT we.exercise AS exercise, we.increment_amount AS amount,
+                 we.increment_unit AS unit
+          FROM workout_exercises we
+          INNER JOIN workouts w ON w.id = we.workout_id
+          WHERE w.routine_id = ?
+          ORDER BY w.position, w.id, we.position
+          ''',
+          variables: [Variable.withInt(routineId)],
+        )
+        .get();
+    final seen = <Exercise>{};
+    final result = <({Exercise exercise, WeightIncrement? increment})>[];
+    for (final row in rows) {
+      final exercise = Exercise.fromStorage(row.read<String>('exercise'));
+      if (exercise.kind != ExerciseKind.strength || !seen.add(exercise)) {
+        continue;
+      }
+      final amount = row.readNullable<double>('amount');
+      result.add((
+        exercise: exercise,
+        increment: amount == null
+            ? null
+            : WeightIncrement(
+                unit: IncrementUnit.fromStorage(
+                  row.readNullable<String>('unit'),
+                ),
+                amount: amount,
+              ),
+      ));
+    }
+    return result;
+  }
+
+  /// Sets the increment of one lift in every workout of a routine. Null
+  /// goes back to the routine default.
+  Future<void> setExerciseIncrement({
+    required int routineId,
+    required Exercise exercise,
+    WeightIncrement? increment,
+  }) async {
+    final step = increment == null ? null : _requireIncrement(increment);
+    await _db.customUpdate(
+      '''
+      UPDATE workout_exercises
+      SET increment_amount = ?, increment_unit = ?
+      WHERE exercise = ?
+        AND workout_id IN (SELECT id FROM workouts WHERE routine_id = ?)
+      ''',
+      variables: [
+        step == null ? const Variable(null) : Variable.withReal(step.amount),
+        step == null
+            ? const Variable(null)
+            : Variable.withString(step.unit.storageKey),
+        Variable.withString(exercise.storageKey),
+        Variable.withInt(routineId),
+      ],
+      updates: {_db.workoutExercises},
+    );
+  }
+
+  /// After a unit change, routines still on the old default increment
+  /// (2.5 kg or 5 lb) move to the new one.
+  Future<void> switchDefaultIncrements(WeightUnit from, WeightUnit to) async {
+    final old = defaultIncrementKg(from);
+    await _db.customUpdate(
+      '''
+      UPDATE routines SET increment_amount = ?
+      WHERE increment_unit = 'kg' AND ABS(increment_amount - ?) < 0.001
+      ''',
+      variables: [
+        Variable.withReal(defaultIncrementKg(to)),
+        Variable.withReal(old),
+      ],
+      updates: {_db.routines},
+    );
+  }
+
+  /// Bar and plates of the user's gym.
+  Future<GymSetup> gymSetup() async {
+    final row = await (_db.select(
+      _db.appSettings,
+    )..where((row) => row.id.equals(1))).getSingle();
+    return GymSetup(barKg: row.barKg, platesKg: parsePlates(row.platesKg));
+  }
+
+  Future<void> setGymSetup(GymSetup setup) async {
+    if (setup.barKg.isNaN || setup.barKg < 0) {
+      throw ArgumentError('Enter the bar weight.');
+    }
+    final plates = [
+      for (final plate in setup.platesKg)
+        if (plate > 0 && !plate.isNaN) plate,
+    ]..sort((a, b) => b.compareTo(a));
+    await (_db.update(_db.appSettings)..where((row) => row.id.equals(1))).write(
+      AppSettingsCompanion(
+        barKg: Value(setup.barKg),
+        platesKg: Value(encodePlates(plates)),
+      ),
+    );
+  }
+
   Future<void> setRpeSettings(int id, RpeSettings settings) async {
     if (settings.target.isNaN || settings.target < 1 || settings.target > 10) {
       throw ArgumentError('Enter an RPE from 1 to 10.');
@@ -2084,6 +2263,7 @@ class GymRepository {
         progressionMode: details.progressionMode,
         volume: details.volume,
         rpe: details.rpe,
+        deload: details.deload,
         anchorMonday: details.anchorMonday == null
             ? null
             : formatIsoDate(details.anchorMonday!),
@@ -2401,6 +2581,7 @@ class GymRepository {
         progressionMode: file.progressionMode,
         volume: file.volume,
         rpe: file.rpe,
+        deload: file.deload,
         anchorMonday: file.anchorMonday == null
             ? null
             : parseIsoDate(file.anchorMonday!),
@@ -2578,6 +2759,8 @@ class GymRepository {
           latestLabel: latest == null
               ? null
               : _formatProgress(latest.value, series!.unit),
+          latestValue: latest?.value,
+          latestUnit: series?.unit,
         ),
       );
     }
@@ -2741,6 +2924,17 @@ class GymRepository {
             beforeIso: formatIsoDate(day),
             targetReps: matchReps,
           );
+    final deload = _deloadOf(routine);
+    final linear = strategy is LinearWeightProgression;
+    final recent = linear && deload.enabled && last != null && deload.after > 1
+        ? await _recentLogs(
+            routineId: routineId,
+            exercise: exercise,
+            beforeIso: formatIsoDate(day),
+            targetReps: matchReps,
+            limit: deload.after,
+          )
+        : <PreviousPerformance>[?last];
     return strategy.next(
       ProgressionInput(
         plannedSets: sets,
@@ -2750,6 +2944,8 @@ class GymRepository {
         increment: step,
         volume: volume ?? _volumeOf(routine),
         rpe: _rpeOf(routine),
+        recent: recent,
+        deload: deload,
       ),
     );
   }
@@ -3973,6 +4169,7 @@ class GymRepository {
           repsMax: exercise.repsMax,
           planReps: exercise.reps,
           adjusted: adjusted,
+          deloadFromKg: adjusted ? null : suggested?.deloadFromKg,
           previousKg: previous?.weightKg,
           previousReps: previous?.totalReps,
           weightKg: next?.weightKg,
@@ -4212,6 +4409,25 @@ class GymRepository {
     required String beforeIso,
     int? targetReps,
   }) async {
+    final logs = await _recentLogs(
+      routineId: routineId,
+      exercise: exercise,
+      beforeIso: beforeIso,
+      targetReps: targetReps,
+      limit: 1,
+    );
+    return logs.isEmpty ? null : logs.first;
+  }
+
+  /// Up to [limit] logged sessions of one lift before [beforeIso], newest
+  /// first. Sessions with only warm-ups are left out.
+  Future<List<PreviousPerformance>> _recentLogs({
+    required int routineId,
+    required Exercise exercise,
+    required String beforeIso,
+    int? targetReps,
+    required int limit,
+  }) async {
     final rows = await _db
         .customSelect(
           '''
@@ -4226,34 +4442,38 @@ class GymRepository {
           GROUP BY el.id
           HAVING COUNT(sl.id) = 0 OR SUM(sl.is_warmup = 0) > 0
           ORDER BY s.logged_on DESC, s.id DESC
-          LIMIT 1
+          LIMIT ?
           ''',
           variables: [
             Variable.withInt(routineId),
             Variable.withString(exercise.storageKey),
             Variable.withString(beforeIso),
             if (targetReps != null) Variable.withInt(targetReps),
+            Variable.withInt(limit),
           ],
         )
         .get();
-    if (rows.isEmpty) {
-      return null;
+    final logs = <PreviousPerformance>[];
+    for (final row in rows) {
+      final logId = _asInt(row.data['id']);
+      final sets =
+          await (_db.select(_db.setLogs)
+                ..where(
+                  (row) =>
+                      row.exerciseLogId.equals(logId) &
+                      row.isWarmup.equals(false),
+                )
+                ..orderBy([(row) => OrderingTerm.asc(row.setIndex)]))
+              .get();
+      logs.add(
+        PreviousPerformance(
+          weightKg: _asDouble(row.data['weight_kg']),
+          reps: [for (final set in sets) set.reps],
+          rpe: [for (final set in sets) set.rpe],
+        ),
+      );
     }
-    final logId = _asInt(rows.first.data['id']);
-    final sets =
-        await (_db.select(_db.setLogs)
-              ..where(
-                (row) =>
-                    row.exerciseLogId.equals(logId) &
-                    row.isWarmup.equals(false),
-              )
-              ..orderBy([(row) => OrderingTerm.asc(row.setIndex)]))
-            .get();
-    return PreviousPerformance(
-      weightKg: _asDouble(rows.first.data['weight_kg']),
-      reps: [for (final set in sets) set.reps],
-      rpe: [for (final set in sets) set.rpe],
-    );
+    return logs;
   }
 
   Future<double?> _startWeight(int routineId, Exercise exercise) async {
@@ -4735,6 +4955,25 @@ double _requireWeight(double? weightKg) {
     throw ArgumentError('Enter a weight.');
   }
   return roundKg(weightKg);
+}
+
+DeloadSettings _deloadOf(Routine routine) {
+  return DeloadSettings(
+    enabled: routine.deloadEnabled,
+    after: routine.deloadAfter,
+    percent: routine.deloadPercent,
+  );
+}
+
+void _checkDeload(DeloadSettings settings) {
+  if (settings.after < 1 || settings.after > 20) {
+    throw ArgumentError('Enter how many failed sessions.');
+  }
+  if (settings.percent.isNaN ||
+      settings.percent <= 0 ||
+      settings.percent >= 100) {
+    throw ArgumentError('Enter a percent.');
+  }
 }
 
 RpeSettings _rpeOf(Routine routine) {

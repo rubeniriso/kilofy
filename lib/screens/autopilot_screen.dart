@@ -604,6 +604,7 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
                         step.displayKg,
                         step.displayReps,
                         repsMax: step.edited ? null : step.placeholderRepsMax,
+                        unit: context.s.unit,
                       ),
                       textAlign: TextAlign.center,
                       style: theme.textTheme.displaySmall?.copyWith(
@@ -721,7 +722,11 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
       StrengthSetRow(
         exerciseKey: step.exercise.storageKey,
         setIndex: step.setIndex,
-        label: strengthSetLabel(step.displayKg, step.displayReps),
+        label: strengthSetLabel(
+          step.displayKg,
+          step.displayReps,
+          unit: context.s.unit,
+        ),
         placeholder: !step.edited && !step.done,
         done: step.done,
         record: step.done && _isRecord(ref.read(autopilotProvider)!, step),
@@ -861,12 +866,17 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
       StrengthSetRow(
         exerciseKey: confirming.exercise.storageKey,
         setIndex: confirming.setIndex,
-        label: strengthSetLabel(confirming.displayKg, confirming.displayReps),
+        label: strengthSetLabel(
+          confirming.displayKg,
+          confirming.displayReps,
+          unit: context.s.unit,
+        ),
         placeholder: !confirming.edited && !confirming.done,
         suggested: confirming.overridden
             ? strengthSetLabel(
                 confirming.placeholderKg,
                 confirming.placeholderReps,
+                unit: context.s.unit,
               )
             : null,
         done: confirming.done,
@@ -986,7 +996,11 @@ class _UpNextCard extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      strengthSetLabel(next.displayKg, next.displayReps),
+                      strengthSetLabel(
+                        next.displayKg,
+                        next.displayReps,
+                        unit: context.s.unit,
+                      ),
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w600,
                         fontFeatures: const [FontFeature.tabularFigures()],

@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gym_app/data/stats_queries.dart';
 import 'package:gym_app/domain/dates.dart';
 import 'package:gym_app/domain/exercise.dart';
-import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/domain/records.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/l10n/train_strings.dart';
@@ -144,7 +143,7 @@ class _ExerciseHistoryScreenState extends ConsumerState<ExerciseHistoryScreen> {
                   s.text('Est. 1RM'),
                   records.estimatedMax == null
                       ? '–'
-                      : '${records.estimatedMax!.round()} kg',
+                      : s.weightWhole(records.estimatedMax!),
                 ),
                 const SizedBox(width: 8),
                 stat(
@@ -153,7 +152,7 @@ class _ExerciseHistoryScreenState extends ConsumerState<ExerciseHistoryScreen> {
                       : s.sinceStart(oldest.day),
                   gain == null
                       ? '–'
-                      : '${gain >= 0 ? '+' : '−'}${formatKg(gain.abs())} kg',
+                      : '${gain >= 0 ? '+' : '−'}${s.weightWithUnit(gain.abs())}',
                   color: gain != null && gain > 0 ? good : null,
                 ),
               ],

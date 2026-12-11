@@ -5,13 +5,59 @@ import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/domain/routine_kind.dart';
 import 'package:gym_app/domain/sprint.dart';
+import 'package:gym_app/domain/units.dart';
 
 /// English and Spanish copy for the app. English strings stay the source
 /// text so the existing screens can keep their wording.
 class AppStrings {
-  const AppStrings(this.locale);
+  const AppStrings(this.locale, {this.unit = WeightUnit.kg});
 
   final Locale locale;
+
+  /// kg or lb. Weights are stored in kg and shown in this unit.
+  final WeightUnit unit;
+
+  /// A weight in the user's unit, without the unit: "72.5", "160".
+  String weight(double kg) => formatWeight(kg, unit);
+
+  /// A weight with its unit: "72.5 kg", "160 lb".
+  String weightWithUnit(double kg) => '${weight(kg)} ${unit.label}';
+
+  /// A weight rounded to whole units: "112 kg", "247 lb".
+  String weightWhole(double kg) =>
+      '${kgToUnit(kg, unit).round()} ${unit.label}';
+
+  /// "2.5 kg", "5 lb" or "2.5%".
+  String increment(WeightIncrement increment) =>
+      increment.unit == IncrementUnit.kilograms
+      ? weightWithUnit(increment.amount)
+      : '${formatKg(increment.amount)}%';
+
+  String deloadTitle(String exercise) =>
+      es ? 'Descarga en $exercise' : 'Deload on $exercise';
+
+  String deloadBody(double fromKg, double toKg) => es
+      ? 'Llevas varias sesiones sin completar ${weightWithUnit(fromKg)}. '
+            'La próxima baja a ${weightWithUnit(toKg)} y vuelve a subir desde ahí.'
+      : "You've missed ${weightWithUnit(fromKg)} several sessions in a row. "
+            'Next time drops to ${weightWithUnit(toKg)} and climbs back up.';
+
+  String deloadKeep(double kg) =>
+      es ? 'Mantener ${weight(kg)}' : 'Keep ${weight(kg)}';
+
+  /// "deload (was 72.5)".
+  String deloadFrom(double kg) =>
+      es ? 'descarga (antes ${weight(kg)})' : 'deload (was ${weight(kg)})';
+
+  /// "Weight (kg)" or "Peso (lb)".
+  String get weightFieldLabel =>
+      es ? 'Peso (${unit.label})' : 'Weight (${unit.label})';
+
+  /// "kg" or "lb".
+  String get weightLabel => unit.label;
+
+  /// A weight typed in the user's unit, in kilograms.
+  double? parseWeightText(String text) => parseWeight(text, unit);
 
   bool get es => locale.languageCode.toLowerCase() == 'es';
 
@@ -47,7 +93,7 @@ class AppStrings {
   /// Short label such as "RPE 8 · ±2.5 kg".
   String rpeSummary(RpeSettings rpe) {
     final per = rpe.adjust == RpeAdjust.weight
-        ? '${formatKg(rpe.kgPerPoint)} kg'
+        ? weightWithUnit(rpe.kgPerPoint)
         : '${rpe.repsPerPoint} ${es ? 'reps' : 'reps'}';
     return 'RPE ${formatKg(rpe.target)} · ±$per';
   }
@@ -192,7 +238,8 @@ class AppStrings {
     String signed(num value) =>
         '${value > 0 ? '+' : '−'}${formatKg(value.abs().toDouble())}';
     return [
-      if (change.deltaKg != 0) '${signed(change.deltaKg)} kg',
+      if (change.deltaKg != 0)
+        '${change.deltaKg > 0 ? '+' : '−'}${weightWithUnit(change.deltaKg.abs())}',
       if (change.deltaSets != 0)
         '${signed(change.deltaSets)} ${es ? 'series' : 'sets'}',
       if (change.deltaReps != 0) '${signed(change.deltaReps)} reps',
@@ -204,6 +251,9 @@ class AppStrings {
       : (count == 1 ? 'Next session' : 'Next $count sessions');
 
   String prescription(PrescribedExercise exercise) {
+    if (exercise.exercise.kind == ExerciseKind.strength) {
+      return _strengthPrescription(exercise);
+    }
     if (!es) {
       return describePrescription(exercise);
     }
@@ -223,6 +273,13 @@ class AppStrings {
       case ExerciseKind.strength:
         return describePrescription(exercise);
     }
+  }
+
+  /// "5 × 5 · 72.5 kg" in the user's unit.
+  String _strengthPrescription(PrescribedExercise exercise) {
+    final volume = '${exercise.sets} × ${exercise.reps}';
+    final weight = exercise.weightKg;
+    return weight == null ? volume : '$volume · ${weightWithUnit(weight)}';
   }
 
   String exerciseCount(int count) => es
@@ -321,8 +378,8 @@ class AppStrings {
       es ? '$done de $total sesiones' : '$done of $total sessions';
 
   String lastTime(double kg, int reps) => es
-      ? 'La última vez ${formatKg(kg)} kg · $reps reps'
-      : 'Last time ${formatKg(kg)} kg · $reps reps';
+      ? 'La última vez ${weightWithUnit(kg)} · $reps reps'
+      : 'Last time ${weightWithUnit(kg)} · $reps reps';
 
   String workoutOverview(int exercises, int sets) => es
       ? '$exercises ${exercises == 1 ? 'ejercicio' : 'ejercicios'} · $sets ${sets == 1 ? 'serie' : 'series'}'
@@ -473,9 +530,16 @@ class AppStringsScope extends InheritedWidget {
     return scope?.strings ?? const AppStrings(Locale('en'));
   }
 
+  /// The strings without depending on them, for initState.
+  static AppStrings read(BuildContext context) {
+    final scope = context.getInheritedWidgetOfExactType<AppStringsScope>();
+    return scope?.strings ?? const AppStrings(Locale('en'));
+  }
+
   @override
   bool updateShouldNotify(AppStringsScope oldWidget) =>
-      oldWidget.strings.locale.languageCode != strings.locale.languageCode;
+      oldWidget.strings.locale.languageCode != strings.locale.languageCode ||
+      oldWidget.strings.unit != strings.unit;
 }
 
 extension AppStringsContext on BuildContext {
@@ -756,7 +820,7 @@ const _es = <String, String>{
   'Change per RPE point': 'Cambio por punto de RPE',
   'Kilograms per point': 'Kilos por punto',
   'Reps per point': 'Repeticiones por punto',
-  'Under the target it goes up, over it goes down. Weights round to 2.5 kg.': 'Por debajo del objetivo sube, por encima baja. El peso se redondea a 2,5 kg.',
+  'Under the target it goes up, over it goes down. Weights round to the exercise increment.': 'Por debajo del objetivo sube, por encima baja. El peso se redondea al incremento del ejercicio.',
   'Routine': 'Rutina',
   'Keeps the last weight. You change it by hand.':
       'Mantiene el último peso. Lo cambias tú a mano.',
@@ -1012,4 +1076,25 @@ const _es = <String, String>{
   'How did it feel?': '¿Cómo te has sentido?',
   'Current routine only': 'Solo la rutina actual',
   'Est. 1RM': '1RM est.',
+  'OK': 'Vale',
+  'default': 'por defecto',
+  'Units': 'Unidades',
+  'Deloads': 'Descargas',
+  'My gym': 'Mi gimnasio',
+  'Bar': 'Barra',
+  'No exercises yet': 'Aún no hay ejercicios',
+  'Weights and progression': 'Pesos y progresión',
+  'Plates (pairs)': 'Discos (por parejas)',
+  'How much lighter': 'Cuánto bajar',
+  'Failed sessions in a row': 'Fallos seguidos',
+  'Deload after a stall': 'Descarga al estancarse',
+  'Increments per exercise': 'Incrementos por ejercicio',
+  'If you miss the reps several sessions in a row at the same weight, the next one is lighter.': 'Si fallas varias sesiones seguidas con el mismo peso, la siguiente baja.',
+  'Weights are saved in kg and shown in your unit.':
+      'Los pesos se guardan en kg y se muestran en tu unidad.',
+  'The plate calculator uses this bar and these plates.':
+      'La calculadora de discos usa esta barra y estos discos.',
+  'Enter how many failed sessions.': 'Indica cuántos fallos seguidos.',
+  'Enter a percent.': 'Indica un porcentaje.',
+  'Enter the bar weight.': 'Indica el peso de la barra.',
 };

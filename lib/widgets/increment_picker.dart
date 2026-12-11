@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/progression.dart';
+import 'package:gym_app/domain/units.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/widgets/gym_icons.dart';
 
@@ -44,6 +45,7 @@ class _IncrementDialog extends StatefulWidget {
 
 class _IncrementDialogState extends State<_IncrementDialog> {
   late IncrementUnit _unit;
+  late final WeightUnit _weightUnit;
   late final TextEditingController _amount;
   String? _error;
 
@@ -51,7 +53,12 @@ class _IncrementDialogState extends State<_IncrementDialog> {
   void initState() {
     super.initState();
     _unit = widget.initial.unit;
-    _amount = TextEditingController(text: formatKg(widget.initial.amount));
+    _weightUnit = AppStringsScope.read(context).unit;
+    _amount = TextEditingController(
+      text: _unit == IncrementUnit.kilograms
+          ? formatWeight(widget.initial.amount, _weightUnit)
+          : formatKg(widget.initial.amount),
+    );
   }
 
   @override
@@ -61,7 +68,9 @@ class _IncrementDialogState extends State<_IncrementDialog> {
   }
 
   void _save() {
-    final amount = tryParseKg(_amount.text);
+    final amount = _unit == IncrementUnit.kilograms
+        ? parseWeight(_amount.text, _weightUnit)
+        : tryParseKg(_amount.text);
     if (amount == null) {
       setState(() => _error = 'Enter an amount.');
       return;
@@ -85,7 +94,14 @@ class _IncrementDialogState extends State<_IncrementDialog> {
             showSelectedIcon: false,
             segments: [
               for (final unit in IncrementUnit.values)
-                ButtonSegment(value: unit, label: Text(unit.label)),
+                ButtonSegment(
+                  value: unit,
+                  label: Text(
+                    unit == IncrementUnit.kilograms
+                        ? s.weightLabel
+                        : unit.label,
+                  ),
+                ),
             ],
             selected: {_unit},
             onSelectionChanged: (selection) {
@@ -175,7 +191,7 @@ class IncrementField extends StatelessWidget {
               : (hint == 'Routine default'
                     ? context.s.text('Routine default')
                     : hint))
-        : formatIncrement(increment!);
+        : context.s.increment(increment!);
     if (compact) {
       return IconValueButton(
         icon: const PlateUpIcon(),

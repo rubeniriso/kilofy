@@ -657,7 +657,7 @@ class _WorkoutsTab extends ConsumerWidget {
               s.text('Weight increments'),
               IconValueButton(
                 icon: const PlateUpIcon(),
-                value: formatIncrement(routine.increment),
+                value: context.s.increment(routine.increment),
                 onPressed: () => _editIncrement(context, ref),
               ),
             ),
@@ -804,7 +804,7 @@ class _WorkoutsTab extends ConsumerWidget {
       for (final exercise in Exercise.strongLifts)
         if (routine.startWeightsKg.containsKey(exercise))
           Text(
-            '${s.exerciseName(exercise)} ${formatKg(routine.startWeightsKg[exercise]!)} kg',
+            '${s.exerciseName(exercise)} ${s.weightWithUnit(routine.startWeightsKg[exercise]!)}',
           ),
       const SizedBox(height: 8),
     ];

@@ -578,9 +578,12 @@ class _ProgressPill extends StatelessWidget {
       return InfoPill(context.s.text('Same'));
     }
     if (change > 0) {
-      return InfoPill('+${formatKg(change)} kg', tone: PillTone.positive);
+      return InfoPill(
+        '+${context.s.weightWithUnit(change)}',
+        tone: PillTone.positive,
+      );
     }
-    return InfoPill('−${formatKg(-change)} kg');
+    return InfoPill('−${context.s.weightWithUnit(-change)}');
   }
 }
 

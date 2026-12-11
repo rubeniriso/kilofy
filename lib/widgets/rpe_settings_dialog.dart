@@ -26,7 +26,9 @@ class _RpeSettingsDialogState extends State<RpeSettingsDialog> {
     super.initState();
     _target = widget.initial.target;
     _adjust = widget.initial.adjust;
-    _kg = TextEditingController(text: formatKg(widget.initial.kgPerPoint));
+    _kg = TextEditingController(
+      text: AppStringsScope.read(context).weight(widget.initial.kgPerPoint),
+    );
     _reps = widget.initial.repsPerPoint < 1 ? 1 : widget.initial.repsPerPoint;
   }
 
@@ -37,7 +39,7 @@ class _RpeSettingsDialogState extends State<RpeSettingsDialog> {
   }
 
   void _save() {
-    final kg = tryParseKg(_kg.text.replaceAll(',', '.'));
+    final kg = context.s.parseWeightText(_kg.text);
     if (_adjust == RpeAdjust.weight && kg == null) {
       setState(() => _error = 'Enter an amount.');
       return;
@@ -109,7 +111,7 @@ class _RpeSettingsDialogState extends State<RpeSettingsDialog> {
                 ],
                 decoration: InputDecoration(
                   labelText: s.text('Kilograms per point'),
-                  suffixText: 'kg',
+                  suffixText: context.s.weightLabel,
                 ),
               )
             else
@@ -133,7 +135,7 @@ class _RpeSettingsDialogState extends State<RpeSettingsDialog> {
             Text(
               s.text(
                 'Under the target it goes up, over it goes down. '
-                'Weights round to 2.5 kg.',
+                'Weights round to the exercise increment.',
               ),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
