@@ -28,6 +28,17 @@ class AppSettings extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+/// The user's body weight, one entry per day.
+@DataClassName('BodyWeight')
+class BodyWeights extends Table {
+  /// ISO date, `YYYY-MM-DD`.
+  TextColumn get day => text()();
+  RealColumn get weightKg => real()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {day};
+}
+
 @DataClassName('Routine')
 class Routines extends Table {
   IntColumn get id => integer().autoIncrement()();
@@ -338,6 +349,7 @@ class NextAdjustments extends Table {
 @DriftDatabase(
   tables: [
     AppSettings,
+    BodyWeights,
     Routines,
     Workouts,
     WorkoutExercises,
@@ -368,7 +380,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 20;
+  int get schemaVersion => 21;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -506,6 +518,9 @@ class AppDatabase extends _$AppDatabase {
         await migrator.addColumn(routines, routines.deloadEnabled);
         await migrator.addColumn(routines, routines.deloadAfter);
         await migrator.addColumn(routines, routines.deloadPercent);
+      }
+      if (from < 21) {
+        await migrator.createTable(bodyWeights);
       }
     },
     beforeOpen: (details) async {

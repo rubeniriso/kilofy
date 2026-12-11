@@ -53,7 +53,9 @@ class SessionTiming {
 
 /// Weight × reps of the work sets.
 double volumeOf(Iterable<LiftSet> sets) =>
-    sets.where((set) => set.counts).fold(0.0, (sum, set) => sum + set.volume);
+    sets
+        .where((set) => set.countsForVolume)
+        .fold(0.0, (sum, set) => sum + set.volume);
 
 /// How an exercise went against the last session of the same workout.
 enum Trend { up, same, down, first }
@@ -91,7 +93,7 @@ List<ExerciseComparison> compareExercises(
   Map<Exercise, List<LiftSet>> group(List<(Exercise, LiftSet)> sets) {
     final result = <Exercise, List<LiftSet>>{};
     for (final (exercise, set) in sets) {
-      if (set.counts) {
+      if (set.isWork) {
         result.putIfAbsent(exercise, () => []).add(set);
       }
     }

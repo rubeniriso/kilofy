@@ -70,7 +70,18 @@ void main() {
       'Cable Crunch',
       'Cable Woodchop',
     };
-    const bodyweight = {'Jogging', 'Sprinting'};
+    const bodyweight = {
+      'Pull-Up',
+      'Chin-Up',
+      'Inverted Row',
+      'Dip',
+      'Push-Up',
+      'Lunge',
+      'Leg Raise',
+      'Plank',
+      'Jogging',
+      'Sprinting',
+    };
 
     expect(Exercise.builtIn.map((exercise) => exercise.label).toSet(), {
       ...barbell,
@@ -171,7 +182,7 @@ void main() {
     expect(pulldown.detail, 'Cable · Back');
 
     final pushUp = await repository.createExercise(
-      name: 'Push-up',
+      name: 'Archer Push-up',
       muscleGroup: MuscleGroup.chest,
       equipment: Equipment.none,
       kind: ExerciseKind.strength,
@@ -225,10 +236,15 @@ void main() {
 
     await tester.tap(find.byKey(const Key('equipment-none')));
     await tester.pump();
+    expect(find.text('Pull-Up'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('muscle-cardio')));
+    await tester.pump();
     expect(find.text('Jogging'), findsOneWidget);
     expect(find.text('Sprinting'), findsOneWidget);
     expect(find.text('Squat'), findsNothing);
     expect(find.text('Bodyweight · Cardio'), findsWidgets);
+    await tester.tap(find.byKey(const Key('muscle-all')));
+    await tester.pump();
 
     await tester.tap(find.byKey(const Key('equipment-cable')));
     await tester.pump();

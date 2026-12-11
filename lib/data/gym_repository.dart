@@ -1280,7 +1280,11 @@ class GymRepository {
             reps: Value(reps),
             repsMax: saveRepsMax ? Value(top) : const Value.absent(),
             targetWeightKg: saveWeight
-                ? Value(_requireWeight(targetWeightKg))
+                ? Value(
+                    before.exercise.isBodyweight
+                        ? _requireWeight(targetWeightKg ?? 0, signed: true)
+                        : _requireWeight(targetWeightKg),
+                  )
                 : const Value.absent(),
             targetMinutes: saveJog
                 ? Value(_requireDuration(targetDurationSeconds))
@@ -1324,8 +1328,10 @@ class GymRepository {
       throw ArgumentError('That exercise is not a strength set.');
     }
     final clean = <PlannedSet>[
-      for (final set in sets.where((set) => set.warmup)) _cleanSet(set),
-      for (final set in sets.where((set) => !set.warmup)) _cleanSet(set),
+      for (final set in sets.where((set) => set.warmup))
+        _cleanSet(set, signed: row.exercise.isBodyweight),
+      for (final set in sets.where((set) => !set.warmup))
+        _cleanSet(set, signed: row.exercise.isBodyweight),
     ];
     final working = [
       for (final set in clean)
@@ -1833,6 +1839,50 @@ class GymRepository {
       ],
       updates: {_db.routines},
     );
+  }
+
+  /// Saves the body weight of [day], replacing any entry of that day.
+  Future<void> saveBodyWeight(DateTime day, double weightKg) async {
+    if (weightKg.isNaN || weightKg <= 0 || weightKg > 500) {
+      throw ArgumentError('Enter your weight.');
+    }
+    await _db
+        .into(_db.bodyWeights)
+        .insertOnConflictUpdate(
+          BodyWeightsCompanion.insert(
+            day: formatIsoDate(day),
+            weightKg: roundKg(weightKg),
+          ),
+        );
+  }
+
+  Future<void> deleteBodyWeight(DateTime day) async {
+    await (_db.delete(
+      _db.bodyWeights,
+    )..where((row) => row.day.equals(formatIsoDate(day)))).go();
+  }
+
+  /// Every body weight entry, oldest first.
+  Future<List<BodyWeightEntry>> bodyWeights() async {
+    final rows =
+        await (_db.select(_db.bodyWeights)
+              ..orderBy([(row) => OrderingTerm.asc(row.day)]))
+            .get();
+    return [
+      for (final row in rows)
+        BodyWeightEntry(day: parseIsoDate(row.day), weightKg: row.weightKg),
+    ];
+  }
+
+  /// The latest body weight on or before [day], or null.
+  Future<double?> bodyWeightOn(DateTime day) async {
+    final row =
+        await (_db.select(_db.bodyWeights)
+              ..where((row) => row.day.isSmallerOrEqualValue(formatIsoDate(day)))
+              ..orderBy([(row) => OrderingTerm.desc(row.day)])
+              ..limit(1))
+            .getSingleOrNull();
+    return row?.weightKg;
   }
 
   /// Bar and plates of the user's gym.
@@ -2912,9 +2962,15 @@ class GymRepository {
           unit: IncrementUnit.fromStorage(routine.incrementUnit),
           amount: routine.incrementAmount,
         );
-    final strategy = progressionStrategy(
-      mode ?? ProgressionMode.fromStorage(routine.progressionMode),
-    );
+    var chosen = mode ?? ProgressionMode.fromStorage(routine.progressionMode);
+    var volumeRules = volume ?? _volumeOf(routine);
+    if (exercise.isBodyweight && chosen == ProgressionMode.linearWeight) {
+      // Bodyweight lifts add reps (or seconds) up to the top of the range,
+      // then ballast. See `bodyweightVolume`.
+      chosen = ProgressionMode.linearVolume;
+      volumeRules = bodyweightVolume(exercise, volumeRules.maxReps);
+    }
+    final strategy = progressionStrategy(chosen);
     final start = targetWeightKg ?? await _startWeight(routineId, exercise);
     final last = previousLoaded
         ? previous
@@ -2942,7 +2998,7 @@ class GymRepository {
         startWeightKg: start,
         previous: last,
         increment: step,
-        volume: volume ?? _volumeOf(routine),
+        volume: volumeRules,
         rpe: _rpeOf(routine),
         recent: recent,
         deload: deload,
@@ -3092,7 +3148,9 @@ class GymRepository {
     if (setIndex < 0 || reps < 0) {
       throw ArgumentError('Enter reps for every set.');
     }
-    if (weightKg < 0 || weightKg.isNaN || weightKg.isInfinite) {
+    if ((weightKg < 0 && !exercise.isBodyweight) ||
+        weightKg.isNaN ||
+        weightKg.isInfinite) {
       throw ArgumentError('Enter a weight for every exercise.');
     }
     final cleanWeight = roundKg(weightKg);
@@ -4490,7 +4548,7 @@ class GymRepository {
   LoggedLift _cleanLift(LoggedLift lift) {
     switch (lift.exercise.kind) {
       case ExerciseKind.strength:
-        if (lift.weightKg < 0 ||
+        if ((lift.weightKg < 0 && !lift.exercise.isBodyweight) ||
             lift.weightKg.isNaN ||
             lift.weightKg.isInfinite) {
           throw ArgumentError('Enter a weight for every exercise.');
@@ -4850,13 +4908,13 @@ int? _cleanRepsMax(int reps, int? repsMax) {
   return repsMax;
 }
 
-PlannedSet _cleanSet(PlannedSet set) {
+PlannedSet _cleanSet(PlannedSet set, {bool signed = false}) {
   _requireCount(set.reps, 'reps');
   final weight = set.weightKg;
   return PlannedSet(
     reps: set.reps,
     repsMax: _cleanRepsMax(set.reps, set.repsMax),
-    weightKg: weight == null ? null : _requireWeight(weight),
+    weightKg: weight == null ? null : _requireWeight(weight, signed: signed),
     warmup: set.warmup,
   );
 }
@@ -4932,7 +4990,9 @@ void _requireCount(int value, String label) {
   switch (exercise.kind) {
     case ExerciseKind.strength:
       return (
-        weightKg: _requireWeight(targetWeightKg),
+        weightKg: exercise.isBodyweight
+            ? _requireWeight(targetWeightKg ?? 0, signed: true)
+            : _requireWeight(targetWeightKg),
         seconds: null,
         speedKmh: null,
       );
@@ -4947,9 +5007,10 @@ void _requireCount(int value, String label) {
   }
 }
 
-double _requireWeight(double? weightKg) {
+/// Bodyweight lifts are [signed]: a negative weight is assistance.
+double _requireWeight(double? weightKg, {bool signed = false}) {
   if (weightKg == null ||
-      weightKg < 0 ||
+      (weightKg < 0 && !signed) ||
       weightKg.isNaN ||
       weightKg.isInfinite) {
     throw ArgumentError('Enter a weight.');

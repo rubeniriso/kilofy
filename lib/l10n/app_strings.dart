@@ -53,6 +53,40 @@ class AppStrings {
   String get weightFieldLabel =>
       es ? 'Peso (${unit.label})' : 'Weight (${unit.label})';
 
+  /// "Ballast (kg)" or "Asistencia (lb)".
+  String loadFieldLabel(String english) => '${text(english)} (${unit.label})';
+
+  /// How a bodyweight lift is loaded: "+10 kg", "−20 kg", or "" for
+  /// bodyweight only.
+  String load(double kg) =>
+      kg == 0 ? '' : '${kg > 0 ? '+' : '−'}${weightWithUnit(kg.abs())}';
+
+  /// "3 × 8 · +10 kg", "3 × 45 s" or "5 × 5 · 100 kg" for [exercise].
+  String volumeLine(Exercise exercise, int sets, String reps, double? kg) {
+    final volume = exercise.timed ? '$sets × $reps s' : '$sets × $reps';
+    if (kg == null) {
+      return volume;
+    }
+    if (exercise.isBodyweight) {
+      final added = load(kg);
+      return added.isEmpty ? volume : '$volume · $added';
+    }
+    return '$volume · ${weightWithUnit(kg)}';
+  }
+
+  String holdStart(int seconds) =>
+      es ? 'Empezar · $seconds s' : 'Start · $seconds s';
+
+  String holdLeft(int seconds) =>
+      es ? 'Quedan $seconds s · Parar' : '$seconds s left · Stop';
+
+  /// "−1.2 kg in 30 days".
+  String bodyWeightChange(double kg) {
+    final sign = kg > 0 ? '+' : (kg < 0 ? '−' : '±');
+    final amount = '$sign${weightWithUnit(kg.abs())}';
+    return es ? '$amount en 30 días' : '$amount in 30 days';
+  }
+
   /// "kg" or "lb".
   String get weightLabel => unit.label;
 
@@ -276,11 +310,12 @@ class AppStrings {
   }
 
   /// "5 × 5 · 72.5 kg" in the user's unit.
-  String _strengthPrescription(PrescribedExercise exercise) {
-    final volume = '${exercise.sets} × ${exercise.reps}';
-    final weight = exercise.weightKg;
-    return weight == null ? volume : '$volume · ${weightWithUnit(weight)}';
-  }
+  String _strengthPrescription(PrescribedExercise exercise) => volumeLine(
+    exercise.exercise,
+    exercise.sets,
+    '${exercise.reps}',
+    exercise.weightKg,
+  );
 
   String exerciseCount(int count) => es
       ? '$count ${count == 1 ? 'ejercicio' : 'ejercicios'}'
@@ -621,6 +656,14 @@ const _weekdayInitialsEn = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
 const _weekdayInitialsEs = ['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá', 'Do'];
 
 const _exerciseEs = <String, String>{
+  'pull_up': 'Dominadas',
+  'chin_up': 'Chin-ups',
+  'inverted_row': 'Remo invertido',
+  'dip': 'Fondos',
+  'push_up': 'Flexiones',
+  'lunge': 'Zancadas',
+  'leg_raise': 'Elevación de piernas',
+  'plank': 'Plancha',
   'bench_press': 'Press de banca',
   'incline_bench_press': 'Press de banca inclinado',
   'close_grip_bench_press': 'Press de banca agarre cerrado',
@@ -1097,4 +1140,18 @@ const _es = <String, String>{
   'Enter how many failed sessions.': 'Indica cuántos fallos seguidos.',
   'Enter a percent.': 'Indica un porcentaje.',
   'Enter the bar weight.': 'Indica el peso de la barra.',
+  'Latest': 'Último',
+  '1 month': '1 mes',
+  '3 months': '3 meses',
+  '1 year': '1 año',
+  'Body weight': 'Peso corporal',
+  'Weighted': 'Lastre',
+  'Bodyweight only': 'Solo cuerpo',
+  'Assisted': 'Asistencia',
+  'Ballast': 'Lastre',
+  'Assistance': 'Asistencia',
+  'Seconds': 'Segundos',
+  'Enter your weight.': 'Indica tu peso.',
+  'Log your weight a few days to see the chart.':
+      'Registra tu peso unos días para ver la gráfica.',
 };

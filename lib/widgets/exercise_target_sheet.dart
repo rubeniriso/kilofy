@@ -7,6 +7,7 @@ import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/widgets/duration_picker.dart';
 import 'package:gym_app/widgets/gym_icons.dart';
 import 'package:gym_app/widgets/increment_picker.dart';
+import 'package:gym_app/widgets/load_mode.dart';
 
 class ExerciseTargets {
   const ExerciseTargets({
@@ -94,6 +95,7 @@ class _TargetSheetState extends State<_TargetSheet> {
   late final List<_Draft> _drafts;
   final _retired = <_Draft>[];
   String? _error;
+  var _load = LoadMode.bodyOnly;
 
   @override
   void initState() {
@@ -101,6 +103,10 @@ class _TargetSheetState extends State<_TargetSheet> {
     if (widget.exercise.kind != ExerciseKind.strength) {
       _sets = 1;
       _reps = 1;
+    }
+    if (widget.exercise.timed) {
+      _sets = 3;
+      _reps = 45;
     }
     _drafts = widget.intervals.isEmpty
         ? [_Draft()]
@@ -123,7 +129,13 @@ class _TargetSheetState extends State<_TargetSheet> {
   void _submit() {
     switch (widget.exercise.kind) {
       case ExerciseKind.strength:
-        final weight = context.s.parseWeightText(_weight.text);
+        final bodyweight = widget.exercise.isBodyweight;
+        final typed = bodyweight && _load == LoadMode.bodyOnly
+            ? 0.0
+            : context.s.parseWeightText(_weight.text);
+        final weight = typed == null
+            ? null
+            : (bodyweight ? typed * _load.sign : typed);
         if (weight == null) {
           setState(() => _error = 'Enter a weight.');
           return;
@@ -314,7 +326,13 @@ class _TargetSheetState extends State<_TargetSheet> {
             onChanged: (value) => setState(() => _sets = value),
           ),
           _CountRow(
-            label: _repsMax == null ? s.text('Reps') : s.text('Min reps'),
+            label: widget.exercise.timed
+                ? s.text('Seconds')
+                : _repsMax == null
+                ? s.text('Reps')
+                : s.text('Min reps'),
+            step: widget.exercise.timed ? 5 : 1,
+            min: widget.exercise.timed ? 5 : 1,
             value: _reps,
             onChanged: (value) => setState(() {
               _reps = value;
@@ -330,25 +348,41 @@ class _TargetSheetState extends State<_TargetSheet> {
               min: _reps + 1,
               onChanged: (value) => setState(() => _repsMax = value),
             ),
-          SwitchListTile(
-            key: const Key('target-rep-range'),
-            contentPadding: EdgeInsets.zero,
-            title: Text(s.text('Rep range')),
-            value: _repsMax != null,
-            onChanged: (on) => setState(() => _repsMax = on ? _reps + 4 : null),
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _weight,
-            decoration: InputDecoration(
-              labelText: s.weightFieldLabel,
-              border: const OutlineInputBorder(),
+          if (!widget.exercise.timed)
+            SwitchListTile(
+              key: const Key('target-rep-range'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(s.text('Rep range')),
+              value: _repsMax != null,
+              onChanged: (on) =>
+                  setState(() => _repsMax = on ? _reps + 4 : null),
             ),
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
-            ],
-          ),
+          const SizedBox(height: 8),
+          if (widget.exercise.isBodyweight) ...[
+            LoadModeSelector(
+              mode: _load,
+              onChanged: (mode) => setState(() => _load = mode),
+            ),
+            const SizedBox(height: 8),
+          ],
+          if (!widget.exercise.isBodyweight || _load != LoadMode.bodyOnly)
+            TextField(
+              controller: _weight,
+              decoration: InputDecoration(
+                labelText: !widget.exercise.isBodyweight
+                    ? s.weightFieldLabel
+                    : s.loadFieldLabel(
+                        _load == LoadMode.assisted ? 'Assistance' : 'Ballast',
+                      ),
+                border: const OutlineInputBorder(),
+              ),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+              ],
+            ),
           const SizedBox(height: 12),
           Row(
             children: [
@@ -407,11 +441,13 @@ class _CountRow extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.min = 1,
+    this.step = 1,
   });
 
   final String label;
   final int value;
   final int min;
+  final int step;
   final ValueChanged<int> onChanged;
 
   @override
@@ -425,13 +461,13 @@ class _CountRow extends StatelessWidget {
         ),
         IconButton(
           tooltip: s.fewer(label),
-          onPressed: value <= min ? null : () => onChanged(value - 1),
+          onPressed: value - step < min ? null : () => onChanged(value - step),
           icon: const Icon(Icons.remove),
         ),
-        SizedBox(width: 24, child: Text('$value', textAlign: TextAlign.center)),
+        SizedBox(width: 32, child: Text('$value', textAlign: TextAlign.center)),
         IconButton(
           tooltip: s.more(label),
-          onPressed: () => onChanged(value + 1),
+          onPressed: () => onChanged(value + step),
           icon: const Icon(Icons.add),
         ),
       ],

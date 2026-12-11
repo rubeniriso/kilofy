@@ -2,20 +2,28 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/l10n/app_strings.dart';
+import 'package:gym_app/widgets/load_mode.dart';
 
 /// Edits one planned set: weight, reps or a rep range, and whether it is a
 /// warm-up. Returns null when cancelled.
-Future<PlannedSet?> editPlannedSet(BuildContext context, PlannedSet set) {
+Future<PlannedSet?> editPlannedSet(
+  BuildContext context,
+  PlannedSet set, {
+  bool bodyweight = false,
+}) {
   return showDialog<PlannedSet>(
     context: context,
-    builder: (context) => _PlannedSetDialog(set: set),
+    builder: (context) => _PlannedSetDialog(set: set, bodyweight: bodyweight),
   );
 }
 
 class _PlannedSetDialog extends StatefulWidget {
-  const _PlannedSetDialog({required this.set});
+  const _PlannedSetDialog({required this.set, this.bodyweight = false});
 
   final PlannedSet set;
+
+  /// The weight is ballast or assistance. See [LoadModeSelector].
+  final bool bodyweight;
 
   @override
   State<_PlannedSetDialog> createState() => _PlannedSetDialogState();
@@ -27,6 +35,7 @@ class _PlannedSetDialogState extends State<_PlannedSetDialog> {
   late final TextEditingController _repsMax;
   late bool _range;
   late bool _warmup;
+  late LoadMode _load;
   String? _error;
 
   @override
@@ -36,12 +45,15 @@ class _PlannedSetDialogState extends State<_PlannedSetDialog> {
     _weight = TextEditingController(
       text: set.weightKg == null
           ? ''
-          : AppStringsScope.read(context).weight(set.weightKg!),
+          : AppStringsScope.read(context).weight(set.weightKg!.abs()),
     );
     _reps = TextEditingController(text: '${set.reps}');
     _range = set.isRange;
     _repsMax = TextEditingController(text: '${set.topReps}');
     _warmup = set.warmup;
+    _load = widget.bodyweight
+        ? LoadMode.of(set.weightKg ?? 0)
+        : LoadMode.weighted;
   }
 
   @override
@@ -53,7 +65,10 @@ class _PlannedSetDialogState extends State<_PlannedSetDialog> {
   }
 
   void _submit() {
-    final weight = context.s.parseWeightText(_weight.text);
+    final typed = _load == LoadMode.bodyOnly
+        ? 0.0
+        : context.s.parseWeightText(_weight.text);
+    final weight = typed == null ? null : typed * _load.sign;
     final reps = int.tryParse(_reps.text.trim());
     final repsMax = int.tryParse(_repsMax.text.trim());
     if (weight == null) {
@@ -89,21 +104,33 @@ class _PlannedSetDialogState extends State<_PlannedSetDialog> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(
-              key: const Key('planned-set-weight'),
-              controller: _weight,
-              autofocus: true,
-              decoration: InputDecoration(
-                labelText: s.weightFieldLabel,
-                border: const OutlineInputBorder(),
+            if (widget.bodyweight) ...[
+              LoadModeSelector(
+                mode: _load,
+                onChanged: (mode) => setState(() => _load = mode),
               ),
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
+              const SizedBox(height: 12),
+            ],
+            if (_load != LoadMode.bodyOnly)
+              TextField(
+                key: const Key('planned-set-weight'),
+                controller: _weight,
+                autofocus: true,
+                decoration: InputDecoration(
+                  labelText: !widget.bodyweight
+                      ? s.weightFieldLabel
+                      : s.loadFieldLabel(
+                          _load == LoadMode.assisted ? 'Assistance' : 'Ballast',
+                        ),
+                  border: const OutlineInputBorder(),
+                ),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                ],
               ),
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
-              ],
-            ),
             const SizedBox(height: 12),
             Row(
               children: [

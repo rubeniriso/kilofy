@@ -840,3 +840,11 @@ class DeloadNotice {
   final double fromKg;
   final double toKg;
 }
+
+/// One day's body weight.
+class BodyWeightEntry {
+  const BodyWeightEntry({required this.day, required this.weightKg});
+
+  final DateTime day;
+  final double weightKg;
+}

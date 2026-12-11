@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:gym_app/domain/dates.dart';
 import 'package:gym_app/screens/autopilot_screen.dart';
 import 'package:gym_app/screens/backup_screen.dart';
+import 'package:gym_app/screens/body_weight_screen.dart';
 import 'package:gym_app/screens/weights_screen.dart';
 import 'package:gym_app/screens/session_summary_screen.dart';
 import 'package:gym_app/screens/create_template_screen.dart';
@@ -62,6 +63,16 @@ GoRouter createRouter(ThemeModeController themeMode, LocaleController locale) {
               routineId: int.parse(params['routine']!),
               day: parseIsoDate(params['day']!),
             ),
+          );
+        },
+      ),
+      GoRoute(
+        path: '/bodyweight',
+        builder: (context, state) {
+          return AppShell(
+            themeMode: themeMode,
+            locale: locale,
+            child: const BodyWeightScreen(),
           );
         },
       ),

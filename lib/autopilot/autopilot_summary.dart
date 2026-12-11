@@ -206,6 +206,7 @@ class _SetLine extends StatelessWidget {
             strengthSetLabel(
               step.displayKg,
               step.displayReps,
+              exercise: step.exercise,
               unit: context.s.unit,
             ),
             style: theme.textTheme.bodyMedium?.copyWith(

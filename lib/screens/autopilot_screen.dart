@@ -15,6 +15,7 @@ import 'package:gym_app/widgets/exercise_picker.dart';
 import 'package:gym_app/theme.dart';
 import 'package:gym_app/widgets/adjust_next_sheet.dart';
 import 'package:gym_app/widgets/extra_rest_icon.dart';
+import 'package:gym_app/widgets/hold_countdown.dart';
 import 'package:gym_app/widgets/strength_set_row.dart';
 
 /// Fling speed, in logical pixels per second, that turns the set.
@@ -170,6 +171,14 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
     );
   }
 
+  /// A timed set ended: keep the seconds held, then rest.
+  Future<void> _finishHold(AutopilotStep step, int held) async {
+    if (held != step.displayReps) {
+      await _controller.editSet(step, step.displayKg, held, rpe: step.rpe);
+    }
+    await _controller.finishSet();
+  }
+
   Future<void> _edit(AutopilotStep step) async {
     final following = _controller.followingSets(step);
     final edited = await editStrengthSet(
@@ -180,6 +189,7 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
       askRpe: ref.read(advancedModeProvider).value ?? false,
       following: following.length,
       showPlates: step.exercise.equipment == Equipment.barbell,
+      exercise: step.exercise,
     );
     if (!mounted || edited == null) {
       return;
@@ -470,6 +480,16 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
                 icon: const Icon(Icons.my_location),
                 label: Text(s.text('Back to the current set')),
               ),
+              AutopilotPhase.perform
+                  when session.current.exercise.timed &&
+                      !session.current.done =>
+                HoldCountdownButton(
+                  key: ValueKey(
+                    'hold-${session.steps.indexOf(session.current)}',
+                  ),
+                  seconds: session.current.displayReps,
+                  onFinished: (held) => _finishHold(session.current, held),
+                ),
               AutopilotPhase.perform => FilledButton(
                 onPressed: _controller.finishSet,
                 child: Text(s.text('Next')),
@@ -604,6 +624,7 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
                         step.displayKg,
                         step.displayReps,
                         repsMax: step.edited ? null : step.placeholderRepsMax,
+                        exercise: step.exercise,
                         unit: context.s.unit,
                       ),
                       textAlign: TextAlign.center,
@@ -725,6 +746,7 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
         label: strengthSetLabel(
           step.displayKg,
           step.displayReps,
+          exercise: step.exercise,
           unit: context.s.unit,
         ),
         placeholder: !step.edited && !step.done,
@@ -869,6 +891,7 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
         label: strengthSetLabel(
           confirming.displayKg,
           confirming.displayReps,
+          exercise: confirming.exercise,
           unit: context.s.unit,
         ),
         placeholder: !confirming.edited && !confirming.done,
@@ -876,6 +899,7 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
             ? strengthSetLabel(
                 confirming.placeholderKg,
                 confirming.placeholderReps,
+                exercise: confirming.exercise,
                 unit: context.s.unit,
               )
             : null,
@@ -999,6 +1023,7 @@ class _UpNextCard extends StatelessWidget {
                       strengthSetLabel(
                         next.displayKg,
                         next.displayReps,
+                        exercise: next.exercise,
                         unit: context.s.unit,
                       ),
                       style: theme.textTheme.titleMedium?.copyWith(

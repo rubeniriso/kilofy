@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/domain/units.dart';
+import 'package:gym_app/widgets/load_mode.dart';
 import 'package:gym_app/widgets/plate_view.dart';
 import 'package:gym_app/widgets/record_badge.dart';
 import 'package:gym_app/theme.dart';
@@ -198,7 +200,11 @@ class SetPill extends StatelessWidget {
     this.warmup = false,
     this.overridden = false,
     this.record = false,
+    this.exercise,
   });
+
+  /// Changes how [kg] and [reps] read for bodyweight and timed lifts.
+  final Exercise? exercise;
 
   /// The set beat a personal record. A trophy marks it.
   final bool record;
@@ -242,7 +248,12 @@ class SetPill extends StatelessWidget {
       _ => (null, placeholder ? scheme.onSurfaceVariant : scheme.onSurface),
     };
     final s = context.s;
-    final label = strengthSetLabel(kg, reps, unit: context.s.unit);
+    final label = strengthSetLabel(
+      kg,
+      reps,
+      unit: context.s.unit,
+      exercise: exercise,
+    );
     return Semantics(
       button: true,
       checked: done,
@@ -313,7 +324,14 @@ class SetPill extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        context.s.weight(kg),
+                        exercise?.timed ?? false
+                            ? 's'
+                            : exercise?.isBodyweight ?? false
+                            ? (kg == 0
+                                  ? '—'
+                                  : (kg > 0 ? '+' : '−') +
+                                        context.s.weight(kg.abs()))
+                            : context.s.weight(kg),
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: foreground.withValues(alpha: 0.85),
                         ),
@@ -352,6 +370,7 @@ Future<EditedSet?> editStrengthSet(
   int following = 0,
   bool canDelete = false,
   bool showPlates = false,
+  Exercise? exercise,
 }) {
   return showModalBottomSheet<EditedSet>(
     context: context,
@@ -367,6 +386,8 @@ Future<EditedSet?> editStrengthSet(
       following: following,
       canDelete: canDelete,
       showPlates: showPlates,
+      bodyweight: exercise?.isBodyweight ?? false,
+      timed: exercise?.timed ?? false,
     ),
   );
 }
@@ -383,7 +404,15 @@ class _EditSetSheet extends StatefulWidget {
     this.following = 0,
     this.canDelete = false,
     this.showPlates = false,
+    this.bodyweight = false,
+    this.timed = false,
   });
+
+  /// The weight is ballast or assistance, picked with [LoadModeSelector].
+  final bool bodyweight;
+
+  /// Reps are seconds held.
+  final bool timed;
 
   /// Shows a bin button that removes the set, after asking.
   final bool canDelete;
@@ -409,6 +438,7 @@ class _EditSetSheetState extends State<_EditSetSheet> {
   late final TextEditingController _reps;
   late final TextEditingController _rpe;
   late final WeightUnit _unit;
+  late LoadMode _mode;
   String? _error;
   var _applyToFollowing = false;
 
@@ -416,7 +446,12 @@ class _EditSetSheetState extends State<_EditSetSheet> {
   void initState() {
     super.initState();
     _unit = AppStringsScope.read(context).unit;
-    _weight = TextEditingController(text: formatWeight(widget.weightKg, _unit));
+    _mode = widget.bodyweight
+        ? LoadMode.of(widget.weightKg)
+        : LoadMode.weighted;
+    _weight = TextEditingController(
+      text: formatWeight(widget.weightKg.abs(), _unit),
+    );
     _reps = TextEditingController(text: '${widget.reps}');
     _rpe = TextEditingController(
       text: widget.rpe == null ? '' : formatKg(widget.rpe!),
@@ -432,7 +467,7 @@ class _EditSetSheetState extends State<_EditSetSheet> {
   }
 
   void _stepWeight(int sign) {
-    final now = parseWeight(_weight.text, _unit) ?? widget.weightKg;
+    final now = parseWeight(_weight.text, _unit) ?? widget.weightKg.abs();
     final next = now + sign * defaultIncrementKg(_unit);
     setState(() {
       _weight.text = formatWeight(next < 0 ? 0 : next, _unit);
@@ -450,7 +485,10 @@ class _EditSetSheetState extends State<_EditSetSheet> {
   }
 
   void _submit() {
-    final weight = parseWeight(_weight.text, _unit);
+    final typed = _mode == LoadMode.bodyOnly
+        ? 0.0
+        : parseWeight(_weight.text, _unit);
+    final weight = typed == null ? null : typed * _mode.sign;
     final reps = int.tryParse(_reps.text.trim());
     if (weight == null) {
       setState(() => _error = 'Enter a weight.');
@@ -554,41 +592,56 @@ class _EditSetSheetState extends State<_EditSetSheet> {
               ],
             ),
             const SizedBox(height: 20),
-            Row(
-              children: [
-                _stepper(
-                  key: 'weight',
-                  sign: -1,
-                  onPressed: () => _stepWeight(-1),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextField(
-                    controller: _weight,
-                    textAlign: TextAlign.center,
-                    style: bigNumber,
-                    decoration: InputDecoration(
-                      labelText: s.weightFieldLabel,
-                      errorText: _error == null ? null : s.text(_error!),
-                      border: const OutlineInputBorder(),
-                    ),
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
-                    ],
+            if (widget.bodyweight) ...[
+              LoadModeSelector(
+                mode: _mode,
+                onChanged: (mode) => setState(() {
+                  _mode = mode;
+                  _error = null;
+                }),
+              ),
+              const SizedBox(height: 16),
+            ],
+            if (_mode != LoadMode.bodyOnly)
+              Row(
+                children: [
+                  _stepper(
+                    key: 'weight',
+                    sign: -1,
+                    onPressed: () => _stepWeight(-1),
                   ),
-                ),
-                const SizedBox(width: 12),
-                _stepper(
-                  key: 'weight',
-                  sign: 1,
-                  onPressed: () => _stepWeight(1),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TextField(
+                      controller: _weight,
+                      textAlign: TextAlign.center,
+                      style: bigNumber,
+                      decoration: InputDecoration(
+                        labelText: !widget.bodyweight
+                            ? s.weightFieldLabel
+                            : _mode == LoadMode.assisted
+                            ? s.loadFieldLabel('Assistance')
+                            : s.loadFieldLabel('Ballast'),
+                        errorText: _error == null ? null : s.text(_error!),
+                        border: const OutlineInputBorder(),
+                      ),
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  _stepper(
+                    key: 'weight',
+                    sign: 1,
+                    onPressed: () => _stepWeight(1),
+                  ),
+                ],
+              ),
+            if (_mode != LoadMode.bodyOnly) const SizedBox(height: 16),
             Row(
               children: [
                 _stepper(key: 'reps', sign: -1, onPressed: () => _stepReps(-1)),
@@ -599,7 +652,10 @@ class _EditSetSheetState extends State<_EditSetSheet> {
                     textAlign: TextAlign.center,
                     style: bigNumber,
                     decoration: InputDecoration(
-                      labelText: s.text('Reps'),
+                      labelText: s.text(widget.timed ? 'Seconds' : 'Reps'),
+                      errorText: _mode == LoadMode.bodyOnly && _error != null
+                          ? s.text(_error!)
+                          : null,
                       border: const OutlineInputBorder(),
                     ),
                     keyboardType: TextInputType.number,
@@ -669,7 +725,18 @@ String strengthSetLabel(
   int reps, {
   int? repsMax,
   WeightUnit unit = WeightUnit.kg,
+  Exercise? exercise,
 }) {
-  return '${formatWeight(weightKg, unit)} ${unit.label} × '
-      '${repsLabel(reps, repsMax)}';
+  final count = repsLabel(reps, repsMax);
+  if (exercise != null && exercise.timed) {
+    return '$count s';
+  }
+  if (exercise != null && exercise.isBodyweight) {
+    if (weightKg == 0) {
+      return '$count reps';
+    }
+    final sign = weightKg > 0 ? '+' : '−';
+    return '$sign${formatWeight(weightKg.abs(), unit)} ${unit.label} × $count';
+  }
+  return '${formatWeight(weightKg, unit)} ${unit.label} × $count';
 }

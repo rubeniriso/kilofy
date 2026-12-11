@@ -77,7 +77,10 @@ extension StatsQueries on GymRepository {
           '''
       SELECT s.routine_id, s.id AS session_id, s.workout_id, s.logged_on,
              el.exercise, el.target_reps, sl.set_index, sl.reps,
-             sl.weight_kg, sl.is_warmup, sl.completed_at
+             sl.weight_kg, sl.is_warmup, sl.completed_at,
+             (SELECT bw.weight_kg FROM body_weights bw
+              WHERE bw.day <= s.logged_on
+              ORDER BY bw.day DESC LIMIT 1) AS body_kg
       FROM set_logs sl
       JOIN exercise_logs el ON el.id = sl.exercise_log_id
       JOIN sessions s ON s.id = el.session_id
@@ -114,6 +117,9 @@ extension StatsQueries on GymRepository {
             warmup: row.read<bool>('is_warmup'),
             routineId: row.read<int>('routine_id'),
             setIndex: row.read<int>('set_index'),
+            bodyweightKg: found.isBodyweight
+                ? row.readNullable<double>('body_kg')
+                : null,
           ),
         ),
       );
@@ -301,12 +307,14 @@ extension StatsQueries on GymRepository {
         continue;
       }
       sessions.add(row.sessionId);
-      if (!row.set.counts) {
+      if (!row.set.isWork) {
         continue;
       }
       final group = row.exercise.muscleGroup;
       sets[group] = (sets[group] ?? 0) + 1;
-      tonnage += row.set.volume;
+      if (row.set.countsForVolume) {
+        tonnage += row.set.volume;
+      }
     }
     return WeekVolume(
       start: from,
@@ -328,7 +336,7 @@ extension StatsQueries on GymRepository {
     ];
     final totals = List<double>.filled(weeks, 0);
     for (final row in rows) {
-      if (!row.set.counts) {
+      if (!row.set.countsForVolume) {
         continue;
       }
       for (var i = 0; i < weeks; i++) {

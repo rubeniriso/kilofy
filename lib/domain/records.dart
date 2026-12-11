@@ -16,6 +16,7 @@ class LiftSet {
     this.warmup = false,
     this.routineId,
     this.setIndex = 0,
+    this.bodyweightKg,
   });
 
   /// Day the set was logged, at midnight.
@@ -26,10 +27,30 @@ class LiftSet {
   final int? routineId;
   final int setIndex;
 
+  /// For bodyweight lifts: the user's weight that day, when logged. The
+  /// set's [weightKg] is then the ballast (or minus the assistance).
+  final double? bodyweightKg;
+
+  /// Counts for records: a positive weight (ballast for bodyweight lifts).
   bool get counts => !warmup && reps > 0 && weightKg > 0;
 
-  /// Weight × reps.
-  double get volume => weightKg * reps;
+  /// A work set with reps, whatever its weight.
+  bool get isWork => !warmup && reps > 0;
+
+  /// Counts for volume: also bodyweight sets once the body weight is known.
+  bool get countsForVolume =>
+      !warmup && reps > 0 && (bodyweightKg != null || weightKg > 0);
+
+  /// Weight × reps. Bodyweight lifts move the body plus ballast, or minus
+  /// assistance, when the body weight is known.
+  double get volume {
+    final body = bodyweightKg;
+    if (body == null) {
+      return weightKg * reps;
+    }
+    final moved = body + weightKg;
+    return (moved < 0 ? 0.0 : moved) * reps;
+  }
 }
 
 /// Estimated one-rep max with the Epley formula. Null past

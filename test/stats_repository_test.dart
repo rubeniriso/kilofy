@@ -55,6 +55,7 @@ void main() {
       'ALTER TABLE workout_exercises DROP COLUMN note',
     );
     await first.customStatement('DROP TABLE session_notes');
+    await first.customStatement('DROP TABLE body_weights');
     for (final column in ['deload_enabled', 'deload_after', 'deload_percent']) {
       await first.customStatement('ALTER TABLE routines DROP COLUMN $column');
     }
