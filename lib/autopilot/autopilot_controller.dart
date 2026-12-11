@@ -24,6 +24,7 @@ class AutopilotStep {
     this.warmup = false,
     this.warmupCount = 0,
     this.placeholderRepsMax,
+    this.loggedRange,
     this.weight,
     this.reps,
     this.rpe,
@@ -54,6 +55,15 @@ class AutopilotStep {
 
   /// Top of the planned rep range. Null is a fixed rep count.
   final int? placeholderRepsMax;
+
+  /// The range the set aimed at when it was logged. Wins over the plan.
+  final RepRange? loggedRange;
+
+  /// The rep range of this set, as logged or else as planned. Null for a
+  /// fixed rep count and for warm-ups.
+  RepRange? get range => warmup
+      ? null
+      : loggedRange ?? RepRange.of(placeholderReps, placeholderRepsMax);
   double? weight;
   int? reps;
 
@@ -81,6 +91,7 @@ class AutopilotStep {
         reps: displayReps,
         suggestedKg: placeholderKg,
         suggestedReps: placeholderReps,
+        range: range,
       );
 }
 
@@ -213,6 +224,7 @@ class AutopilotSession {
             warmup: set.warmup,
             warmupCount: exercise.warmupCount,
             placeholderRepsMax: set.placeholderRepsMax,
+            loggedRange: set.loggedRange,
             done: set.done,
             weight: set.loggedKg,
             reps: set.loggedReps,
@@ -795,6 +807,7 @@ class AutopilotController extends Notifier<AutopilotSession?> {
           reps: step.displayReps,
           warmup: step.warmup,
           rpe: step.rpe,
+          range: step.range,
           completedAt: session.live ? clock.now() : null,
           startedAt: session.startedAt,
         ),

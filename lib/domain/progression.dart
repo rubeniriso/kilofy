@@ -99,8 +99,10 @@ bool isOverride({
   required int reps,
   required double suggestedKg,
   required int suggestedReps,
+  RepRange? range,
 }) {
-  return roundKg(kg) != roundKg(suggestedKg) || reps != suggestedReps;
+  return roundKg(kg) != roundKg(suggestedKg) ||
+      (range == null ? reps != suggestedReps : !range.contains(reps));
 }
 
 /// How a routine moves its lifts forward from one session to the next.

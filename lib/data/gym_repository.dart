@@ -3550,10 +3550,12 @@ class GymRepository {
     required int reps,
     bool warmup = false,
     double? rpe,
+    RepRange? range,
     DateTime? completedAt,
     DateTime? startedAt,
   }) {
     final cleanRpe = _cleanRpe(rpe);
+    final aimed = warmup ? null : range;
     if (exercise.kind != ExerciseKind.strength) {
       throw ArgumentError('That exercise is not a strength set.');
     }
@@ -3608,6 +3610,8 @@ class GymRepository {
               weightKg: Value(cleanWeight),
               isWarmup: Value(warmup),
               rpe: Value(cleanRpe),
+              repsMin: Value(aimed?.min),
+              repsMax: Value(aimed?.max),
               // Editing a set keeps the time it was first ticked off.
               completedAt: Value(previous?.completedAt ?? completedAt),
             ),
@@ -5064,6 +5068,12 @@ class GymRepository {
           setWeights: [for (final set in sets) set.weightKg],
           setRpe: [for (final set in sets) set.rpe],
           setIndexes: [for (final set in sets) set.setIndex],
+          setRanges: [
+            for (final set in sets)
+              set.repsMin == null
+                  ? null
+                  : RepRange.of(set.repsMin!, set.repsMax),
+          ],
           warmupCount: sets.where((set) => set.isWarmup).length,
           targetReps: targetReps,
         );
@@ -5279,6 +5289,7 @@ class GymRepository {
           : null,
       loggedReps: done ? logged.reps[position] : null,
       loggedRpe: done ? logged.setRpe?.elementAtOrNull(position) : null,
+      loggedRange: done ? logged.setRanges?.elementAtOrNull(position) : null,
     );
   }
 

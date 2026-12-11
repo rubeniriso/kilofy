@@ -9,6 +9,7 @@ import 'package:gym_app/widgets/bottom_sheet.dart';
 import 'package:gym_app/widgets/load_mode.dart';
 import 'package:gym_app/widgets/plate_view.dart';
 import 'package:gym_app/widgets/record_badge.dart';
+import 'package:gym_app/widgets/rep_range.dart';
 import 'package:gym_app/theme.dart';
 
 /// The set the lifter just finished, with edit and done controls.
@@ -27,10 +28,17 @@ class StrengthSetRow extends StatelessWidget {
     this.warmup = false,
     this.onWarmup,
     this.record = false,
+    this.range,
+    this.reps,
   });
 
   /// The set beat a personal record.
   final bool record;
+
+  /// The rep range the set aims at, and the [reps] it took. A bar beside
+  /// [label] shows where they landed.
+  final RepRange? range;
+  final int? reps;
 
   /// Whether the set is a warm-up. With [onWarmup] a button turns it into
   /// one, or back into a work set.
@@ -86,6 +94,14 @@ class StrengthSetRow extends StatelessWidget {
                           ),
                         ),
                       ),
+                      if (range != null) ...[
+                        const SizedBox(width: 10),
+                        RepRangeBar(
+                          key: Key('range-bar-$exerciseKey-$setIndex'),
+                          range: range!,
+                          reps: done || !placeholder ? reps : null,
+                        ),
+                      ],
                       if (record) ...[
                         const SizedBox(width: 8),
                         const RecordBadge(),
@@ -202,7 +218,12 @@ class SetPill extends StatelessWidget {
     this.overridden = false,
     this.record = false,
     this.exercise,
+    this.range,
   });
+
+  /// The rep range the set aims at. A bar shows where the reps landed, and
+  /// an open set shows the whole range.
+  final RepRange? range;
 
   /// Changes how [kg] and [reps] read for bodyweight and timed lifts.
   final Exercise? exercise;
@@ -252,6 +273,7 @@ class SetPill extends StatelessWidget {
     final label = strengthSetLabel(
       kg,
       reps,
+      repsMax: placeholder ? range?.max : null,
       unit: context.s.unit,
       exercise: exercise,
     );
@@ -282,7 +304,7 @@ class SetPill extends StatelessWidget {
           onTap: onToggle,
           onLongPress: onEdit,
           child: SizedBox(
-            height: 60,
+            height: range == null ? 60 : 72,
             child: Stack(
               children: [
                 if (record)
@@ -317,7 +339,7 @@ class SetPill extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
-                        '$reps',
+                        placeholder && range != null ? '$range' : '$reps',
                         style: theme.textTheme.titleLarge?.copyWith(
                           color: foreground,
                           fontWeight: done ? FontWeight.w700 : FontWeight.w500,
@@ -337,6 +359,15 @@ class SetPill extends StatelessWidget {
                           color: foreground.withValues(alpha: 0.85),
                         ),
                       ),
+                      if (range != null) ...[
+                        const SizedBox(height: 3),
+                        RepRangeBar(
+                          key: Key('range-bar-$setIndex'),
+                          range: range!,
+                          reps: done ? reps : null,
+                          color: foreground,
+                        ),
+                      ],
                     ],
                   ),
                 ),

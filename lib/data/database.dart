@@ -304,6 +304,11 @@ class SetLogs extends Table {
 
   /// When the set was ticked off. Empty for sets logged afterwards.
   DateTimeColumn get completedAt => dateTime().nullable()();
+
+  /// Rep range the set aimed at (4–6), so the log keeps it even if the
+  /// plan changes later. Empty for a fixed rep count and for warm-ups.
+  IntColumn get repsMin => integer().nullable()();
+  IntColumn get repsMax => integer().nullable()();
 }
 
 /// A note on the workout of [day], or on one [exercise] in it. The day is
@@ -393,7 +398,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 23;
+  int get schemaVersion => 24;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -545,6 +550,10 @@ class AppDatabase extends _$AppDatabase {
       if (from >= 21 && from < 23) {
         // Older databases got the table with this column in `createTable`.
         await migrator.addColumn(bodyWeights, bodyWeights.source);
+      }
+      if (from < 24) {
+        await migrator.addColumn(setLogs, setLogs.repsMin);
+        await migrator.addColumn(setLogs, setLogs.repsMax);
       }
     },
     beforeOpen: (details) async {

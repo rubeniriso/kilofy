@@ -17,6 +17,7 @@ import 'package:gym_app/widgets/adjust_next_sheet.dart';
 import 'package:gym_app/widgets/extra_rest_icon.dart';
 import 'package:gym_app/widgets/hold_countdown.dart';
 import 'package:gym_app/widgets/superset_header.dart';
+import 'package:gym_app/widgets/rep_range.dart';
 import 'package:gym_app/widgets/strength_set_row.dart';
 import 'package:gym_app/widgets/plate_view.dart';
 
@@ -573,6 +574,8 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
   List<Widget> _perform(AutopilotStep step) {
     final theme = Theme.of(context);
     final s = context.s;
+    // A rep range keeps showing the range; the ruler takes the reps done.
+    final ranged = step.exercise.timed ? null : step.range;
     final brightness = theme.brightness;
     final session = ref.read(autopilotProvider)!;
     final form = session.form;
@@ -639,8 +642,12 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
                     child: Text(
                       strengthSetLabel(
                         step.displayKg,
-                        step.displayReps,
-                        repsMax: step.edited ? null : step.placeholderRepsMax,
+                        ranged == null ? step.displayReps : ranged.min,
+                        repsMax: ranged != null
+                            ? ranged.max
+                            : step.edited
+                            ? null
+                            : step.placeholderRepsMax,
                         exercise: step.exercise,
                         unit: context.s.unit,
                       ),
@@ -663,6 +670,16 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
           ),
         ),
       ),
+      if (ranged != null) ...[
+        const SizedBox(height: 20),
+        RepRangeRuler(
+          key: const Key('autopilot-rep-ruler'),
+          range: ranged,
+          value: step.displayReps,
+          onChanged: (reps) =>
+              _controller.editSet(step, step.displayKg, reps, rpe: step.rpe),
+        ),
+      ],
       const SizedBox(height: 28),
       Wrap(
         alignment: WrapAlignment.center,
@@ -768,6 +785,8 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
         ),
         placeholder: !step.edited && !step.done,
         done: step.done,
+        range: step.exercise.timed ? null : step.range,
+        reps: step.displayReps,
         record: step.done && _isRecord(ref.read(autopilotProvider)!, step),
         onEdit: () => _edit(step),
         onToggle: () => _controller.toggleSet(step),
@@ -934,6 +953,8 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
               )
             : null,
         done: confirming.done,
+        range: confirming.exercise.timed ? null : confirming.range,
+        reps: confirming.displayReps,
         record: confirming.done && _isRecord(session, confirming),
         onEdit: () => _edit(confirming),
         onToggle: () => _controller.toggleSet(confirming),

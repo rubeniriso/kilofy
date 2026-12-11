@@ -693,6 +693,30 @@ class LoggedInterval {
   final DurationUnit unit;
 }
 
+/// A planned rep range, such as 4–6. [max] is always above [min].
+class RepRange {
+  const RepRange(this.min, this.max) : assert(max > min);
+
+  /// The range from [reps] to [repsMax], or null for a fixed rep count.
+  static RepRange? of(int reps, int? repsMax) =>
+      repsMax != null && repsMax > reps ? RepRange(reps, repsMax) : null;
+
+  final int min;
+  final int max;
+
+  bool contains(int reps) => reps >= min && reps <= max;
+
+  @override
+  bool operator ==(Object other) =>
+      other is RepRange && other.min == min && other.max == max;
+
+  @override
+  int get hashCode => Object.hash(min, max);
+
+  @override
+  String toString() => '$min–$max';
+}
+
 class LoggedLift {
   const LoggedLift({
     required this.exercise,
@@ -702,6 +726,7 @@ class LoggedLift {
     this.setWeights,
     this.setRpe,
     this.setIndexes,
+    this.setRanges,
     this.warmupCount = 0,
     this.speedKmh,
     this.durationSeconds,
@@ -728,6 +753,10 @@ class LoggedLift {
   /// The place of each set in the session, as logged. Sets can be logged
   /// out of order, so a set left open leaves a gap. Null means 0, 1, 2…
   final List<int>? setIndexes;
+
+  /// The rep range each set aimed at when it was logged. Null entries had
+  /// a fixed rep count.
+  final List<RepRange?>? setRanges;
 
   /// Rep target of the planned slot, so 4-rep and 8-rep logs stay apart.
   final int? targetReps;
@@ -807,10 +836,20 @@ class StrengthSet {
     this.loggedKg,
     this.loggedReps,
     this.loggedRpe,
+    this.loggedRange,
   });
 
   final double placeholderKg;
   final int placeholderReps;
+
+  /// The range the set aimed at when it was logged. Wins over the plan.
+  final RepRange? loggedRange;
+
+  /// The rep range of this set, as logged or else as planned. Null for a
+  /// fixed rep count and for warm-ups.
+  RepRange? get range => warmup
+      ? null
+      : loggedRange ?? RepRange.of(placeholderReps, placeholderRepsMax);
 
   /// Top of the planned rep range. Null is a fixed rep count.
   final int? placeholderRepsMax;
