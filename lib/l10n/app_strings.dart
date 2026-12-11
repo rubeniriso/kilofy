@@ -800,6 +800,8 @@ const _es = <String, String>{
   'Rest': 'Descanso',
   'Swap workout': 'Cambiar entreno',
   'Only this day changes.': 'Solo cambia este día.',
+  'Logged sets move to the new workout.':
+      'Las series registradas pasan al nuevo entreno.',
   'Back to the plan': 'Volver al plan',
   'This day is already logged.': 'Este día ya está registrado.',
   'This day is already logged. Clear its sets to swap it.':
@@ -1224,6 +1226,28 @@ const _es = <String, String>{
   'Lower A': 'Pierna A',
   'Upper B': 'Torso B',
   'Lower B': 'Pierna B',
-  'Percentages of a training max in 4-week cycles. The max goes up each cycle.':
-      'Porcentajes de un máximo de entrenamiento en ciclos de 4 semanas. El máximo sube en cada ciclo.',
+  'Percentages of a training max in 4-week cycles. The max goes up each cycle.': 'Porcentajes de un máximo de entrenamiento en ciclos de 4 semanas. El máximo sube en cada ciclo.',
+  'Widget and Health Connect': 'Widget y Health Connect',
+  'Health Connect': 'Health Connect',
+  'Health Connect is not installed or needs an update.':
+      'Health Connect no está instalado o necesita actualizarse.',
+  'Health Connect is not available on this device.':
+      'Health Connect no está disponible en este dispositivo.',
+  'Install Health Connect': 'Instalar Health Connect',
+  'Send workouts': 'Enviar entrenos',
+  'Duration and type of each session': 'Duración y tipo de cada sesión',
+  'Read body weight': 'Leer peso corporal',
+  'From your scale or another app': 'De tu báscula o de otra app',
+  'Kilo has no permission to write workouts. Allow it in Health Connect.': 'Kilo no tiene permiso para escribir entrenos. Permítelo en Health Connect.',
+  'Kilo has no permission to read weight. Allow it in Health Connect.':
+      'Kilo no tiene permiso para leer el peso. Permítelo en Health Connect.',
+  'A day you typed in Kilo keeps its weight. Only workouts finished in Train after turning this on are sent.': 'Un día que apuntaste en Kilo conserva su peso. Solo se envían los entrenos terminados en Entrenar después de activarlo.',
+  'Home screen widgets': 'Widgets de pantalla de inicio',
+  'Touch and hold an empty spot on your home screen, tap Widgets and look for Kilo. «Today» shows the workout with its weights and a Train button; «Week» shows workouts this week and your streak.': 'Mantén pulsado un hueco de la pantalla de inicio, toca Widgets y busca Kilo. «Hoy» muestra el entreno con sus pesos y un botón Entrenar; «Semana» muestra los entrenos de esta semana y tu racha.',
+  'Done for today': 'Hecho por hoy',
+  'No workout today': 'Hoy no toca entreno',
+  'Pick a workout': 'Elige un entreno',
+  'Choose a routine in the app': 'Elige una rutina en la app',
+  'Streak': 'Racha',
+  'From Health Connect': 'De Health Connect',
 };
