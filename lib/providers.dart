@@ -6,8 +6,10 @@ import 'package:gym_app/data/gym_repository.dart';
 import 'package:gym_app/domain/dates.dart';
 import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/models.dart';
+import 'package:gym_app/domain/units.dart';
 import 'package:gym_app/locale_controller.dart';
 import 'package:gym_app/theme_mode_controller.dart';
+import 'package:gym_app/weight_unit_controller.dart';
 
 final themeModeControllerProvider = Provider<ThemeModeController>((ref) {
   final controller = ThemeModeController();
@@ -17,6 +19,12 @@ final themeModeControllerProvider = Provider<ThemeModeController>((ref) {
 
 final localeControllerProvider = Provider<LocaleController>((ref) {
   final controller = LocaleController();
+  ref.onDispose(controller.dispose);
+  return controller;
+});
+
+final weightUnitControllerProvider = Provider<WeightUnitController>((ref) {
+  final controller = WeightUnitController();
   ref.onDispose(controller.dispose);
   return controller;
 });
@@ -193,6 +201,24 @@ final advancedModeProvider = FutureProvider<bool>((ref) async {
   final repository = await ref.watch(repositoryProvider.future);
   return repository.advancedMode();
 });
+
+/// Bar and plates of the user's gym, for the plate calculator.
+final gymSetupProvider = FutureProvider<GymSetup>((ref) async {
+  ref.watch(dataRevisionProvider);
+  final repository = await ref.watch(repositoryProvider.future);
+  return repository.gymSetup();
+});
+
+/// Lifts that deload next time because of the session logged on that day.
+final upcomingDeloadsProvider =
+    FutureProvider.family<List<DeloadNotice>, ({int routineId, String iso})>((
+      ref,
+      key,
+    ) async {
+      ref.watch(dataRevisionProvider);
+      final repository = await ref.watch(repositoryProvider.future);
+      return repository.upcomingDeloads(key.routineId, parseIsoDate(key.iso));
+    });
 
 extension GymMutation on WidgetRef {
   Future<T> mutate<T>(

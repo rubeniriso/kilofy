@@ -16,6 +16,7 @@ class TemplateFile {
     this.progressionMode = ProgressionMode.linearWeight,
     this.volume = const VolumeSettings(),
     this.rpe = const RpeSettings(),
+    this.deload = const DeloadSettings(),
     this.anchorMonday,
     this.weekStart = DateTime.monday,
     this.startWeightsKg = const {},
@@ -35,6 +36,7 @@ class TemplateFile {
   final ProgressionMode progressionMode;
   final VolumeSettings volume;
   final RpeSettings rpe;
+  final DeloadSettings deload;
   final String? anchorMonday;
 
   /// Weekday a weekly routine's week starts on.
@@ -333,6 +335,15 @@ TemplateFile decodeTemplate(String source) {
           ? map['rpeRepsPerPoint']! as int
           : 1,
     ),
+    deload: DeloadSettings(
+      enabled: map['deloadEnabled'] is bool
+          ? map['deloadEnabled']! as bool
+          : true,
+      after: map['deloadAfter'] is int ? map['deloadAfter']! as int : 3,
+      percent: map['deloadPercent'] is num
+          ? (map['deloadPercent']! as num).toDouble()
+          : 10,
+    ),
     anchorMonday: map['anchorMonday'] as String?,
     weekStart:
         map['weekStart'] is int &&
@@ -388,6 +399,9 @@ Map<String, Object?> _toMap(TemplateFile file) {
     'rpeAdjust': file.rpe.adjust.storageKey,
     'rpeKgPerPoint': file.rpe.kgPerPoint,
     'rpeRepsPerPoint': file.rpe.repsPerPoint,
+    'deloadEnabled': file.deload.enabled,
+    'deloadAfter': file.deload.after,
+    'deloadPercent': file.deload.percent,
     'anchorMonday': file.anchorMonday,
     if (file.weekStart != DateTime.monday) 'weekStart': file.weekStart,
     if (file.customExercises.isNotEmpty)

@@ -1,15 +1,14 @@
-import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/domain/records.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 
 /// Copy for plates, notes, "last time" and the exercise history.
 extension TrainStrings on AppStrings {
   String barWeight(double kg) =>
-      es ? 'barra ${formatKg(kg)} kg' : '${formatKg(kg)} kg bar';
+      es ? 'barra ${weightWithUnit(kg)}' : '${weightWithUnit(kg)} bar';
 
   String closestLoad(double kg) => es
-      ? 'No se puede exacto: lo más cercano es ${formatKg(kg)} kg'
-      : "Can't load it exactly: closest is ${formatKg(kg)} kg";
+      ? 'No se puede exacto: lo más cercano es ${weightWithUnit(kg)}'
+      : "Can't load it exactly: closest is ${weightWithUnit(kg)}";
 
   String lastTimeOn(DateTime day) =>
       es ? 'Última vez · ${chartDay(day)}' : 'Last time · ${chartDay(day)}';
@@ -21,17 +20,17 @@ extension TrainStrings on AppStrings {
     }
     final same = sets.every((set) => set.weightKg == sets.first.weightKg);
     if (same) {
-      return '${formatKg(sets.first.weightKg)} kg × '
+      return '${weightWithUnit(sets.first.weightKg)} × '
           '${sets.map((set) => set.reps).join(', ')}';
     }
     return sets
-        .map((set) => '${formatKg(set.weightKg)} kg × ${set.reps}')
+        .map((set) => '${weightWithUnit(set.weightKg)} × ${set.reps}')
         .join(', ');
   }
 
   String warmupLine(List<LiftSet> sets) {
     final line = sets
-        .map((set) => '${formatKg(set.weightKg)} × ${set.reps}')
+        .map((set) => '${weight(set.weightKg)} × ${set.reps}')
         .join(', ');
     return es ? 'Calentamiento: $line' : 'Warm-up: $line';
   }

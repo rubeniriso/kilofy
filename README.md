@@ -35,7 +35,7 @@ Al crear una rutina puedes partir de una plantilla al estilo StrongLifts. Eliges
 - A: squat, bench press, barbell row.
 - B: squat, overhead press, deadlift.
 
-La sentadilla es una sola progresión, aunque aparezca en A y en B, porque las dos van a 5 repeticiones. Si el mismo ejercicio tiene otro número de repeticiones, esa progresión va aparte. Si la sesión anterior de esa progresión suma más de 24 repeticiones, la siguiente sube 2,5 kg. Si no, el peso se queda. No hay descargas. Fuera de esas 12 semanas, el plan no tiene sesión.
+La sentadilla es una sola progresión, aunque aparezca en A y en B, porque las dos van a 5 repeticiones. Si el mismo ejercicio tiene otro número de repeticiones, esa progresión va aparte. Si la sesión anterior de esa progresión suma más de 24 repeticiones, la siguiente sube 2,5 kg. Si no, el peso se queda. Si fallas 3 sesiones seguidas con el mismo peso, la siguiente baja un 10 % (descarga), redondeado al incremento del ejercicio, y vuelve a subir desde ahí; el resumen lo avisa y permite mantener el peso. Las descargas, los incrementos por ejercicio, la unidad (kg o lb) y la barra y discos de tu gimnasio se ajustan en el menú › Pesos y progresión. Fuera de esas 12 semanas, el plan no tiene sesión.
 
 ## Catálogo y cardio
 

@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:gym_app/backup/backup_settings.dart';
 import 'package:gym_app/locale_controller.dart';
 import 'package:gym_app/rest_alerts/rest_alert_settings.dart';
+import 'package:gym_app/domain/units.dart';
 import 'package:gym_app/theme_mode_controller.dart';
+import 'package:gym_app/weight_unit_controller.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
@@ -20,6 +22,7 @@ class AppPreferences {
   final themeMode = ThemeModeController();
   final locale = LocaleController();
   final restAlerts = RestAlertSettings();
+  final weightUnit = WeightUnitController();
   final backup = BackupSettings();
 
   Future<void> _pending = Future.value();
@@ -49,6 +52,7 @@ class AppPreferences {
     themeMode.addListener(_save);
     locale.addListener(_save);
     restAlerts.addListener(_save);
+    weightUnit.addListener(_save);
     backup.addListener(_save);
   }
 
@@ -59,6 +63,7 @@ class AppPreferences {
       themeMode: themeMode,
       locale: locale,
       restAlerts: restAlerts,
+      weightUnit: weightUnit,
     );
     if (data['backup'] case final Map<String, dynamic> saved) {
       backup.apply(saved);
@@ -70,6 +75,7 @@ class AppPreferences {
       themeMode: themeMode,
       locale: locale,
       restAlerts: restAlerts,
+      weightUnit: weightUnit,
     ),
     'backup': backup.toJson(),
   };
@@ -96,6 +102,7 @@ class AppPreferences {
     themeMode.dispose();
     locale.dispose();
     restAlerts.dispose();
+    weightUnit.dispose();
     backup.dispose();
   }
 }
@@ -105,7 +112,9 @@ Map<String, dynamic> preferencesToJson({
   required ThemeModeController themeMode,
   required LocaleController locale,
   required RestAlertSettings restAlerts,
+  WeightUnitController? weightUnit,
 }) => {
+  if (weightUnit != null) 'weightUnit': weightUnit.unit.label,
   'theme': themeMode.mode.name,
   'language': locale.language.name,
   'restSound': restAlerts.sound,
@@ -119,7 +128,11 @@ void applyPreferences(
   required ThemeModeController themeMode,
   required LocaleController locale,
   required RestAlertSettings restAlerts,
+  WeightUnitController? weightUnit,
 }) {
+  if (data['weightUnit'] case final String unit) {
+    weightUnit?.setUnit(WeightUnit.fromStorage(unit));
+  }
   final theme = ThemeMode.values.asNameMap()[data['theme']];
   if (theme != null) {
     themeMode.setMode(theme);

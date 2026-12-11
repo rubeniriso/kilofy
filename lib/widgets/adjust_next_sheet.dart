@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/progression.dart';
+import 'package:gym_app/domain/units.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/providers.dart';
 
@@ -124,10 +125,13 @@ class _AdjustNextSheetState extends ConsumerState<_AdjustNextSheet> {
                   children: [
                     _Delta(
                       key: Key('adjust-kg-${exercise.storageKey}'),
-                      label: 'kg',
+                      label: s.weightLabel,
                       value: _changes[exercise]!.deltaKg,
-                      onChanged: (up) =>
-                          _bump(exercise, NextChange(deltaKg: up ? 2.5 : -2.5)),
+                      weight: true,
+                      onChanged: (up) {
+                        final step = defaultIncrementKg(s.unit);
+                        _bump(exercise, NextChange(deltaKg: up ? step : -step));
+                      },
                     ),
                     _Delta(
                       key: Key('adjust-sets-${exercise.storageKey}'),
@@ -194,17 +198,22 @@ class _Delta extends StatelessWidget {
     required this.label,
     required this.value,
     required this.onChanged,
+    this.weight = false,
   });
 
   final String label;
   final double value;
+
+  /// [value] is kilograms, shown in the user's unit.
+  final bool weight;
   final ValueChanged<bool> onChanged;
 
   @override
   Widget build(BuildContext context) {
     final text = value == 0
         ? '±0 $label'
-        : '${value > 0 ? '+' : ''}${formatKg(value)} $label';
+        : '${value > 0 ? '+' : ''}'
+              '${weight ? context.s.weight(value) : formatKg(value)} $label';
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [

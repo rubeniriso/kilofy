@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gym_app/domain/models.dart';
-import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/providers.dart';
 import 'package:gym_app/widgets/database_view.dart';
@@ -47,7 +46,11 @@ class ProgressScreen extends ConsumerWidget {
                     targetReps: row.targetReps,
                   ),
                 ),
-                subtitle: Text(row.latestLabel ?? s.text('No sessions yet')),
+                subtitle: Text(
+                  row.latestUnit == 'kg' && row.latestValue != null
+                      ? s.weightWithUnit(row.latestValue!)
+                      : row.latestLabel ?? s.text('No sessions yet'),
+                ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () {
                   final reps = row.targetReps;
@@ -161,7 +164,8 @@ class _ProgressBodyState extends State<_ProgressBody> {
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Text(
-                '${s.longDate(point.day)} · ${_value(point.value, selected.unit)} ${selected.unit}',
+                '${s.longDate(point.day)} · ${_value(point.value, selected.unit)} '
+                '${selected.unit == 'kg' ? s.weightLabel : selected.unit}',
               ),
             ),
         ],
@@ -173,6 +177,6 @@ class _ProgressBodyState extends State<_ProgressBody> {
     if (unit == 'min') {
       return value.round().toString();
     }
-    return formatKg(value);
+    return context.s.weight(value);
   }
 }

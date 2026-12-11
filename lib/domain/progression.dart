@@ -36,8 +36,9 @@ double? tryParseKg(String text) {
 /// The previous logged session of that lift is the only input. More than 24
 /// reps adds [increment]. Kilograms are added. A percent is that share of the
 /// previous weight. An amount of zero leaves the weight where it is. A
-/// finished 5×5 is 25 reps, so the increase requires every rep. There is no
-/// deload. With no previous session, the starting weight is used.
+/// finished 5×5 is 25 reps, so the increase requires every rep. Deloads are
+/// added by [LinearWeightProgression]. With no previous session, the
+/// starting weight is used.
 double? prescribe({
   required double? previousWeightKg,
   required int? previousReps,
@@ -172,6 +173,8 @@ class ProgressionInput {
     this.increment = standardIncrement,
     this.volume = const VolumeSettings(),
     this.rpe = const RpeSettings(),
+    this.recent = const [],
+    this.deload = const DeloadSettings(),
   });
 
   /// Sets and reps written in the routine.
@@ -190,6 +193,74 @@ class ProgressionInput {
 
   /// Only read by [RpeProgression].
   final RpeSettings rpe;
+
+  /// Recent sessions of this lift, newest first. The first one is
+  /// [previous]. Only read for deloads, so it may hold fewer sessions.
+  final List<PreviousPerformance> recent;
+
+  /// Only read by [LinearWeightProgression].
+  final DeloadSettings deload;
+
+  /// Weights are rounded to multiples of this: the exercise increment in
+  /// kilograms, or 2.5 kg when it is a percent or zero.
+  double get stepKg =>
+      increment.unit == IncrementUnit.kilograms && increment.amount > 0
+      ? increment.amount
+      : 2.5;
+}
+
+/// When linear weight progression takes weight off after a stall.
+class DeloadSettings {
+  const DeloadSettings({
+    this.enabled = true,
+    this.after = 3,
+    this.percent = 10,
+  });
+
+  final bool enabled;
+
+  /// Failed sessions in a row at the same weight that trigger a deload.
+  final int after;
+
+  /// Share of the weight taken off.
+  final double percent;
+}
+
+/// Rounds [kilograms] to the nearest multiple of [stepKg] (1.25 kg with
+/// micro plates, 2 kg for dumbbells, 5 lb, …).
+double roundToStep(double kilograms, double stepKg) {
+  if (stepKg <= 0 || stepKg.isNaN) {
+    return roundKg(kilograms);
+  }
+  return roundKg((kilograms / stepKg).round() * stepKg);
+}
+
+/// The weight after a stall, or null when there is no deload.
+///
+/// A session fails when it has fewer reps than planned. The last
+/// [DeloadSettings.after] sessions must all fail, all at the weight of the
+/// last one. One success in between, or a changed weight, starts the count
+/// again. The next weight is [DeloadSettings.percent] lighter, rounded to
+/// the exercise step, and the lift climbs back up from there.
+double? deloadWeight(ProgressionInput input) {
+  final rules = input.deload;
+  final previous = input.previous;
+  if (!rules.enabled || previous == null || rules.after < 1) {
+    return null;
+  }
+  final recent = input.recent.isEmpty ? [previous] : input.recent;
+  if (recent.length < rules.after) {
+    return null;
+  }
+  final planned = input.plannedSets * input.plannedReps;
+  final weight = roundKg(previous.weightKg);
+  for (final session in recent.take(rules.after)) {
+    if (roundKg(session.weightKg) != weight || session.totalReps >= planned) {
+      return null;
+    }
+  }
+  final next = roundToStep(weight * (1 - rules.percent / 100), input.stepKg);
+  return next < weight ? next : null;
 }
 
 /// What RPE progression changes.
@@ -235,9 +306,7 @@ bool isValidRpe(double? rpe) =>
     rpe != null && !rpe.isNaN && rpe >= 1 && rpe <= 10;
 
 /// Rounds to the nearest 2.5 kg, the smallest pair of plates.
-double roundToPlates(double kilograms) {
-  return roundKg((kilograms / 2.5).round() * 2.5);
-}
+double roundToPlates(double kilograms) => roundToStep(kilograms, 2.5);
 
 /// What linear volume adds each time.
 enum VolumeTarget {
@@ -282,11 +351,15 @@ class Prescription {
     required this.weightKg,
     required this.sets,
     required this.reps,
+    this.deloadFromKg,
   });
 
   final double? weightKg;
   final int sets;
   final int reps;
+
+  /// The stalled weight when this is a deload, so the app can say so.
+  final double? deloadFromKg;
 }
 
 /// One way of planning the next session from the previous one.
@@ -318,12 +391,21 @@ class ManualProgression extends ProgressionStrategy {
 }
 
 /// Adds the increment when the previous session had more than 24 reps.
-/// See [prescribe].
+/// See [prescribe]. After a stall it deloads, see [deloadWeight].
 class LinearWeightProgression extends ProgressionStrategy {
   const LinearWeightProgression();
 
   @override
   Prescription next(ProgressionInput input) {
+    final deload = deloadWeight(input);
+    if (deload != null) {
+      return Prescription(
+        weightKg: deload,
+        sets: input.plannedSets,
+        reps: input.plannedReps,
+        deloadFromKg: roundKg(input.previous!.weightKg),
+      );
+    }
     return Prescription(
       weightKg: prescribe(
         previousWeightKg: input.previous?.weightKg,
@@ -409,7 +491,7 @@ double _addIncrement(double weightKg, WeightIncrement increment) {
 ///
 /// The average RPE of the logged sets is compared with the target. Each point
 /// under it adds [RpeSettings.kgPerPoint] (or reps), each point over it
-/// takes them off. Weights are rounded to the nearest 2.5 kg. With no RPE
+/// takes them off. Weights are rounded to the exercise step. With no RPE
 /// logged, the previous values repeat.
 class RpeProgression extends ProgressionStrategy {
   const RpeProgression();
@@ -434,7 +516,7 @@ class RpeProgression extends ProgressionStrategy {
         return Prescription(
           weightKg: average == null
               ? roundKg(previous.weightKg)
-              : roundToPlates(next < 0 ? 0 : next),
+              : roundToStep(next < 0 ? 0 : next, input.stepKg),
           sets: input.plannedSets,
           reps: input.plannedReps,
         );

@@ -17,6 +17,13 @@ class AppSettings extends Table {
   /// Shows advanced features such as RPE progression.
   BoolColumn get advancedMode => boolean().withDefault(const Constant(false))();
 
+  /// Bar of the user's gym, in kilograms. Read by the plate calculator.
+  RealColumn get barKg => real().withDefault(const Constant(20))();
+
+  /// Plates of the user's gym in kilograms, comma separated, heaviest first.
+  TextColumn get platesKg =>
+      text().withDefault(const Constant('25,20,15,10,5,2.5,1.25'))();
+
   @override
   Set<Column<Object>> get primaryKey => {id};
 }
@@ -60,6 +67,11 @@ class Routines extends Table {
   TextColumn get volumeTarget => text().withDefault(const Constant('reps'))();
   IntColumn get volumeStep => integer().withDefault(const Constant(1))();
   IntColumn get volumeMaxReps => integer().nullable()();
+
+  /// Linear weight deloads. See `DeloadSettings`.
+  BoolColumn get deloadEnabled => boolean().withDefault(const Constant(true))();
+  IntColumn get deloadAfter => integer().withDefault(const Constant(3))();
+  RealColumn get deloadPercent => real().withDefault(const Constant(10))();
 
   /// RPE progression rules. See `RpeSettings`.
   RealColumn get rpeTarget => real().withDefault(const Constant(8))();
@@ -356,7 +368,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 19;
+  int get schemaVersion => 20;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -487,6 +499,13 @@ class AppDatabase extends _$AppDatabase {
       if (from < 19) {
         await migrator.addColumn(workoutExercises, workoutExercises.note);
         await migrator.createTable(sessionNotes);
+      }
+      if (from < 20) {
+        await migrator.addColumn(appSettings, appSettings.barKg);
+        await migrator.addColumn(appSettings, appSettings.platesKg);
+        await migrator.addColumn(routines, routines.deloadEnabled);
+        await migrator.addColumn(routines, routines.deloadAfter);
+        await migrator.addColumn(routines, routines.deloadPercent);
       }
     },
     beforeOpen: (details) async {

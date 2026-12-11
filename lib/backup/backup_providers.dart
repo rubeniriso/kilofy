@@ -25,6 +25,7 @@ final backupServiceProvider = FutureProvider<BackupService>((ref) async {
   final db = await ref.watch(databaseProvider.future);
   final themeMode = ref.watch(themeModeControllerProvider);
   final locale = ref.watch(localeControllerProvider);
+  final weightUnit = ref.watch(weightUnitControllerProvider);
   final restAlerts = ref.watch(restAlertSettingsProvider);
   final testing = Platform.environment.containsKey('FLUTTER_TEST');
   return BackupService(
@@ -41,12 +42,14 @@ final backupServiceProvider = FutureProvider<BackupService>((ref) async {
       themeMode: themeMode,
       locale: locale,
       restAlerts: restAlerts,
+      weightUnit: weightUnit,
     ),
     applyPreferences: (data) => applyPreferences(
       data,
       themeMode: themeMode,
       locale: locale,
       restAlerts: restAlerts,
+      weightUnit: weightUnit,
     ),
   );
 });

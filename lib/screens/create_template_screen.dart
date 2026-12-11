@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gym_app/domain/dates.dart';
 import 'package:gym_app/domain/exercise.dart';
-import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/providers.dart';
 
@@ -64,7 +63,7 @@ class _CreateTemplateScreenState extends ConsumerState<CreateTemplateScreen> {
     }
     final weights = <Exercise, double>{};
     for (final exercise in Exercise.strongLifts) {
-      final weight = tryParseKg(_weights[exercise]!.text);
+      final weight = context.s.parseWeightText(_weights[exercise]!.text);
       if (weight == null) {
         setState(() => _error = 'Enter a weight for every exercise.');
         return;
@@ -144,7 +143,7 @@ class _CreateTemplateScreenState extends ConsumerState<CreateTemplateScreen> {
             controller: _weights[exercise],
             decoration: InputDecoration(
               labelText: s.exerciseName(exercise),
-              suffixText: 'kg',
+              suffixText: context.s.weightLabel,
               border: const OutlineInputBorder(),
             ),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),

@@ -21,7 +21,7 @@ The phone build is Android. On this machine, `flutter run` opens a Linux desktop
 ## Easy to get wrong
 
 - The base template prescribes deadlift at 5×5, same as the other lifts.
-- Progression reads the previous logged session of that exercise (rep total greater than 24 adds 2.5 kg). Squat is one stream across workouts A and B. No deloads.
+- Progression reads the previous logged session of that exercise (rep total greater than 24 adds 2.5 kg). Squat is one stream across workouts A and B. Linear weight deloads after N failed sessions in a row at the same weight (default 3, 10 %, see `deloadWeight`). Weights are stored in kg; the kg/lb unit only changes display and input (`lib/domain/units.dart`, `AppStrings.weight*`).
 - Many routines, one current. Home opens on the current routine.
 
 ## Plan

@@ -1,7 +1,7 @@
 import 'package:gym_app/domain/exercise.dart';
-import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/domain/records.dart';
 import 'package:gym_app/domain/stats.dart';
+import 'package:gym_app/domain/units.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 
 /// Copy for the workout summary, records and volume screens.
@@ -26,13 +26,15 @@ extension StatsStrings on AppStrings {
   }
 
   /// "4,320 kg" or "4.320 kg".
-  String kgTotal(double kg) => '${groupDigits(kg.round())} kg';
+  String kgTotal(double kg) =>
+      '${groupDigits(kgToUnit(kg, unit).round())} $weightLabel';
 
   /// "12.9 t".
   String tonnes(double kg) {
-    final value = (kg / 100).round() / 10;
+    final value = (kgToUnit(kg, unit) / 100).round() / 10;
     final text = value.toStringAsFixed(1);
-    return '${es ? text.replaceAll('.', ',') : text} t';
+    final suffix = unit == WeightUnit.lb ? 'k lb' : ' t';
+    return '${es ? text.replaceAll('.', ',') : text}$suffix';
   }
 
   String groupDigits(int value) {
@@ -73,19 +75,19 @@ extension StatsStrings on AppStrings {
     String was(String value) => es ? '(antes $value)' : '(was $value)';
     return switch (broken.kind) {
       RecordKind.heaviest =>
-        '$name · ${es ? 'más peso' : 'heaviest'} ${formatKg(broken.value)} kg'
-            '${before == null ? '' : ' ${was('${formatKg(before)} kg')}'}',
+        '$name · ${es ? 'más peso' : 'heaviest'} ${weightWithUnit(broken.value)}'
+            '${before == null ? '' : ' ${was('${weightWithUnit(before)}')}'}',
       RecordKind.repMax =>
-        '$name · ${formatKg(broken.value)} kg × ${broken.reps}'
-            '${before == null ? '' : ' ${was('${formatKg(before)} kg')}'}',
+        '$name · ${weightWithUnit(broken.value)} × ${broken.reps}'
+            '${before == null ? '' : ' ${was('${weightWithUnit(before)}')}'}',
       RecordKind.estimatedMax =>
         '$name · ${es ? '1RM estimado' : 'estimated 1RM'} '
-            '${broken.value.round()} kg'
-            '${before == null ? '' : ' ${was('${before.round()}')}'}',
+            '${weightWhole(broken.value)}'
+            '${before == null ? '' : ' ${was(weightWhole(before))}'}',
       RecordKind.bestSet =>
         '$name · ${es ? 'mejor serie' : 'best set'} '
-            '${broken.value.round()} kg'
-            '${before == null ? '' : ' ${was('${before.round()}')}'}',
+            '${weightWhole(broken.value)}'
+            '${before == null ? '' : ' ${was(weightWhole(before))}'}',
     };
   }
 
@@ -100,7 +102,7 @@ extension StatsStrings on AppStrings {
       case Trend.down:
         if (comparison.deltaKg != 0) {
           final sign = comparison.deltaKg > 0 ? '+' : '−';
-          return '$sign${formatKg(comparison.deltaKg.abs())} kg';
+          return '$sign${weightWithUnit(comparison.deltaKg.abs())}';
         }
         final reps = comparison.deltaReps;
         final sign = reps > 0 ? '+' : '−';
@@ -110,7 +112,7 @@ extension StatsStrings on AppStrings {
   }
 
   String repsChip(int reps, double kg) =>
-      '$reps ${reps == 1 ? 'rep' : 'reps'} · ${formatKg(kg)} kg';
+      '$reps ${reps == 1 ? 'rep' : 'reps'} · ${weightWithUnit(kg)}';
 
   /// "8 – 14 Dec · 3 workouts".
   String weekRange(DateTime start, DateTime end, int sessions) {

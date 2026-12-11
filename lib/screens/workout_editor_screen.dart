@@ -743,7 +743,7 @@ class _PlannedSetRow extends StatelessWidget {
     final scheme = theme.colorScheme;
     final brightness = theme.brightness;
     final s = context.s;
-    final weight = set.weightKg == null ? '–' : '${formatKg(set.weightKg!)} kg';
+    final weight = set.weightKg == null ? '–' : s.weightWithUnit(set.weightKg!);
     final reps = s.repsText(set.reps, set.repsMax);
     return Material(
       color: set.warmup
@@ -990,7 +990,7 @@ class _ExerciseSummary extends StatelessWidget {
       ExerciseKind.strength => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(_strengthSummary(exercise), style: muted),
+          Text(_strengthSummary(exercise, context.s), style: muted),
           if (exercise.warmupCount > 0 ||
               exercise.restSeconds != null ||
               exercise.increment != null)
@@ -1018,7 +1018,7 @@ class _ExerciseSummary extends StatelessWidget {
                       children: [
                         const PlateUpIcon(),
                         const SizedBox(width: 8),
-                        Text(formatIncrement(exercise.increment!)),
+                        Text(context.s.increment(exercise.increment!)),
                       ],
                     ),
                 ],
@@ -1057,7 +1057,7 @@ class _WarmupChip extends StatelessWidget {
 
 /// `5 × 5 · 60 kg` for identical sets. Sets planned one by one list their
 /// reps and the weight span of the working sets.
-String _strengthSummary(WorkoutExerciseDetails exercise) {
+String _strengthSummary(WorkoutExerciseDetails exercise, AppStrings s) {
   final working = [
     for (final set in exercise.plannedSets)
       if (!set.warmup) set,
@@ -1079,8 +1079,8 @@ String _strengthSummary(WorkoutExerciseDetails exercise) {
   }
   final low = weights.reduce((a, b) => a < b ? a : b);
   final high = weights.reduce((a, b) => a > b ? a : b);
-  final kg = low == high ? formatKg(low) : '${formatKg(low)}–${formatKg(high)}';
-  return '$volume · $kg kg';
+  final kg = low == high ? s.weight(low) : '${s.weight(low)}–${s.weight(high)}';
+  return '$volume · $kg ${s.weightLabel}';
 }
 
 class _TargetField extends StatelessWidget {

@@ -17,12 +17,14 @@ import 'package:gym_app/rest_alerts/rest_alerts_binder.dart';
 import 'package:gym_app/router.dart';
 import 'package:gym_app/theme.dart';
 import 'package:gym_app/theme_mode_controller.dart';
+import 'package:gym_app/weight_unit_controller.dart';
 
 class GymApp extends StatelessWidget {
   const GymApp({
     super.key,
     this.themeMode,
     this.locale,
+    this.weightUnit,
     this.database,
     this.clock,
     this.restAlerts,
@@ -33,6 +35,9 @@ class GymApp extends StatelessWidget {
 
   final ThemeModeController? themeMode;
   final LocaleController? locale;
+
+  /// kg or lb, saved with the preferences.
+  final WeightUnitController? weightUnit;
   final AppDatabase? database;
   final DateTime Function()? clock;
 
@@ -55,6 +60,8 @@ class GymApp extends StatelessWidget {
         if (themeMode != null)
           themeModeControllerProvider.overrideWithValue(themeMode!),
         if (locale != null) localeControllerProvider.overrideWithValue(locale!),
+        if (weightUnit != null)
+          weightUnitControllerProvider.overrideWithValue(weightUnit!),
         if (database != null) databaseProvider.overrideWith((ref) => database!),
         if (clock != null) clockProvider.overrideWithValue(clock!),
         if (restAlerts != null)
@@ -82,6 +89,7 @@ class _GymScaffoldState extends ConsumerState<GymScaffold>
     with WidgetsBindingObserver {
   late final ThemeModeController _themeMode;
   late final LocaleController _locale;
+  late final WeightUnitController _unit;
   late final GoRouter _router;
   late Locale _platform;
 
@@ -90,6 +98,7 @@ class _GymScaffoldState extends ConsumerState<GymScaffold>
     super.initState();
     _themeMode = ref.read(themeModeControllerProvider);
     _locale = ref.read(localeControllerProvider);
+    _unit = ref.read(weightUnitControllerProvider);
     _router = createRouter(_themeMode, _locale);
     _platform = WidgetsBinding.instance.platformDispatcher.locale;
     WidgetsBinding.instance.addObserver(this);
@@ -116,7 +125,7 @@ class _GymScaffoldState extends ConsumerState<GymScaffold>
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([_themeMode, _locale]),
+      listenable: Listenable.merge([_themeMode, _locale, _unit]),
       builder: (context, _) {
         final locale = _locale.resolve(_platform);
         return MaterialApp.router(
@@ -134,7 +143,10 @@ class _GymScaffoldState extends ConsumerState<GymScaffold>
           routerConfig: _router,
           builder: (context, child) {
             return AppStringsScope(
-              strings: AppStrings(Localizations.localeOf(context)),
+              strings: AppStrings(
+                Localizations.localeOf(context),
+                unit: _unit.unit,
+              ),
               child: Directionality(
                 textDirection: TextDirection.ltr,
                 child: RestAlertsBinder(

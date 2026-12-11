@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gym_app/data/stats_queries.dart';
 import 'package:gym_app/domain/dates.dart';
 import 'package:gym_app/domain/exercise.dart';
-import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/domain/records.dart';
 import 'package:gym_app/domain/stats.dart';
 import 'package:gym_app/l10n/app_strings.dart';
@@ -185,12 +184,12 @@ class _RecordCard extends StatelessWidget {
             children: [
               figure(
                 s.text('Estimated 1RM'),
-                estimate == null ? '–' : '${estimate.round()} kg',
+                estimate == null ? '–' : s.weightWhole(estimate),
               ),
-              figure(s.text('Heaviest'), '${formatKg(records.heaviest!)} kg'),
+              figure(s.text('Heaviest'), s.weightWithUnit(records.heaviest!)),
               figure(
                 s.text('Best set'),
-                best == null ? '–' : '${best.volume.round()} kg',
+                best == null ? '–' : s.weightWhole(best.volume),
               ),
             ],
           ),

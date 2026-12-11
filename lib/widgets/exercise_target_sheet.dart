@@ -123,7 +123,7 @@ class _TargetSheetState extends State<_TargetSheet> {
   void _submit() {
     switch (widget.exercise.kind) {
       case ExerciseKind.strength:
-        final weight = tryParseKg(_weight.text);
+        final weight = context.s.parseWeightText(_weight.text);
         if (weight == null) {
           setState(() => _error = 'Enter a weight.');
           return;
@@ -341,7 +341,7 @@ class _TargetSheetState extends State<_TargetSheet> {
           TextField(
             controller: _weight,
             decoration: InputDecoration(
-              labelText: s.text('Weight (kg)'),
+              labelText: s.weightFieldLabel,
               border: const OutlineInputBorder(),
             ),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
