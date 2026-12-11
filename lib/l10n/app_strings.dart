@@ -814,6 +814,10 @@ const _es = <String, String>{
   'Dynamic': 'Dinámica',
   'Custom Pattern': 'Patrón personalizado',
   'Static': 'Estática',
+  'Each workout has a fixed day of the week.':
+      'Cada entrenamiento tiene un día fijo de la semana.',
+  'You choose the workout each day you train.':
+      'Eliges el entrenamiento cada día que entrenas.',
   'Delete routine': 'Borrar rutina',
   'Create routine': 'Crear rutina',
   'Create': 'Crear',

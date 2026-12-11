@@ -6,6 +6,7 @@ import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/domain/routine_kind.dart';
+import 'package:gym_app/widgets/routine_kind_picker.dart';
 import 'package:gym_app/domain/schedule.dart';
 import 'package:gym_app/domain/sprint.dart';
 import 'package:gym_app/l10n/app_strings.dart';
@@ -310,24 +311,11 @@ class _ChangeTypeDialogState extends State<_ChangeTypeDialog> {
     final s = context.s;
     return AlertDialog(
       title: Text(s.text('Change type')),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final kind in RoutineKind.values)
-            ListTile(
-              key: Key('routine-type-${kind.name}'),
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              visualDensity: VisualDensity.compact,
-              leading: Icon(
-                _kind == kind
-                    ? Icons.radio_button_checked
-                    : Icons.radio_button_off,
-              ),
-              title: Text(s.routineKind(kind)),
-              onTap: () => setState(() => _kind = kind),
-            ),
-        ],
+      content: SingleChildScrollView(
+        child: RoutineKindPicker(
+          selected: _kind,
+          onChanged: (kind) => setState(() => _kind = kind),
+        ),
       ),
       actions: [
         TextButton(
