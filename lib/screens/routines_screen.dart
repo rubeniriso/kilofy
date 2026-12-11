@@ -13,6 +13,7 @@ import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/schedule.dart';
 import 'package:gym_app/theme.dart';
 import 'package:gym_app/widgets/database_view.dart';
+import 'package:gym_app/widgets/routine_kind_picker.dart';
 import 'package:gym_app/widgets/ui.dart';
 
 class RoutinesScreen extends ConsumerWidget {
@@ -249,24 +250,11 @@ class _NewRoutineDialogState extends State<_NewRoutineDialog> {
             ),
             const SizedBox(height: 16),
             Text(s.text('Type'), style: Theme.of(context).textTheme.labelLarge),
-            for (final kind in RoutineKind.values)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                visualDensity: VisualDensity.compact,
-                leading: Icon(
-                  _kind == kind
-                      ? Icons.radio_button_checked
-                      : Icons.radio_button_off,
-                ),
-                title: Text(s.routineKind(kind)),
-                onTap: () => setState(() => _kind = kind),
-              ),
-            if (_kind == RoutineKind.customPattern)
-              Text(
-                s.text('Numbered days repeat on the calendar.'),
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
+            const SizedBox(height: 8),
+            RoutineKindPicker(
+              selected: _kind,
+              onChanged: (kind) => setState(() => _kind = kind),
+            ),
           ],
         ),
       ),
