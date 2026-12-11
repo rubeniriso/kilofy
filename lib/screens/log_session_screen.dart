@@ -14,6 +14,7 @@ import 'package:gym_app/screens/sprint_timer_screen.dart';
 import 'package:gym_app/widgets/duration_picker.dart';
 import 'package:gym_app/widgets/exercise_aids.dart';
 import 'package:gym_app/widgets/exercise_picker.dart';
+import 'package:gym_app/widgets/rep_range.dart';
 import 'package:gym_app/widgets/strength_set_row.dart';
 import 'package:gym_app/widgets/swap_workout.dart';
 import 'package:gym_app/widgets/ui.dart';
@@ -626,6 +627,27 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
       });
       return;
     }
+    final range = draft.range;
+    if (range != null && !_currentExercise(seed).timed) {
+      // A rep range asks how many reps it took before ticking it off.
+      final s = context.s;
+      final reps = await pickRangeReps(
+        context,
+        title:
+            '${s.setNumber(index + 1)} · ${s.exerciseName(_currentExercise(seed))}',
+        range: range,
+        reps: draft.displayReps,
+        saveLabel: (reps) =>
+            '${s.text('Save')} · ${strengthSetLabel(draft.displayKg, reps, exercise: _currentExercise(seed), unit: s.unit)}',
+      );
+      if (!mounted || reps == null) {
+        return;
+      }
+      setState(() {
+        draft.reps = reps;
+        draft.edited = true;
+      });
+    }
     await _saveSet(form, seed, index);
   }
 
@@ -649,6 +671,7 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
           reps: draft.displayReps,
           rpe: draft.rpe,
           warmup: draft.warmup,
+          range: draft.range,
           completedAt: _pastDay ? null : ref.read(clockProvider)(),
         ),
       );
@@ -746,6 +769,9 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
                   onEdit: () => _editSet(form, exercise, index),
                   onToggle: () => _toggleSet(form, exercise, index),
                   exercise: _currentExercise(exercise),
+                  range: _currentExercise(exercise).timed
+                      ? null
+                      : drafts[index].range,
                 ),
             ],
           ),
@@ -836,6 +862,7 @@ class _SetDraft {
   _SetDraft.fromSeed(StrengthSet set)
     : placeholderKg = set.placeholderKg,
       placeholderReps = set.placeholderReps,
+      range = set.range,
       warmup = set.warmup,
       weight = set.loggedKg,
       reps = set.loggedReps,
@@ -845,6 +872,9 @@ class _SetDraft {
 
   final double placeholderKg;
   final int placeholderReps;
+
+  /// The rep range to aim at. Null for a fixed rep count and warm-ups.
+  final RepRange? range;
   final bool warmup;
   double? weight;
   int? reps;
@@ -862,6 +892,7 @@ class _SetDraft {
         reps: displayReps,
         suggestedKg: placeholderKg,
         suggestedReps: placeholderReps,
+        range: range,
       );
 }
 

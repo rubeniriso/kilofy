@@ -5,6 +5,7 @@ import 'package:gym_app/domain/sprint.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/theme.dart';
 import 'package:gym_app/widgets/bottom_sheet.dart';
+import 'package:gym_app/widgets/rep_range.dart';
 import 'package:gym_app/widgets/strength_set_row.dart';
 
 enum StepStatus { done, current, pending }
@@ -176,6 +177,7 @@ class _SetLine extends StatelessWidget {
       StepStatus.current => (Icons.play_circle_fill, scheme.tertiary),
       StepStatus.pending => (Icons.circle_outlined, scheme.outline),
     };
+    final range = step.exercise.timed ? null : step.range;
     return Padding(
       key: Key(
         'summary-set-${step.exercise.storageKey}-${step.setIndex}-${status.name}',
@@ -224,6 +226,9 @@ class _SetLine extends StatelessWidget {
             strengthSetLabel(
               step.displayKg,
               step.displayReps,
+              repsMax: range != null && !step.done && !step.edited
+                  ? range.max
+                  : null,
               exercise: step.exercise,
               unit: context.s.unit,
             ),
@@ -235,6 +240,16 @@ class _SetLine extends StatelessWidget {
                   : null,
             ),
           ),
+          if (range != null && step.done) ...[
+            const Spacer(),
+            RepRangeBar(
+              key: Key(
+                'summary-range-${step.exercise.storageKey}-${step.setIndex}',
+              ),
+              range: range,
+              reps: step.displayReps,
+            ),
+          ],
         ],
       ),
     );

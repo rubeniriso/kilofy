@@ -4,6 +4,7 @@ import 'package:gym_app/app.dart';
 import 'package:gym_app/data/database.dart';
 import 'package:gym_app/data/gym_repository.dart';
 import 'package:gym_app/domain/exercise.dart';
+import 'package:gym_app/domain/models.dart';
 
 void main() {
   final anchor = DateTime(2026, 11, 2);
@@ -481,6 +482,102 @@ void main() {
       find.descendant(of: card, matching: find.text('55 kg × 4–6')),
       findsOneWidget,
     );
+
+    await tester.tap(find.byKey(const Key('autopilot-end')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
+    await tester.pumpAndSettle();
+  });
+
+  Future<(AppDatabase, GymRepository, int)> rangeRoutine() async {
+    final database = AppDatabase.memory();
+    final repository = GymRepository(database);
+    final routine = await repository.createRoutine('Push');
+    final workout = await repository.createWorkout(
+      routineId: routine,
+      name: 'Push',
+      linkWeekday: DateTime.monday,
+    );
+    await repository.addExercise(
+      workoutId: workout,
+      exercise: Exercise.benchPress,
+      sets: 3,
+      reps: 4,
+      repsMax: 6,
+      targetWeightKg: 55,
+    );
+    await repository.setCurrentRoutine(routine);
+    await repository.setRestSeconds(routine, 90);
+    return (database, repository, workout);
+  }
+
+  testWidgets('the log asks the reps of a range set on a ruler', (
+    tester,
+  ) async {
+    _usePhone(tester);
+    final (database, repository, workout) = await rangeRoutine();
+    addTearDown(database.close);
+    await _pump(tester, database, anchor);
+
+    await tester.tap(find.text('Log session'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final pill = find.byKey(const Key('set-bench_press-0'));
+    expect(
+      find.descendant(of: pill, matching: find.text('4–6')),
+      findsOneWidget,
+    );
+    await tester.tap(pill);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('rep-ruler-5')));
+    await tester.pump();
+    expect(find.text('Save · 55 kg × 5'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('rep-range-save')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.descendant(of: pill, matching: find.text('5')), findsOneWidget);
+    expect(find.byKey(const Key('range-bar-0')), findsOneWidget);
+
+    // The log keeps the range it aimed at, even after the plan changes.
+    await tester.runAsync(() async {
+      final details = await repository.workoutDetails(workout);
+      await repository.updateExercise(
+        id: details.exercises.single.id,
+        sets: 3,
+        reps: 8,
+        repsMax: 12,
+        saveRepsMax: true,
+      );
+    });
+    final form = await tester.runAsync(() => repository.loadLogForm(anchor));
+    final sets = form!.exercises.single.strengthSets;
+    expect(sets.first.loggedReps, 5);
+    expect(sets.first.range, const RepRange(4, 6));
+    expect(sets[1].range, const RepRange(8, 12));
+  });
+
+  testWidgets('Train picks the reps of a range set on a ruler', (tester) async {
+    _usePhone(tester);
+    final (database, _, _) = await rangeRoutine();
+    addTearDown(database.close);
+    await _pump(tester, database, anchor);
+
+    await tester.tap(find.text('Train'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const Key('autopilot-start')));
+    await tester.pump();
+    expect(find.text('55 kg × 4–6'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('rep-ruler-6')));
+    await tester.pump();
+    // The big label keeps the range; the reps go to the set.
+    expect(find.text('55 kg × 4–6'), findsOneWidget);
+    await tester.tap(find.text('Next'));
+    await tester.pump();
+    expect(find.text('55 kg × 6'), findsOneWidget);
+    expect(find.byKey(const Key('range-bar-bench_press-0')), findsOneWidget);
+    // Inside the range is not an override of the plan.
+    expect(find.byKey(const Key('override-bench_press-0')), findsNothing);
 
     await tester.tap(find.byKey(const Key('autopilot-end')));
     await tester.pumpAndSettle();

@@ -5211,6 +5211,28 @@ class $SetLogsTable extends SetLogs with TableInfo<$SetLogsTable, SetLog> {
     type: DriftSqlType.dateTime,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _repsMinMeta = const VerificationMeta(
+    'repsMin',
+  );
+  @override
+  late final GeneratedColumn<int> repsMin = GeneratedColumn<int>(
+    'reps_min',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _repsMaxMeta = const VerificationMeta(
+    'repsMax',
+  );
+  @override
+  late final GeneratedColumn<int> repsMax = GeneratedColumn<int>(
+    'reps_max',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -5224,6 +5246,8 @@ class $SetLogsTable extends SetLogs with TableInfo<$SetLogsTable, SetLog> {
     isWarmup,
     rpe,
     completedAt,
+    repsMin,
+    repsMax,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -5318,6 +5342,18 @@ class $SetLogsTable extends SetLogs with TableInfo<$SetLogsTable, SetLog> {
         ),
       );
     }
+    if (data.containsKey('reps_min')) {
+      context.handle(
+        _repsMinMeta,
+        repsMin.isAcceptableOrUnknown(data['reps_min']!, _repsMinMeta),
+      );
+    }
+    if (data.containsKey('reps_max')) {
+      context.handle(
+        _repsMaxMeta,
+        repsMax.isAcceptableOrUnknown(data['reps_max']!, _repsMaxMeta),
+      );
+    }
     return context;
   }
 
@@ -5371,6 +5407,14 @@ class $SetLogsTable extends SetLogs with TableInfo<$SetLogsTable, SetLog> {
         DriftSqlType.dateTime,
         data['${effectivePrefix}completed_at'],
       ),
+      repsMin: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}reps_min'],
+      ),
+      repsMax: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}reps_max'],
+      ),
     );
   }
 
@@ -5402,6 +5446,11 @@ class SetLog extends DataClass implements Insertable<SetLog> {
 
   /// When the set was ticked off. Empty for sets logged afterwards.
   final DateTime? completedAt;
+
+  /// Rep range the set aimed at (4–6), so the log keeps it even if the
+  /// plan changes later. Empty for a fixed rep count and for warm-ups.
+  final int? repsMin;
+  final int? repsMax;
   const SetLog({
     required this.id,
     required this.exerciseLogId,
@@ -5414,6 +5463,8 @@ class SetLog extends DataClass implements Insertable<SetLog> {
     required this.isWarmup,
     this.rpe,
     this.completedAt,
+    this.repsMin,
+    this.repsMax,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -5441,6 +5492,12 @@ class SetLog extends DataClass implements Insertable<SetLog> {
     if (!nullToAbsent || completedAt != null) {
       map['completed_at'] = Variable<DateTime>(completedAt);
     }
+    if (!nullToAbsent || repsMin != null) {
+      map['reps_min'] = Variable<int>(repsMin);
+    }
+    if (!nullToAbsent || repsMax != null) {
+      map['reps_max'] = Variable<int>(repsMax);
+    }
     return map;
   }
 
@@ -5467,6 +5524,12 @@ class SetLog extends DataClass implements Insertable<SetLog> {
       completedAt: completedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(completedAt),
+      repsMin: repsMin == null && nullToAbsent
+          ? const Value.absent()
+          : Value(repsMin),
+      repsMax: repsMax == null && nullToAbsent
+          ? const Value.absent()
+          : Value(repsMax),
     );
   }
 
@@ -5487,6 +5550,8 @@ class SetLog extends DataClass implements Insertable<SetLog> {
       isWarmup: serializer.fromJson<bool>(json['isWarmup']),
       rpe: serializer.fromJson<double?>(json['rpe']),
       completedAt: serializer.fromJson<DateTime?>(json['completedAt']),
+      repsMin: serializer.fromJson<int?>(json['repsMin']),
+      repsMax: serializer.fromJson<int?>(json['repsMax']),
     );
   }
   @override
@@ -5504,6 +5569,8 @@ class SetLog extends DataClass implements Insertable<SetLog> {
       'isWarmup': serializer.toJson<bool>(isWarmup),
       'rpe': serializer.toJson<double?>(rpe),
       'completedAt': serializer.toJson<DateTime?>(completedAt),
+      'repsMin': serializer.toJson<int?>(repsMin),
+      'repsMax': serializer.toJson<int?>(repsMax),
     };
   }
 
@@ -5519,6 +5586,8 @@ class SetLog extends DataClass implements Insertable<SetLog> {
     bool? isWarmup,
     Value<double?> rpe = const Value.absent(),
     Value<DateTime?> completedAt = const Value.absent(),
+    Value<int?> repsMin = const Value.absent(),
+    Value<int?> repsMax = const Value.absent(),
   }) => SetLog(
     id: id ?? this.id,
     exerciseLogId: exerciseLogId ?? this.exerciseLogId,
@@ -5533,6 +5602,8 @@ class SetLog extends DataClass implements Insertable<SetLog> {
     isWarmup: isWarmup ?? this.isWarmup,
     rpe: rpe.present ? rpe.value : this.rpe,
     completedAt: completedAt.present ? completedAt.value : this.completedAt,
+    repsMin: repsMin.present ? repsMin.value : this.repsMin,
+    repsMax: repsMax.present ? repsMax.value : this.repsMax,
   );
   SetLog copyWithCompanion(SetLogsCompanion data) {
     return SetLog(
@@ -5555,6 +5626,8 @@ class SetLog extends DataClass implements Insertable<SetLog> {
       completedAt: data.completedAt.present
           ? data.completedAt.value
           : this.completedAt,
+      repsMin: data.repsMin.present ? data.repsMin.value : this.repsMin,
+      repsMax: data.repsMax.present ? data.repsMax.value : this.repsMax,
     );
   }
 
@@ -5571,7 +5644,9 @@ class SetLog extends DataClass implements Insertable<SetLog> {
           ..write('durationUnit: $durationUnit, ')
           ..write('isWarmup: $isWarmup, ')
           ..write('rpe: $rpe, ')
-          ..write('completedAt: $completedAt')
+          ..write('completedAt: $completedAt, ')
+          ..write('repsMin: $repsMin, ')
+          ..write('repsMax: $repsMax')
           ..write(')'))
         .toString();
   }
@@ -5589,6 +5664,8 @@ class SetLog extends DataClass implements Insertable<SetLog> {
     isWarmup,
     rpe,
     completedAt,
+    repsMin,
+    repsMax,
   );
   @override
   bool operator ==(Object other) =>
@@ -5604,7 +5681,9 @@ class SetLog extends DataClass implements Insertable<SetLog> {
           other.durationUnit == this.durationUnit &&
           other.isWarmup == this.isWarmup &&
           other.rpe == this.rpe &&
-          other.completedAt == this.completedAt);
+          other.completedAt == this.completedAt &&
+          other.repsMin == this.repsMin &&
+          other.repsMax == this.repsMax);
 }
 
 class SetLogsCompanion extends UpdateCompanion<SetLog> {
@@ -5619,6 +5698,8 @@ class SetLogsCompanion extends UpdateCompanion<SetLog> {
   final Value<bool> isWarmup;
   final Value<double?> rpe;
   final Value<DateTime?> completedAt;
+  final Value<int?> repsMin;
+  final Value<int?> repsMax;
   const SetLogsCompanion({
     this.id = const Value.absent(),
     this.exerciseLogId = const Value.absent(),
@@ -5631,6 +5712,8 @@ class SetLogsCompanion extends UpdateCompanion<SetLog> {
     this.isWarmup = const Value.absent(),
     this.rpe = const Value.absent(),
     this.completedAt = const Value.absent(),
+    this.repsMin = const Value.absent(),
+    this.repsMax = const Value.absent(),
   });
   SetLogsCompanion.insert({
     this.id = const Value.absent(),
@@ -5644,6 +5727,8 @@ class SetLogsCompanion extends UpdateCompanion<SetLog> {
     this.isWarmup = const Value.absent(),
     this.rpe = const Value.absent(),
     this.completedAt = const Value.absent(),
+    this.repsMin = const Value.absent(),
+    this.repsMax = const Value.absent(),
   }) : exerciseLogId = Value(exerciseLogId),
        setIndex = Value(setIndex),
        reps = Value(reps);
@@ -5659,6 +5744,8 @@ class SetLogsCompanion extends UpdateCompanion<SetLog> {
     Expression<bool>? isWarmup,
     Expression<double>? rpe,
     Expression<DateTime>? completedAt,
+    Expression<int>? repsMin,
+    Expression<int>? repsMax,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -5672,6 +5759,8 @@ class SetLogsCompanion extends UpdateCompanion<SetLog> {
       if (isWarmup != null) 'is_warmup': isWarmup,
       if (rpe != null) 'rpe': rpe,
       if (completedAt != null) 'completed_at': completedAt,
+      if (repsMin != null) 'reps_min': repsMin,
+      if (repsMax != null) 'reps_max': repsMax,
     });
   }
 
@@ -5687,6 +5776,8 @@ class SetLogsCompanion extends UpdateCompanion<SetLog> {
     Value<bool>? isWarmup,
     Value<double?>? rpe,
     Value<DateTime?>? completedAt,
+    Value<int?>? repsMin,
+    Value<int?>? repsMax,
   }) {
     return SetLogsCompanion(
       id: id ?? this.id,
@@ -5700,6 +5791,8 @@ class SetLogsCompanion extends UpdateCompanion<SetLog> {
       isWarmup: isWarmup ?? this.isWarmup,
       rpe: rpe ?? this.rpe,
       completedAt: completedAt ?? this.completedAt,
+      repsMin: repsMin ?? this.repsMin,
+      repsMax: repsMax ?? this.repsMax,
     );
   }
 
@@ -5739,6 +5832,12 @@ class SetLogsCompanion extends UpdateCompanion<SetLog> {
     if (completedAt.present) {
       map['completed_at'] = Variable<DateTime>(completedAt.value);
     }
+    if (repsMin.present) {
+      map['reps_min'] = Variable<int>(repsMin.value);
+    }
+    if (repsMax.present) {
+      map['reps_max'] = Variable<int>(repsMax.value);
+    }
     return map;
   }
 
@@ -5755,7 +5854,9 @@ class SetLogsCompanion extends UpdateCompanion<SetLog> {
           ..write('durationUnit: $durationUnit, ')
           ..write('isWarmup: $isWarmup, ')
           ..write('rpe: $rpe, ')
-          ..write('completedAt: $completedAt')
+          ..write('completedAt: $completedAt, ')
+          ..write('repsMin: $repsMin, ')
+          ..write('repsMax: $repsMax')
           ..write(')'))
         .toString();
   }
@@ -14482,6 +14583,8 @@ typedef $$SetLogsTableCreateCompanionBuilder = SetLogsCompanion Function({
   Value<bool> isWarmup,
   Value<double?> rpe,
   Value<DateTime?> completedAt,
+  Value<int?> repsMin,
+  Value<int?> repsMax,
 });
 typedef $$SetLogsTableUpdateCompanionBuilder = SetLogsCompanion Function({
   Value<int> id,
@@ -14495,6 +14598,8 @@ typedef $$SetLogsTableUpdateCompanionBuilder = SetLogsCompanion Function({
   Value<bool> isWarmup,
   Value<double?> rpe,
   Value<DateTime?> completedAt,
+  Value<int?> repsMin,
+  Value<int?> repsMax,
 });
 
 final class $$SetLogsTableReferences
@@ -14576,6 +14681,16 @@ class $$SetLogsTableFilterComposer
 
   ColumnFilters<DateTime> get completedAt => $composableBuilder(
     column: $table.completedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get repsMin => $composableBuilder(
+    column: $table.repsMin,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get repsMax => $composableBuilder(
+    column: $table.repsMax,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -14662,6 +14777,16 @@ class $$SetLogsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get repsMin => $composableBuilder(
+    column: $table.repsMin,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get repsMax => $composableBuilder(
+    column: $table.repsMax,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$ExerciseLogsTableOrderingComposer get exerciseLogId {
     final $$ExerciseLogsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -14731,6 +14856,12 @@ class $$SetLogsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<int> get repsMin =>
+      $composableBuilder(column: $table.repsMin, builder: (column) => column);
+
+  GeneratedColumn<int> get repsMax =>
+      $composableBuilder(column: $table.repsMax, builder: (column) => column);
+
   $$ExerciseLogsTableAnnotationComposer get exerciseLogId {
     final $$ExerciseLogsTableAnnotationComposer composer = $composerBuilder(
       composer: this,
@@ -14794,6 +14925,8 @@ class $$SetLogsTableTableManager
                 Value<bool> isWarmup = const Value.absent(),
                 Value<double?> rpe = const Value.absent(),
                 Value<DateTime?> completedAt = const Value.absent(),
+                Value<int?> repsMin = const Value.absent(),
+                Value<int?> repsMax = const Value.absent(),
               }) => SetLogsCompanion(
                 id: id,
                 exerciseLogId: exerciseLogId,
@@ -14806,6 +14939,8 @@ class $$SetLogsTableTableManager
                 isWarmup: isWarmup,
                 rpe: rpe,
                 completedAt: completedAt,
+                repsMin: repsMin,
+                repsMax: repsMax,
               ),
           createCompanionCallback:
               ({
@@ -14820,6 +14955,8 @@ class $$SetLogsTableTableManager
                 Value<bool> isWarmup = const Value.absent(),
                 Value<double?> rpe = const Value.absent(),
                 Value<DateTime?> completedAt = const Value.absent(),
+                Value<int?> repsMin = const Value.absent(),
+                Value<int?> repsMax = const Value.absent(),
               }) => SetLogsCompanion.insert(
                 id: id,
                 exerciseLogId: exerciseLogId,
@@ -14832,6 +14969,8 @@ class $$SetLogsTableTableManager
                 isWarmup: isWarmup,
                 rpe: rpe,
                 completedAt: completedAt,
+                repsMin: repsMin,
+                repsMax: repsMax,
               ),
           withReferenceMapper: (p0) => p0
               .map(

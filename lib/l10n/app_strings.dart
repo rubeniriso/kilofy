@@ -366,6 +366,11 @@ class AppStrings {
     return es ? '$label reps' : '$label reps';
   }
 
+  /// "range 4–6", under the rep ruler.
+  String repRange(RepRange range) => es
+      ? 'rango ${range.min}–${range.max}'
+      : 'range ${range.min}–${range.max}';
+
   String restAfter(String clock) => es ? 'Descanso $clock' : 'Rest $clock';
 
   String setsDone(int done, int total) =>
@@ -968,6 +973,7 @@ const _es = <String, String>{
   'Remove interval': 'Quitar intervalo',
   'Add': 'Añadir',
   'Save': 'Guardar',
+  'Slide to the reps you did.': 'Desliza hasta las reps que hiciste.',
   'Enter a weight.': 'Escribe un peso.',
   'Enter a duration.': 'Escribe una duración.',
   'Enter a speed.': 'Escribe una velocidad.',

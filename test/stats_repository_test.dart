@@ -51,6 +51,9 @@ void main() {
     await first.customStatement(
       'ALTER TABLE set_logs DROP COLUMN completed_at',
     );
+    for (final column in ['reps_min', 'reps_max']) {
+      await first.customStatement('ALTER TABLE set_logs DROP COLUMN $column');
+    }
     await first.customStatement(
       'ALTER TABLE workout_exercises DROP COLUMN note',
     );
