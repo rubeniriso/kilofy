@@ -65,14 +65,24 @@ void main() {
 
     await tester.tap(find.byTooltip('Open menu'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byKey(const Key('language-spanish')));
-    await tester.pumpAndSettle();
+    await _showInDrawer(tester, const Key('language-spanish'));
     await tester.tap(find.byKey(const Key('language-spanish')));
     await tester.pumpAndSettle();
 
     expect(find.text('Inicio'), findsWidgets);
     expect(find.text('No hay una rutina actual.'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Idioma'),
+      -100,
+      scrollable: find
+          .descendant(
+            of: find.byType(Drawer),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
     expect(find.text('Idioma'), findsOneWidget);
+    await _showInDrawer(tester, const Key('language-english'));
     expect(find.text('Español'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('language-english')));
@@ -81,4 +91,15 @@ void main() {
     expect(find.text('Home'), findsWidgets);
     expect(find.text('No current routine.'), findsOneWidget);
   });
+}
+
+Future<void> _showInDrawer(WidgetTester tester, Key key) async {
+  await tester.scrollUntilVisible(
+    find.byKey(key),
+    200,
+    scrollable: find
+        .descendant(of: find.byType(Drawer), matching: find.byType(Scrollable))
+        .first,
+  );
+  await tester.pumpAndSettle();
 }

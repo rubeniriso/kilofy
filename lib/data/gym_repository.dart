@@ -2032,8 +2032,136 @@ class GymRepository {
           BodyWeightsCompanion.insert(
             day: formatIsoDate(day),
             weightKg: roundKg(weightKg),
+            source: const Value(bodyWeightManual),
           ),
         );
+  }
+
+  /// Adds body weights read from Health Connect: the last reading of each
+  /// day. A day typed in the app keeps its weight. Returns the days written.
+  Future<int> mergeHealthWeights(
+    List<({DateTime at, double weightKg})> readings,
+  ) async {
+    final latest = <String, ({DateTime at, double weightKg})>{};
+    for (final reading in readings) {
+      if (reading.weightKg.isNaN ||
+          reading.weightKg <= 0 ||
+          reading.weightKg > 500) {
+        continue;
+      }
+      final day = formatIsoDate(reading.at);
+      final seen = latest[day];
+      if (seen == null || reading.at.isAfter(seen.at)) {
+        latest[day] = reading;
+      }
+    }
+    if (latest.isEmpty) {
+      return 0;
+    }
+    return _db.transaction(() async {
+      final existing = {
+        for (final row in await (_db.select(
+          _db.bodyWeights,
+        )..where((row) => row.day.isIn(latest.keys))).get())
+          row.day: row,
+      };
+      var written = 0;
+      for (final MapEntry(key: day, value: reading) in latest.entries) {
+        final row = existing[day];
+        final weight = roundKg(reading.weightKg);
+        if (row != null &&
+            (row.source == bodyWeightManual || row.weightKg == weight)) {
+          continue;
+        }
+        await _db
+            .into(_db.bodyWeights)
+            .insertOnConflictUpdate(
+              BodyWeightsCompanion.insert(
+                day: day,
+                weightKg: weight,
+                source: const Value(bodyWeightHealth),
+              ),
+            );
+        written++;
+      }
+      return written;
+    });
+  }
+
+  /// Sessions finished after [after], oldest first, for Health Connect.
+  Future<List<FinishedSession>> finishedSessionsAfter(DateTime after) async {
+    final rows =
+        await (_db.select(_db.sessions)
+              ..where(
+                (row) =>
+                    row.startedAt.isNotNull() &
+                    row.finishedAt.isBiggerThanValue(after),
+              )
+              ..orderBy([(row) => OrderingTerm.asc(row.finishedAt)]))
+            .get();
+    final result = <FinishedSession>[];
+    for (final row in rows) {
+      final workout = await (_db.select(
+        _db.workouts,
+      )..where((other) => other.id.equals(row.workoutId))).getSingleOrNull();
+      final lifts = await (_db.select(
+        _db.exerciseLogs,
+      )..where((log) => log.sessionId.equals(row.id))).get();
+      final cardio =
+          lifts.isNotEmpty &&
+          lifts.every((log) => log.exercise.kind != ExerciseKind.strength);
+      result.add(
+        FinishedSession(
+          id: row.id,
+          title: workout?.name ?? '',
+          start: row.startedAt!,
+          end: row.finishedAt!,
+          running: cardio,
+        ),
+      );
+    }
+    return result;
+  }
+
+  /// Workouts done this week against the plan of the current routine, and
+  /// how many weeks in a row had at least one workout. For the home widget.
+  Future<WeekProgress> weekProgress(DateTime now) async {
+    final today = dateOnly(now);
+    final id = await currentRoutineId();
+    var weekStart = DateTime.monday;
+    int? planned;
+    if (id != null) {
+      final routine = await routineDetails(id);
+      weekStart = routine.weekStart;
+      final start = startOfWeek(today, weekStart);
+      final end = addCalendarDays(start, 6);
+      final days = [
+        for (final day in await planDays(id, now))
+          if (!day.date.isBefore(start) && !day.date.isAfter(end)) day,
+      ];
+      if (days.isNotEmpty) {
+        planned = days.where((day) => !day.isRest || day.logged).length;
+      }
+    }
+    final start = startOfWeek(today, weekStart);
+    final rows = await _db.select(_db.sessions).get();
+    final weeks = <DateTime>{
+      for (final row in rows)
+        startOfWeek(parseIsoDate(row.loggedOn), weekStart),
+    };
+    final done = rows.where((row) {
+      final day = parseIsoDate(row.loggedOn);
+      return !day.isBefore(start) &&
+          !day.isAfter(addCalendarDays(start, 6)) &&
+          (id == null || row.routineId == id);
+    }).length;
+    var cursor = weeks.contains(start) ? start : addCalendarDays(start, -7);
+    var streak = 0;
+    while (weeks.contains(cursor)) {
+      streak++;
+      cursor = addCalendarDays(cursor, -7);
+    }
+    return WeekProgress(done: done, planned: planned, streakWeeks: streak);
   }
 
   Future<void> deleteBodyWeight(DateTime day) async {
@@ -2049,7 +2177,11 @@ class GymRepository {
     )..orderBy([(row) => OrderingTerm.asc(row.day)])).get();
     return [
       for (final row in rows)
-        BodyWeightEntry(day: parseIsoDate(row.day), weightKg: row.weightKg),
+        BodyWeightEntry(
+          day: parseIsoDate(row.day),
+          weightKg: row.weightKg,
+          fromHealth: row.source == bodyWeightHealth,
+        ),
     ];
   }
 

@@ -35,6 +35,10 @@ class BodyWeights extends Table {
   TextColumn get day => text()();
   RealColumn get weightKg => real()();
 
+  /// `manual` (typed in the app) or `health` (read from Health Connect).
+  /// A manual entry is never replaced by an imported one.
+  TextColumn get source => text().withDefault(const Constant('manual'))();
+
   @override
   Set<Column<Object>> get primaryKey => {day};
 }
@@ -389,7 +393,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 22;
+  int get schemaVersion => 23;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -537,6 +541,10 @@ class AppDatabase extends _$AppDatabase {
           workoutExercises,
           workoutExercises.groupRestSeconds,
         );
+      }
+      if (from >= 21 && from < 23) {
+        // Older databases got the table with this column in `createTable`.
+        await migrator.addColumn(bodyWeights, bodyWeights.source);
       }
     },
     beforeOpen: (details) async {

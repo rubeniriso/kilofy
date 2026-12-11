@@ -73,6 +73,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Open menu'));
     await tester.pumpAndSettle();
+    await _showInDrawer(tester, const Key('theme-light'));
     await tester.tap(find.byKey(const Key('theme-light')));
     await tester.pumpAndSettle();
 
@@ -91,4 +92,15 @@ void main() {
     expect(themeMode.mode, ThemeMode.system);
     expect(brightness(), Brightness.dark);
   });
+}
+
+Future<void> _showInDrawer(WidgetTester tester, Key key) async {
+  await tester.scrollUntilVisible(
+    find.byKey(key),
+    200,
+    scrollable: find
+        .descendant(of: find.byType(Drawer), matching: find.byType(Scrollable))
+        .first,
+  );
+  await tester.pumpAndSettle();
 }

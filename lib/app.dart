@@ -7,6 +7,10 @@ import 'package:gym_app/backup/backup_files.dart';
 import 'package:gym_app/backup/backup_providers.dart';
 import 'package:gym_app/backup/backup_settings.dart';
 import 'package:gym_app/data/database.dart';
+import 'package:gym_app/integrations/health_gateway.dart';
+import 'package:gym_app/integrations/health_settings.dart';
+import 'package:gym_app/integrations/integrations_binder.dart';
+import 'package:gym_app/integrations/integrations_providers.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/locale_controller.dart';
 import 'package:gym_app/providers.dart';
@@ -31,6 +35,8 @@ class GymApp extends StatelessWidget {
     this.restAlertSettings,
     this.backupSettings,
     this.backupFiles,
+    this.healthSettings,
+    this.health,
   });
 
   final ThemeModeController? themeMode;
@@ -53,6 +59,12 @@ class GymApp extends StatelessWidget {
   /// File pickers and the share sheet. Tests pass a fake.
   final BackupFiles? backupFiles;
 
+  /// Health Connect choices, saved with the preferences.
+  final HealthSettings? healthSettings;
+
+  /// Health Connect itself. Tests pass a fake.
+  final HealthGateway? health;
+
   @override
   Widget build(BuildContext context) {
     return ProviderScope(
@@ -72,6 +84,9 @@ class GymApp extends StatelessWidget {
           backupSettingsProvider.overrideWithValue(backupSettings!),
         if (backupFiles != null)
           backupFilesProvider.overrideWithValue(backupFiles!),
+        if (healthSettings != null)
+          healthSettingsProvider.overrideWithValue(healthSettings!),
+        if (health != null) healthGatewayProvider.overrideWithValue(health!),
       ],
       child: const GymScaffold(),
     );
@@ -152,7 +167,10 @@ class _GymScaffoldState extends ConsumerState<GymScaffold>
                 child: RestAlertsBinder(
                   child: AutoBackupBinder(
                     router: _router,
-                    child: child ?? const SizedBox.shrink(),
+                    child: IntegrationsBinder(
+                      router: _router,
+                      child: child ?? const SizedBox.shrink(),
+                    ),
                   ),
                 ),
               ),
