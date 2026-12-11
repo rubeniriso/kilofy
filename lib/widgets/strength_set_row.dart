@@ -5,6 +5,7 @@ import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/domain/units.dart';
+import 'package:gym_app/widgets/bottom_sheet.dart';
 import 'package:gym_app/widgets/load_mode.dart';
 import 'package:gym_app/widgets/plate_view.dart';
 import 'package:gym_app/widgets/record_badge.dart';
@@ -372,7 +373,7 @@ Future<EditedSet?> editStrengthSet(
   bool showPlates = false,
   Exercise? exercise,
 }) {
-  return showModalBottomSheet<EditedSet>(
+  return showAppBottomSheet<EditedSet>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,

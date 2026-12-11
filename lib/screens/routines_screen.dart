@@ -12,6 +12,7 @@ import 'package:gym_app/domain/dates.dart';
 import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/schedule.dart';
 import 'package:gym_app/theme.dart';
+import 'package:gym_app/widgets/bottom_sheet.dart';
 import 'package:gym_app/widgets/database_view.dart';
 import 'package:gym_app/widgets/routine_kind_picker.dart';
 import 'package:gym_app/widgets/ui.dart';
@@ -78,7 +79,7 @@ class RoutinesScreen extends ConsumerWidget {
   }
 
   Future<void> _openCreate(BuildContext context, WidgetRef ref) {
-    return showModalBottomSheet<void>(
+    return showAppBottomSheet<void>(
       context: context,
       showDragHandle: true,
       builder: (sheetContext) {

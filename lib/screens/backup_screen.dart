@@ -6,6 +6,7 @@ import 'package:gym_app/backup/backup_providers.dart';
 import 'package:gym_app/backup/backup_service.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/providers.dart';
+import 'package:gym_app/widgets/bottom_sheet.dart';
 
 /// Drawer › Backup: save everything to a file, restore it, weekly backups.
 class BackupScreen extends ConsumerStatefulWidget {
@@ -43,7 +44,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
 
   Future<void> _backUp() async {
     final s = context.s;
-    final choice = await showModalBottomSheet<String>(
+    final choice = await showAppBottomSheet<String>(
       context: context,
       showDragHandle: true,
       builder: (context) => SafeArea(

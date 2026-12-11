@@ -7,6 +7,7 @@ import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/l10n/train_strings.dart';
 import 'package:gym_app/providers.dart';
+import 'package:gym_app/widgets/bottom_sheet.dart';
 import 'package:gym_app/widgets/plate_view.dart';
 
 /// The last session of an exercise before a day, same rep target.
@@ -274,7 +275,7 @@ Future<({String fixed, String today})?> showNotesSheet(
   String? fixed,
   String? today,
 }) {
-  return showModalBottomSheet<({String fixed, String today})>(
+  return showAppBottomSheet<({String fixed, String today})>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,

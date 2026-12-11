@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/providers.dart';
+import 'package:gym_app/widgets/bottom_sheet.dart';
 
 /// Swaps the workout of one day for another of the routine, or for rest.
 /// Only that day changes. A logged day can change workout and keeps its
@@ -36,7 +37,7 @@ class SwapWorkoutButton extends ConsumerWidget {
       return;
     }
     final s = context.s;
-    final choice = await showModalBottomSheet<_SwapChoice>(
+    final choice = await showAppBottomSheet<_SwapChoice>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,

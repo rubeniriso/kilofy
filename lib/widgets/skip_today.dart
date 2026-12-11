@@ -4,6 +4,7 @@ import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/routine_kind.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/providers.dart';
+import 'package:gym_app/widgets/bottom_sheet.dart';
 import 'package:gym_app/widgets/database_view.dart';
 
 /// Picks how many days to push the plan.
@@ -98,7 +99,7 @@ class _CantTrainButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return TextButton.icon(
       key: const Key('cant-train-today'),
-      onPressed: () => showModalBottomSheet<void>(
+      onPressed: () => showAppBottomSheet<void>(
         context: context,
         showDragHandle: true,
         isScrollControlled: true,

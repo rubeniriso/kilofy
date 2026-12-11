@@ -5,6 +5,7 @@ import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/domain/units.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/providers.dart';
+import 'package:gym_app/widgets/bottom_sheet.dart';
 
 /// Lets the lifter change the next sessions of this workout, per exercise,
 /// without touching the routine. Returns how many changes were saved.
@@ -15,7 +16,7 @@ Future<int?> showAdjustNextSheet(
   required DateTime day,
   required List<Exercise> exercises,
 }) {
-  return showModalBottomSheet<int>(
+  return showAppBottomSheet<int>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
