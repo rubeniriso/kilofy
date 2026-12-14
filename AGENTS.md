@@ -1,50 +1,71 @@
-# Gym app
+# AGENTS.md — Kilo
 
-Local phone app for weightlifting routines. The UI is Flutter, in English, simple, with light and dark themes. Workout data stays on the device in SQLite.
+App local de entrenamiento de fuerza para Android, en Flutter. Sin backend: los datos viven en el teléfono, en SQLite. Paquete Dart `gym_app`. En local, `flutter run` sin móvil abre una ventana de Linux, igual que en kangym.
 
-The phone build is Android. On this machine, `flutter run` opens a Linux desktop window, the same way kangym does. The Dart package is `gym_app`.
+Producto en [docs/PRODUCTO.md](docs/PRODUCTO.md), diseño en [ARCHITECTURE.md](ARCHITECTURE.md), tablas y formatos en [docs/DATOS.md](docs/DATOS.md), Android y entorno en [docs/INFRA.md](docs/INFRA.md), fases en [ROADMAP.md](ROADMAP.md).
 
 ## Stack
 
-- Flutter stable and Material 3. Follow the system light/dark theme, and add an in-app toggle for system, light, or dark.
-- Drift on SQLite. No remote API.
-- Riverpod for app state.
-- go_router for Home and Routines.
-- Hardcoded English. Add an English ARB catalog only if copy spreads past the first slice.
+- Flutter stable, Material 3, tema system/light/dark.
+- Drift sobre SQLite. Sin API remota.
+- Riverpod 3 para el estado; go_router para todas las rutas.
+- Textos EN/ES escritos a mano en `lib/l10n/` (`AppStrings`), no ARB.
 
-## Out of scope
+## Comandos
 
-- Cloud backend, remote API, or sync
-- Accounts or auth
-- Store release
+```bash
+make mobile-flutter                  # pub get + run (ARGS= pasa flags a flutter run)
+make mobile-flutter-apk              # APK de release firmada
+make android-keystore                # una vez, clave en ~/.android/gym-app
+flutter test                         # la puerta de cada PR (no hay CI)
+flutter analyze
+dart run build_runner build --delete-conflicting-outputs   # tras cambiar tablas Drift
+```
 
-## Easy to get wrong
+Flutter está en `$HOME/sdks/flutter`, el Android SDK en `$HOME/Android/Sdk` y JDK 21 en `$HOME/sdks/jdk-21` (fuera del PATH por defecto; el Makefile los añade).
 
-- The base template prescribes deadlift at 5×5, same as the other lifts.
-- Progression reads the previous logged session of that exercise (rep total greater than 24 adds 2.5 kg). Squat is one stream across workouts A and B. Linear weight deloads after N failed sessions in a row at the same weight (default 3, 10 %, see `deloadWeight`). Weights are stored in kg; the kg/lb unit only changes display and input (`lib/domain/units.dart`, `AppStrings.weight*`).
-- Program templates (5/3/1, PPL, full body, upper/lower) live in `lib/domain/program_templates.dart` and are created through `importTemplate`. 5/3/1 uses `ProgressionMode.wave`: the start weight is the training max (90 % of 1RM) and the week comes from how many sessions of that lift were logged before (`sessionsBefore`).
-- Home screen widgets and Health Connect live in `lib/integrations/` (Dart) and `android/app/src/main/kotlin/.../KiloWidgets.kt`. The app writes today's and tomorrow's widget values so the widget flips at midnight on its own. Body weights have a `source` (`manual` wins over `health`). MainActivity is a `FlutterFragmentActivity` (needed by package:health); minSdk is 26.
-- Many routines, one current. Home opens on the current routine.
+En la nube no hay Flutter (clonar stable en `~/sdks/flutter`) ni Android SDK: la APK, Gradle y el manifest solo se verifican en local.
+
+## Cómo sale un cambio
+
+1. Issue en español (épica + sub-issues, etiqueta `área: …`).
+2. Rama, código, tests. Una sub-issue terminada = una PR contra `main`, texto en español.
+3. `flutter test` en verde antes de fusionar.
+4. Antes de commitear, revertir lo que reescriben las herramientas sin querer: `pubspec.lock` tras `flutter pub get` y archivos ajenos tras `dart format`.
+
+## Fácil de equivocarse
+
+- La plantilla base pone el peso muerto a 5×5, como el resto.
+- La progresión solo lee la sesión anterior de ese ejercicio en esa rutina, agrupada por las reps del plan (`PrescribedExercise.planReps`), no por las reps prescritas. Más de 24 reps suma 2,5 kg. La sentadilla es una sola progresión en A y B. Peso lineal descarga tras N sesiones fallidas seguidas al mismo peso (3 por defecto, 10 %, `deloadWeight`).
+- Un modo de progresión nuevo = una `ProgressionStrategy` nueva en `lib/domain/progression.dart`. 5/3/1 usa `ProgressionMode.wave`: el peso de salida es el training max (90 % del 1RM) y la semana sale de cuántas sesiones de ese ejercicio hay antes (`sessionsBefore`).
+- Los pesos se guardan en kg; kg/lb solo cambia lo que se lee y escribe (`lib/domain/units.dart`). Todo texto con peso pasa por `AppStrings.weight*`, nunca `formatKg … kg`. En `initState`, `AppStringsScope.read(context)`.
+- Qué toca un día: sesión registrada › swap del día (`day_picks`) › plan con `schedule_adjustments`. Un día registrado no cambia al mover el plan; puede cambiar de entreno pero no pasar a descanso.
+- Muchas rutinas, una actual. Inicio abre la actual.
+- Entrenar se llama `autopilot*` en el código. Su estado es global (`autopilotProvider`) y los descansos usan la hora real (`package:clock`).
+- Preferencias nuevas del usuario van en `preferences.json` (`lib/app_preferences.dart`), no en la base.
+- Una tabla nueva entra sola en las copias. Un cambio de valor entre esquemas va en `_upgrade` de `lib/backup/backup.dart`.
+- Varias ramas en paralelo chocan en `schemaVersion`: al rebasar, renumerar.
+- Hojas inferiores siempre con `showAppBottomSheet` (`lib/widgets/bottom_sheet.dart`), nunca `showModalBottomSheet` directo.
+- Widgets e integración con Health Connect: `lib/integrations/` y `android/app/src/main/kotlin/.../KiloWidgets.kt`. La app escribe los valores de hoy y de mañana para que el widget cambie solo a medianoche. `body_weights.source`: `manual` gana a `health`. `MainActivity` es `FlutterFragmentActivity` (lo pide `package:health`); minSdk 26.
+- Drawables que solo se nombran desde Dart deben ir en `res/raw/keep.xml`.
+
+## Tests
+
+- Modelo para widgets: `test/home_flow_test.dart` (monta `GymApp` con base en memoria y reloj fijo). Hojas nuevas, a tamaño móvil (`_usePhone`).
+- No usar `tester.runAsync` con el repositorio Drift y `ProviderContainer`: se cuelga.
+- Entrenar abre en el resumen: en tests hay que pulsar `Key('autopilot-start')`.
+- El cuerpo de Entrenar es un `ListView` perezoso: añadir altura arriba saca widgets del área construida y rompe tests. Meter controles nuevos en filas existentes.
+- El menú lateral es largo: los tests que tocan tema o idioma necesitan `scrollUntilVisible`.
+- Tests que tocan el portapapeles necesitan un handler falso en `SystemChannels.platform`.
 
 ## Plan
 
-The product plan is Spanish and lives only in the Project store. Do not copy it into this repo.
+El plan de producto original está en español y vive solo en el Project store. No copiarlo a este repo.
 
 `/home/rubeniriso/.local/state/cursor/agent-stores/cursor_agent_stores/bc-1f4db54c-3b7a-4933-b02c-bef26e0bc75d/files/docs/first-steps.md`
 
-## Commands
+## Fuera de alcance
 
-Flutter stable is `$HOME/sdks/flutter` (not on the default PATH). The Android SDK is `$HOME/Android/Sdk`. Flutter is configured to use JDK 21 at `$HOME/sdks/jdk-21`.
-
-The Makefile puts Flutter, the Android SDK, and JDK 21 on `PATH` for its recipes.
-
-```bash
-make mobile-flutter
-make mobile-flutter-apk
-```
-
-`make mobile-flutter` runs `flutter pub get` and `flutter run`. With no phone attached it opens the Linux desktop window. A connected Android device or a running emulator is used when you pass it with `ARGS` (`make mobile-flutter ARGS="-d <id>"`).
-
-`make mobile-flutter-apk` builds a release APK, signed with the debug key so it can be installed on a phone:
-
-`build/app/outputs/flutter-apk/app-release.apk`
+- Backend en la nube, API remota o sincronización por servidor (el modo coach previsto es P2P, ver [docs/INFRA.md](docs/INFRA.md#8-modo-coach-previsto)).
+- Cuentas o login.
+- Publicación en tiendas.
