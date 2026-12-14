@@ -367,6 +367,12 @@ class AppStrings {
   /// One letter for a warm-up badge.
   String get warmupLetter => es ? 'C' : 'W';
 
+  /// "Drop 1".
+  String dropNumber(int number) => 'Drop $number';
+
+  /// One letter for a drop badge.
+  String get dropLetter => 'D';
+
   String warmupCount(int count) => es
       ? '$count ${count == 1 ? 'calentamiento' : 'calentamientos'}'
       : '$count ${count == 1 ? 'warm-up' : 'warm-ups'}';
@@ -751,6 +757,12 @@ const _exerciseEs = <String, String>{
 };
 
 const _es = <String, String>{
+  'Added drop': 'Drop añadido',
+  'Drop set': 'Dropset',
+  'Straight after the set, no rest.':
+      'Justo después de la serie, sin descanso.',
+  'Add drop': 'Añadir drop',
+  '% of the set before': '% de la serie anterior',
   'Work set': 'Serie efectiva',
   'After the last set, like it.': 'Después de la última, igual que ella.',
   'Before the work sets.': 'Antes de las series efectivas.',

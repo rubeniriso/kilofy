@@ -324,16 +324,31 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
       return;
     }
     final warmup = kind == AddedSetKind.warmup;
+    final drop = kind == AddedSetKind.drop;
     final edited = await editStrengthSet(
       context,
       weightKg: warmup
           ? (step.displayKg / 2 / 2.5).round() * 2.5
+          : drop
+          ? dropWeight(step.displayKg, 80)
           : step.displayKg,
       reps: step.displayReps,
-      title: warmup ? 'Add warm-up' : 'Add set',
+      title: warmup
+          ? 'Add warm-up'
+          : drop
+          ? 'Add drop'
+          : 'Add set',
       exercise: step.exercise,
     );
     if (!mounted || edited == null) {
+      return;
+    }
+    if (drop) {
+      await _controller.addDrop(
+        step,
+        weightKg: edited.weightKg,
+        reps: edited.reps,
+      );
       return;
     }
     await _controller.addSet(

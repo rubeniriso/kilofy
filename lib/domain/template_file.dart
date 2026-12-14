@@ -136,6 +136,7 @@ class TemplateLoggedSet {
     this.durationSeconds,
     this.durationUnit,
     this.warmup = false,
+    this.drop = false,
     this.rpe,
     this.completedAt,
   });
@@ -150,6 +151,7 @@ class TemplateLoggedSet {
   /// Storage key of a [DurationUnit].
   final String? durationUnit;
   final bool warmup;
+  final bool drop;
   final double? rpe;
 }
 
@@ -469,6 +471,8 @@ Map<String, Object?> _toMap(TemplateFile file) {
                         'repsMax': ?set.repsMax,
                         'weightKg': ?set.weightKg,
                         'warmup': set.warmup,
+                        if (set.drop) 'drop': true,
+                        'dropPercent': ?set.dropPercent,
                       },
                   ],
                 'targetWeightKg': exercise.targetWeightKg,
@@ -522,6 +526,7 @@ Map<String, Object?> _historyToMap(TemplateHistory history) {
                       'durationSeconds': ?set.durationSeconds,
                       'durationUnit': ?set.durationUnit,
                       if (set.warmup) 'warmup': true,
+                      if (set.drop) 'drop': true,
                       'rpe': ?set.rpe,
                       'completedAt': ?set.completedAt?.toIso8601String(),
                     },
@@ -615,6 +620,7 @@ TemplateHistory _history(Map<String, Object?> map) {
                               : null,
                           durationUnit: set['durationUnit'] as String?,
                           warmup: set['warmup'] == true,
+                          drop: set['drop'] == true,
                           rpe: _double(set['rpe']),
                           completedAt: _time(set['completedAt']),
                         ),
@@ -848,6 +854,10 @@ PlannedSet _plannedSet(Map<String, Object?> set) {
         ? (set['weightKg']! as num).toDouble()
         : null,
     warmup: set['warmup'] == true,
+    drop: set['drop'] == true && set['warmup'] != true,
+    dropPercent: set['dropPercent'] is num
+        ? (set['dropPercent']! as num).toDouble()
+        : null,
   );
 }
 

@@ -5191,6 +5191,19 @@ class $SetLogsTable extends SetLogs with TableInfo<$SetLogsTable, SetLog> {
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _isDropMeta = const VerificationMeta('isDrop');
+  @override
+  late final GeneratedColumn<bool> isDrop = GeneratedColumn<bool>(
+    'is_drop',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_drop" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   static const VerificationMeta _rpeMeta = const VerificationMeta('rpe');
   @override
   late final GeneratedColumn<double> rpe = GeneratedColumn<double>(
@@ -5244,6 +5257,7 @@ class $SetLogsTable extends SetLogs with TableInfo<$SetLogsTable, SetLog> {
     durationSeconds,
     durationUnit,
     isWarmup,
+    isDrop,
     rpe,
     completedAt,
     repsMin,
@@ -5327,6 +5341,12 @@ class $SetLogsTable extends SetLogs with TableInfo<$SetLogsTable, SetLog> {
         isWarmup.isAcceptableOrUnknown(data['is_warmup']!, _isWarmupMeta),
       );
     }
+    if (data.containsKey('is_drop')) {
+      context.handle(
+        _isDropMeta,
+        isDrop.isAcceptableOrUnknown(data['is_drop']!, _isDropMeta),
+      );
+    }
     if (data.containsKey('rpe')) {
       context.handle(
         _rpeMeta,
@@ -5399,6 +5419,10 @@ class $SetLogsTable extends SetLogs with TableInfo<$SetLogsTable, SetLog> {
         DriftSqlType.bool,
         data['${effectivePrefix}is_warmup'],
       )!,
+      isDrop: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_drop'],
+      )!,
       rpe: attachedDatabase.typeMapping.read(
         DriftSqlType.double,
         data['${effectivePrefix}rpe'],
@@ -5441,6 +5465,9 @@ class SetLog extends DataClass implements Insertable<SetLog> {
   /// Warm-up sets do not count for progression or volume.
   final bool isWarmup;
 
+  /// Drop sets count for volume, not for progression or records.
+  final bool isDrop;
+
   /// How hard the set felt, 1 to 10. Advanced mode only.
   final double? rpe;
 
@@ -5461,6 +5488,7 @@ class SetLog extends DataClass implements Insertable<SetLog> {
     this.durationSeconds,
     this.durationUnit,
     required this.isWarmup,
+    required this.isDrop,
     this.rpe,
     this.completedAt,
     this.repsMin,
@@ -5486,6 +5514,7 @@ class SetLog extends DataClass implements Insertable<SetLog> {
       map['duration_unit'] = Variable<String>(durationUnit);
     }
     map['is_warmup'] = Variable<bool>(isWarmup);
+    map['is_drop'] = Variable<bool>(isDrop);
     if (!nullToAbsent || rpe != null) {
       map['rpe'] = Variable<double>(rpe);
     }
@@ -5520,6 +5549,7 @@ class SetLog extends DataClass implements Insertable<SetLog> {
           ? const Value.absent()
           : Value(durationUnit),
       isWarmup: Value(isWarmup),
+      isDrop: Value(isDrop),
       rpe: rpe == null && nullToAbsent ? const Value.absent() : Value(rpe),
       completedAt: completedAt == null && nullToAbsent
           ? const Value.absent()
@@ -5548,6 +5578,7 @@ class SetLog extends DataClass implements Insertable<SetLog> {
       durationSeconds: serializer.fromJson<int?>(json['durationSeconds']),
       durationUnit: serializer.fromJson<String?>(json['durationUnit']),
       isWarmup: serializer.fromJson<bool>(json['isWarmup']),
+      isDrop: serializer.fromJson<bool>(json['isDrop']),
       rpe: serializer.fromJson<double?>(json['rpe']),
       completedAt: serializer.fromJson<DateTime?>(json['completedAt']),
       repsMin: serializer.fromJson<int?>(json['repsMin']),
@@ -5567,6 +5598,7 @@ class SetLog extends DataClass implements Insertable<SetLog> {
       'durationSeconds': serializer.toJson<int?>(durationSeconds),
       'durationUnit': serializer.toJson<String?>(durationUnit),
       'isWarmup': serializer.toJson<bool>(isWarmup),
+      'isDrop': serializer.toJson<bool>(isDrop),
       'rpe': serializer.toJson<double?>(rpe),
       'completedAt': serializer.toJson<DateTime?>(completedAt),
       'repsMin': serializer.toJson<int?>(repsMin),
@@ -5584,6 +5616,7 @@ class SetLog extends DataClass implements Insertable<SetLog> {
     Value<int?> durationSeconds = const Value.absent(),
     Value<String?> durationUnit = const Value.absent(),
     bool? isWarmup,
+    bool? isDrop,
     Value<double?> rpe = const Value.absent(),
     Value<DateTime?> completedAt = const Value.absent(),
     Value<int?> repsMin = const Value.absent(),
@@ -5600,6 +5633,7 @@ class SetLog extends DataClass implements Insertable<SetLog> {
         : this.durationSeconds,
     durationUnit: durationUnit.present ? durationUnit.value : this.durationUnit,
     isWarmup: isWarmup ?? this.isWarmup,
+    isDrop: isDrop ?? this.isDrop,
     rpe: rpe.present ? rpe.value : this.rpe,
     completedAt: completedAt.present ? completedAt.value : this.completedAt,
     repsMin: repsMin.present ? repsMin.value : this.repsMin,
@@ -5622,6 +5656,7 @@ class SetLog extends DataClass implements Insertable<SetLog> {
           ? data.durationUnit.value
           : this.durationUnit,
       isWarmup: data.isWarmup.present ? data.isWarmup.value : this.isWarmup,
+      isDrop: data.isDrop.present ? data.isDrop.value : this.isDrop,
       rpe: data.rpe.present ? data.rpe.value : this.rpe,
       completedAt: data.completedAt.present
           ? data.completedAt.value
@@ -5643,6 +5678,7 @@ class SetLog extends DataClass implements Insertable<SetLog> {
           ..write('durationSeconds: $durationSeconds, ')
           ..write('durationUnit: $durationUnit, ')
           ..write('isWarmup: $isWarmup, ')
+          ..write('isDrop: $isDrop, ')
           ..write('rpe: $rpe, ')
           ..write('completedAt: $completedAt, ')
           ..write('repsMin: $repsMin, ')
@@ -5662,6 +5698,7 @@ class SetLog extends DataClass implements Insertable<SetLog> {
     durationSeconds,
     durationUnit,
     isWarmup,
+    isDrop,
     rpe,
     completedAt,
     repsMin,
@@ -5680,6 +5717,7 @@ class SetLog extends DataClass implements Insertable<SetLog> {
           other.durationSeconds == this.durationSeconds &&
           other.durationUnit == this.durationUnit &&
           other.isWarmup == this.isWarmup &&
+          other.isDrop == this.isDrop &&
           other.rpe == this.rpe &&
           other.completedAt == this.completedAt &&
           other.repsMin == this.repsMin &&
@@ -5696,6 +5734,7 @@ class SetLogsCompanion extends UpdateCompanion<SetLog> {
   final Value<int?> durationSeconds;
   final Value<String?> durationUnit;
   final Value<bool> isWarmup;
+  final Value<bool> isDrop;
   final Value<double?> rpe;
   final Value<DateTime?> completedAt;
   final Value<int?> repsMin;
@@ -5710,6 +5749,7 @@ class SetLogsCompanion extends UpdateCompanion<SetLog> {
     this.durationSeconds = const Value.absent(),
     this.durationUnit = const Value.absent(),
     this.isWarmup = const Value.absent(),
+    this.isDrop = const Value.absent(),
     this.rpe = const Value.absent(),
     this.completedAt = const Value.absent(),
     this.repsMin = const Value.absent(),
@@ -5725,6 +5765,7 @@ class SetLogsCompanion extends UpdateCompanion<SetLog> {
     this.durationSeconds = const Value.absent(),
     this.durationUnit = const Value.absent(),
     this.isWarmup = const Value.absent(),
+    this.isDrop = const Value.absent(),
     this.rpe = const Value.absent(),
     this.completedAt = const Value.absent(),
     this.repsMin = const Value.absent(),
@@ -5742,6 +5783,7 @@ class SetLogsCompanion extends UpdateCompanion<SetLog> {
     Expression<int>? durationSeconds,
     Expression<String>? durationUnit,
     Expression<bool>? isWarmup,
+    Expression<bool>? isDrop,
     Expression<double>? rpe,
     Expression<DateTime>? completedAt,
     Expression<int>? repsMin,
@@ -5757,6 +5799,7 @@ class SetLogsCompanion extends UpdateCompanion<SetLog> {
       if (durationSeconds != null) 'duration_seconds': durationSeconds,
       if (durationUnit != null) 'duration_unit': durationUnit,
       if (isWarmup != null) 'is_warmup': isWarmup,
+      if (isDrop != null) 'is_drop': isDrop,
       if (rpe != null) 'rpe': rpe,
       if (completedAt != null) 'completed_at': completedAt,
       if (repsMin != null) 'reps_min': repsMin,
@@ -5774,6 +5817,7 @@ class SetLogsCompanion extends UpdateCompanion<SetLog> {
     Value<int?>? durationSeconds,
     Value<String?>? durationUnit,
     Value<bool>? isWarmup,
+    Value<bool>? isDrop,
     Value<double?>? rpe,
     Value<DateTime?>? completedAt,
     Value<int?>? repsMin,
@@ -5789,6 +5833,7 @@ class SetLogsCompanion extends UpdateCompanion<SetLog> {
       durationSeconds: durationSeconds ?? this.durationSeconds,
       durationUnit: durationUnit ?? this.durationUnit,
       isWarmup: isWarmup ?? this.isWarmup,
+      isDrop: isDrop ?? this.isDrop,
       rpe: rpe ?? this.rpe,
       completedAt: completedAt ?? this.completedAt,
       repsMin: repsMin ?? this.repsMin,
@@ -5826,6 +5871,9 @@ class SetLogsCompanion extends UpdateCompanion<SetLog> {
     if (isWarmup.present) {
       map['is_warmup'] = Variable<bool>(isWarmup.value);
     }
+    if (isDrop.present) {
+      map['is_drop'] = Variable<bool>(isDrop.value);
+    }
     if (rpe.present) {
       map['rpe'] = Variable<double>(rpe.value);
     }
@@ -5853,6 +5901,7 @@ class SetLogsCompanion extends UpdateCompanion<SetLog> {
           ..write('durationSeconds: $durationSeconds, ')
           ..write('durationUnit: $durationUnit, ')
           ..write('isWarmup: $isWarmup, ')
+          ..write('isDrop: $isDrop, ')
           ..write('rpe: $rpe, ')
           ..write('completedAt: $completedAt, ')
           ..write('repsMin: $repsMin, ')
@@ -6356,6 +6405,30 @@ class $WorkoutSetTargetsTable extends WorkoutSetTargets
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _isDropMeta = const VerificationMeta('isDrop');
+  @override
+  late final GeneratedColumn<bool> isDrop = GeneratedColumn<bool>(
+    'is_drop',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_drop" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _dropPercentMeta = const VerificationMeta(
+    'dropPercent',
+  );
+  @override
+  late final GeneratedColumn<double> dropPercent = GeneratedColumn<double>(
+    'drop_percent',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _weightKgMeta = const VerificationMeta(
     'weightKg',
   );
@@ -6393,6 +6466,8 @@ class $WorkoutSetTargetsTable extends WorkoutSetTargets
     workoutExerciseId,
     setIndex,
     isWarmup,
+    isDrop,
+    dropPercent,
     weightKg,
     reps,
     repsMax,
@@ -6435,6 +6510,21 @@ class $WorkoutSetTargetsTable extends WorkoutSetTargets
       context.handle(
         _isWarmupMeta,
         isWarmup.isAcceptableOrUnknown(data['is_warmup']!, _isWarmupMeta),
+      );
+    }
+    if (data.containsKey('is_drop')) {
+      context.handle(
+        _isDropMeta,
+        isDrop.isAcceptableOrUnknown(data['is_drop']!, _isDropMeta),
+      );
+    }
+    if (data.containsKey('drop_percent')) {
+      context.handle(
+        _dropPercentMeta,
+        dropPercent.isAcceptableOrUnknown(
+          data['drop_percent']!,
+          _dropPercentMeta,
+        ),
       );
     }
     if (data.containsKey('weight_kg')) {
@@ -6486,6 +6576,14 @@ class $WorkoutSetTargetsTable extends WorkoutSetTargets
         DriftSqlType.bool,
         data['${effectivePrefix}is_warmup'],
       )!,
+      isDrop: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_drop'],
+      )!,
+      dropPercent: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}drop_percent'],
+      ),
       weightKg: attachedDatabase.typeMapping.read(
         DriftSqlType.double,
         data['${effectivePrefix}weight_kg'],
@@ -6513,6 +6611,13 @@ class WorkoutSetTarget extends DataClass
   final int workoutExerciseId;
   final int setIndex;
   final bool isWarmup;
+
+  /// A drop set: straight after the set before it, with no rest.
+  final bool isDrop;
+
+  /// A drop's weight as a share (%) of the set it drops from. Null uses
+  /// [weightKg].
+  final double? dropPercent;
   final double? weightKg;
   final int reps;
   final int? repsMax;
@@ -6521,6 +6626,8 @@ class WorkoutSetTarget extends DataClass
     required this.workoutExerciseId,
     required this.setIndex,
     required this.isWarmup,
+    required this.isDrop,
+    this.dropPercent,
     this.weightKg,
     required this.reps,
     this.repsMax,
@@ -6532,6 +6639,10 @@ class WorkoutSetTarget extends DataClass
     map['workout_exercise_id'] = Variable<int>(workoutExerciseId);
     map['set_index'] = Variable<int>(setIndex);
     map['is_warmup'] = Variable<bool>(isWarmup);
+    map['is_drop'] = Variable<bool>(isDrop);
+    if (!nullToAbsent || dropPercent != null) {
+      map['drop_percent'] = Variable<double>(dropPercent);
+    }
     if (!nullToAbsent || weightKg != null) {
       map['weight_kg'] = Variable<double>(weightKg);
     }
@@ -6548,6 +6659,10 @@ class WorkoutSetTarget extends DataClass
       workoutExerciseId: Value(workoutExerciseId),
       setIndex: Value(setIndex),
       isWarmup: Value(isWarmup),
+      isDrop: Value(isDrop),
+      dropPercent: dropPercent == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dropPercent),
       weightKg: weightKg == null && nullToAbsent
           ? const Value.absent()
           : Value(weightKg),
@@ -6568,6 +6683,8 @@ class WorkoutSetTarget extends DataClass
       workoutExerciseId: serializer.fromJson<int>(json['workoutExerciseId']),
       setIndex: serializer.fromJson<int>(json['setIndex']),
       isWarmup: serializer.fromJson<bool>(json['isWarmup']),
+      isDrop: serializer.fromJson<bool>(json['isDrop']),
+      dropPercent: serializer.fromJson<double?>(json['dropPercent']),
       weightKg: serializer.fromJson<double?>(json['weightKg']),
       reps: serializer.fromJson<int>(json['reps']),
       repsMax: serializer.fromJson<int?>(json['repsMax']),
@@ -6581,6 +6698,8 @@ class WorkoutSetTarget extends DataClass
       'workoutExerciseId': serializer.toJson<int>(workoutExerciseId),
       'setIndex': serializer.toJson<int>(setIndex),
       'isWarmup': serializer.toJson<bool>(isWarmup),
+      'isDrop': serializer.toJson<bool>(isDrop),
+      'dropPercent': serializer.toJson<double?>(dropPercent),
       'weightKg': serializer.toJson<double?>(weightKg),
       'reps': serializer.toJson<int>(reps),
       'repsMax': serializer.toJson<int?>(repsMax),
@@ -6592,6 +6711,8 @@ class WorkoutSetTarget extends DataClass
     int? workoutExerciseId,
     int? setIndex,
     bool? isWarmup,
+    bool? isDrop,
+    Value<double?> dropPercent = const Value.absent(),
     Value<double?> weightKg = const Value.absent(),
     int? reps,
     Value<int?> repsMax = const Value.absent(),
@@ -6600,6 +6721,8 @@ class WorkoutSetTarget extends DataClass
     workoutExerciseId: workoutExerciseId ?? this.workoutExerciseId,
     setIndex: setIndex ?? this.setIndex,
     isWarmup: isWarmup ?? this.isWarmup,
+    isDrop: isDrop ?? this.isDrop,
+    dropPercent: dropPercent.present ? dropPercent.value : this.dropPercent,
     weightKg: weightKg.present ? weightKg.value : this.weightKg,
     reps: reps ?? this.reps,
     repsMax: repsMax.present ? repsMax.value : this.repsMax,
@@ -6612,6 +6735,10 @@ class WorkoutSetTarget extends DataClass
           : this.workoutExerciseId,
       setIndex: data.setIndex.present ? data.setIndex.value : this.setIndex,
       isWarmup: data.isWarmup.present ? data.isWarmup.value : this.isWarmup,
+      isDrop: data.isDrop.present ? data.isDrop.value : this.isDrop,
+      dropPercent: data.dropPercent.present
+          ? data.dropPercent.value
+          : this.dropPercent,
       weightKg: data.weightKg.present ? data.weightKg.value : this.weightKg,
       reps: data.reps.present ? data.reps.value : this.reps,
       repsMax: data.repsMax.present ? data.repsMax.value : this.repsMax,
@@ -6625,6 +6752,8 @@ class WorkoutSetTarget extends DataClass
           ..write('workoutExerciseId: $workoutExerciseId, ')
           ..write('setIndex: $setIndex, ')
           ..write('isWarmup: $isWarmup, ')
+          ..write('isDrop: $isDrop, ')
+          ..write('dropPercent: $dropPercent, ')
           ..write('weightKg: $weightKg, ')
           ..write('reps: $reps, ')
           ..write('repsMax: $repsMax')
@@ -6638,6 +6767,8 @@ class WorkoutSetTarget extends DataClass
     workoutExerciseId,
     setIndex,
     isWarmup,
+    isDrop,
+    dropPercent,
     weightKg,
     reps,
     repsMax,
@@ -6650,6 +6781,8 @@ class WorkoutSetTarget extends DataClass
           other.workoutExerciseId == this.workoutExerciseId &&
           other.setIndex == this.setIndex &&
           other.isWarmup == this.isWarmup &&
+          other.isDrop == this.isDrop &&
+          other.dropPercent == this.dropPercent &&
           other.weightKg == this.weightKg &&
           other.reps == this.reps &&
           other.repsMax == this.repsMax);
@@ -6660,6 +6793,8 @@ class WorkoutSetTargetsCompanion extends UpdateCompanion<WorkoutSetTarget> {
   final Value<int> workoutExerciseId;
   final Value<int> setIndex;
   final Value<bool> isWarmup;
+  final Value<bool> isDrop;
+  final Value<double?> dropPercent;
   final Value<double?> weightKg;
   final Value<int> reps;
   final Value<int?> repsMax;
@@ -6668,6 +6803,8 @@ class WorkoutSetTargetsCompanion extends UpdateCompanion<WorkoutSetTarget> {
     this.workoutExerciseId = const Value.absent(),
     this.setIndex = const Value.absent(),
     this.isWarmup = const Value.absent(),
+    this.isDrop = const Value.absent(),
+    this.dropPercent = const Value.absent(),
     this.weightKg = const Value.absent(),
     this.reps = const Value.absent(),
     this.repsMax = const Value.absent(),
@@ -6677,6 +6814,8 @@ class WorkoutSetTargetsCompanion extends UpdateCompanion<WorkoutSetTarget> {
     required int workoutExerciseId,
     required int setIndex,
     this.isWarmup = const Value.absent(),
+    this.isDrop = const Value.absent(),
+    this.dropPercent = const Value.absent(),
     this.weightKg = const Value.absent(),
     required int reps,
     this.repsMax = const Value.absent(),
@@ -6688,6 +6827,8 @@ class WorkoutSetTargetsCompanion extends UpdateCompanion<WorkoutSetTarget> {
     Expression<int>? workoutExerciseId,
     Expression<int>? setIndex,
     Expression<bool>? isWarmup,
+    Expression<bool>? isDrop,
+    Expression<double>? dropPercent,
     Expression<double>? weightKg,
     Expression<int>? reps,
     Expression<int>? repsMax,
@@ -6697,6 +6838,8 @@ class WorkoutSetTargetsCompanion extends UpdateCompanion<WorkoutSetTarget> {
       if (workoutExerciseId != null) 'workout_exercise_id': workoutExerciseId,
       if (setIndex != null) 'set_index': setIndex,
       if (isWarmup != null) 'is_warmup': isWarmup,
+      if (isDrop != null) 'is_drop': isDrop,
+      if (dropPercent != null) 'drop_percent': dropPercent,
       if (weightKg != null) 'weight_kg': weightKg,
       if (reps != null) 'reps': reps,
       if (repsMax != null) 'reps_max': repsMax,
@@ -6708,6 +6851,8 @@ class WorkoutSetTargetsCompanion extends UpdateCompanion<WorkoutSetTarget> {
     Value<int>? workoutExerciseId,
     Value<int>? setIndex,
     Value<bool>? isWarmup,
+    Value<bool>? isDrop,
+    Value<double?>? dropPercent,
     Value<double?>? weightKg,
     Value<int>? reps,
     Value<int?>? repsMax,
@@ -6717,6 +6862,8 @@ class WorkoutSetTargetsCompanion extends UpdateCompanion<WorkoutSetTarget> {
       workoutExerciseId: workoutExerciseId ?? this.workoutExerciseId,
       setIndex: setIndex ?? this.setIndex,
       isWarmup: isWarmup ?? this.isWarmup,
+      isDrop: isDrop ?? this.isDrop,
+      dropPercent: dropPercent ?? this.dropPercent,
       weightKg: weightKg ?? this.weightKg,
       reps: reps ?? this.reps,
       repsMax: repsMax ?? this.repsMax,
@@ -6738,6 +6885,12 @@ class WorkoutSetTargetsCompanion extends UpdateCompanion<WorkoutSetTarget> {
     if (isWarmup.present) {
       map['is_warmup'] = Variable<bool>(isWarmup.value);
     }
+    if (isDrop.present) {
+      map['is_drop'] = Variable<bool>(isDrop.value);
+    }
+    if (dropPercent.present) {
+      map['drop_percent'] = Variable<double>(dropPercent.value);
+    }
     if (weightKg.present) {
       map['weight_kg'] = Variable<double>(weightKg.value);
     }
@@ -6757,6 +6910,8 @@ class WorkoutSetTargetsCompanion extends UpdateCompanion<WorkoutSetTarget> {
           ..write('workoutExerciseId: $workoutExerciseId, ')
           ..write('setIndex: $setIndex, ')
           ..write('isWarmup: $isWarmup, ')
+          ..write('isDrop: $isDrop, ')
+          ..write('dropPercent: $dropPercent, ')
           ..write('weightKg: $weightKg, ')
           ..write('reps: $reps, ')
           ..write('repsMax: $repsMax')
@@ -15552,6 +15707,7 @@ typedef $$SetLogsTableCreateCompanionBuilder = SetLogsCompanion Function({
   Value<int?> durationSeconds,
   Value<String?> durationUnit,
   Value<bool> isWarmup,
+  Value<bool> isDrop,
   Value<double?> rpe,
   Value<DateTime?> completedAt,
   Value<int?> repsMin,
@@ -15567,6 +15723,7 @@ typedef $$SetLogsTableUpdateCompanionBuilder = SetLogsCompanion Function({
   Value<int?> durationSeconds,
   Value<String?> durationUnit,
   Value<bool> isWarmup,
+  Value<bool> isDrop,
   Value<double?> rpe,
   Value<DateTime?> completedAt,
   Value<int?> repsMin,
@@ -15642,6 +15799,11 @@ class $$SetLogsTableFilterComposer
 
   ColumnFilters<bool> get isWarmup => $composableBuilder(
     column: $table.isWarmup,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isDrop => $composableBuilder(
+    column: $table.isDrop,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -15738,6 +15900,11 @@ class $$SetLogsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get isDrop => $composableBuilder(
+    column: $table.isDrop,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<double> get rpe => $composableBuilder(
     column: $table.rpe,
     builder: (column) => ColumnOrderings(column),
@@ -15819,6 +15986,9 @@ class $$SetLogsTableAnnotationComposer
   GeneratedColumn<bool> get isWarmup =>
       $composableBuilder(column: $table.isWarmup, builder: (column) => column);
 
+  GeneratedColumn<bool> get isDrop =>
+      $composableBuilder(column: $table.isDrop, builder: (column) => column);
+
   GeneratedColumn<double> get rpe =>
       $composableBuilder(column: $table.rpe, builder: (column) => column);
 
@@ -15894,6 +16064,7 @@ class $$SetLogsTableTableManager
                 Value<int?> durationSeconds = const Value.absent(),
                 Value<String?> durationUnit = const Value.absent(),
                 Value<bool> isWarmup = const Value.absent(),
+                Value<bool> isDrop = const Value.absent(),
                 Value<double?> rpe = const Value.absent(),
                 Value<DateTime?> completedAt = const Value.absent(),
                 Value<int?> repsMin = const Value.absent(),
@@ -15908,6 +16079,7 @@ class $$SetLogsTableTableManager
                 durationSeconds: durationSeconds,
                 durationUnit: durationUnit,
                 isWarmup: isWarmup,
+                isDrop: isDrop,
                 rpe: rpe,
                 completedAt: completedAt,
                 repsMin: repsMin,
@@ -15924,6 +16096,7 @@ class $$SetLogsTableTableManager
                 Value<int?> durationSeconds = const Value.absent(),
                 Value<String?> durationUnit = const Value.absent(),
                 Value<bool> isWarmup = const Value.absent(),
+                Value<bool> isDrop = const Value.absent(),
                 Value<double?> rpe = const Value.absent(),
                 Value<DateTime?> completedAt = const Value.absent(),
                 Value<int?> repsMin = const Value.absent(),
@@ -15938,6 +16111,7 @@ class $$SetLogsTableTableManager
                 durationSeconds: durationSeconds,
                 durationUnit: durationUnit,
                 isWarmup: isWarmup,
+                isDrop: isDrop,
                 rpe: rpe,
                 completedAt: completedAt,
                 repsMin: repsMin,
@@ -16373,6 +16547,8 @@ typedef $$WorkoutSetTargetsTableCreateCompanionBuilder =
       required int workoutExerciseId,
       required int setIndex,
       Value<bool> isWarmup,
+      Value<bool> isDrop,
+      Value<double?> dropPercent,
       Value<double?> weightKg,
       required int reps,
       Value<int?> repsMax,
@@ -16383,6 +16559,8 @@ typedef $$WorkoutSetTargetsTableUpdateCompanionBuilder =
       Value<int> workoutExerciseId,
       Value<int> setIndex,
       Value<bool> isWarmup,
+      Value<bool> isDrop,
+      Value<double?> dropPercent,
       Value<double?> weightKg,
       Value<int> reps,
       Value<int?> repsMax,
@@ -16442,6 +16620,16 @@ class $$WorkoutSetTargetsTableFilterComposer
 
   ColumnFilters<bool> get isWarmup => $composableBuilder(
     column: $table.isWarmup,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isDrop => $composableBuilder(
+    column: $table.isDrop,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get dropPercent => $composableBuilder(
+    column: $table.dropPercent,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -16508,6 +16696,16 @@ class $$WorkoutSetTargetsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get isDrop => $composableBuilder(
+    column: $table.isDrop,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get dropPercent => $composableBuilder(
+    column: $table.dropPercent,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<double> get weightKg => $composableBuilder(
     column: $table.weightKg,
     builder: (column) => ColumnOrderings(column),
@@ -16564,6 +16762,14 @@ class $$WorkoutSetTargetsTableAnnotationComposer
 
   GeneratedColumn<bool> get isWarmup =>
       $composableBuilder(column: $table.isWarmup, builder: (column) => column);
+
+  GeneratedColumn<bool> get isDrop =>
+      $composableBuilder(column: $table.isDrop, builder: (column) => column);
+
+  GeneratedColumn<double> get dropPercent => $composableBuilder(
+    column: $table.dropPercent,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<double> get weightKg =>
       $composableBuilder(column: $table.weightKg, builder: (column) => column);
@@ -16635,6 +16841,8 @@ class $$WorkoutSetTargetsTableTableManager
                 Value<int> workoutExerciseId = const Value.absent(),
                 Value<int> setIndex = const Value.absent(),
                 Value<bool> isWarmup = const Value.absent(),
+                Value<bool> isDrop = const Value.absent(),
+                Value<double?> dropPercent = const Value.absent(),
                 Value<double?> weightKg = const Value.absent(),
                 Value<int> reps = const Value.absent(),
                 Value<int?> repsMax = const Value.absent(),
@@ -16643,6 +16851,8 @@ class $$WorkoutSetTargetsTableTableManager
                 workoutExerciseId: workoutExerciseId,
                 setIndex: setIndex,
                 isWarmup: isWarmup,
+                isDrop: isDrop,
+                dropPercent: dropPercent,
                 weightKg: weightKg,
                 reps: reps,
                 repsMax: repsMax,
@@ -16653,6 +16863,8 @@ class $$WorkoutSetTargetsTableTableManager
                 required int workoutExerciseId,
                 required int setIndex,
                 Value<bool> isWarmup = const Value.absent(),
+                Value<bool> isDrop = const Value.absent(),
+                Value<double?> dropPercent = const Value.absent(),
                 Value<double?> weightKg = const Value.absent(),
                 required int reps,
                 Value<int?> repsMax = const Value.absent(),
@@ -16661,6 +16873,8 @@ class $$WorkoutSetTargetsTableTableManager
                 workoutExerciseId: workoutExerciseId,
                 setIndex: setIndex,
                 isWarmup: isWarmup,
+                isDrop: isDrop,
+                dropPercent: dropPercent,
                 weightKg: weightKg,
                 reps: reps,
                 repsMax: repsMax,

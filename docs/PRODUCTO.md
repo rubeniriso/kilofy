@@ -80,9 +80,10 @@ Recorre el entreno serie a serie, también con la app en segundo plano.
 4. Se puede ir atrás y adelante por series hechas y reordenar los ejercicios pendientes desde el resumen.
 5. El selector de reps se desliza (izquierda/derecha o arriba/abajo) con una vibración por paso; − / + siguen ahí.
 6. Editar sobre la marcha (menú ⋮): añadir series (efectivas o de calentamiento), quitar la serie en pantalla (o deslizarla en el resumen), añadir un ejercicio (después del actual o al final) y ver los cambios de hoy. El swap y el ejercicio añadido preguntan «Guardar en la rutina de ahora en adelante». Deshacer (↶) quita el último cambio; en el historial, tocar un cambio deshace hasta ahí.
-7. Convertir en calentamiento una serie ya hecha pregunta si mantener las series efectivas (añade una al final) o quedarse con una menos.
-8. Una barra bajo la cabecera, con una pesa o un reloj, enseña la serie o el descanso en curso desde cualquier pantalla. La notificación hace lo mismo, con botones, y suena 5 s antes y al terminar el descanso.
-9. Al acabar, el resumen: duración, volumen, comparación con la última vez y récords batidos.
+7. Dropsets: en el editor de rutinas, «Añadir drop» pone un drop tras la última serie (80 % por defecto; en la hoja de la serie se cambia el peso, el % de la serie anterior o las reps). En Entrenar los drops van seguidos de su serie sin descanso, con la marca «D», y también se añaden sobre la marcha («Añadir serie › Dropset»). Cuentan para el volumen, no para la progresión ni los récords.
+8. Convertir en calentamiento una serie ya hecha pregunta si mantener las series efectivas (añade una al final) o quedarse con una menos.
+9. Una barra bajo la cabecera, con una pesa o un reloj, enseña la serie o el descanso en curso desde cualquier pantalla. La notificación hace lo mismo, con botones, y suena 5 s antes y al terminar el descanso.
+10. Al acabar, el resumen: duración, volumen, comparación con la última vez y récords batidos.
 
 Los intervalos de sprint van con su cronómetro: 5 s de gracia, el primer intervalo es el calentamiento, el círculo se llena en el sentido de las agujas del reloj y enseña la velocidad y el intervalo (2/8).
 

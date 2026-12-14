@@ -1307,7 +1307,7 @@ class GymRepository {
           'FROM set_logs sl '
           'INNER JOIN exercise_logs el ON el.id = sl.exercise_log_id '
           'INNER JOIN sessions s ON s.id = el.session_id '
-          'WHERE el.exercise = ? AND sl.is_warmup = 0 '
+          'WHERE el.exercise = ? AND sl.is_warmup = 0 AND sl.is_drop = 0 '
           'AND sl.weight_kg IS NOT NULL '
           'ORDER BY s.logged_on DESC, sl.set_index DESC LIMIT 1',
           variables: [Variable.withString(exercise.storageKey)],
@@ -1408,15 +1408,22 @@ class GymRepository {
     if (row.exercise.kind != ExerciseKind.strength) {
       throw ArgumentError('That exercise is not a strength set.');
     }
-    final clean = <PlannedSet>[
-      for (final set in sets.where((set) => set.warmup))
-        _cleanSet(set, signed: row.exercise.isBodyweight),
+    final rest = [
       for (final set in sets.where((set) => !set.warmup))
         _cleanSet(set, signed: row.exercise.isBodyweight),
     ];
+    // A drop needs a set to drop from.
+    while (rest.isNotEmpty && rest.first.drop) {
+      rest.removeAt(0);
+    }
+    final clean = <PlannedSet>[
+      for (final set in sets.where((set) => set.warmup))
+        _cleanSet(set.copyWith(drop: false), signed: row.exercise.isBodyweight),
+      ...rest,
+    ];
     final working = [
       for (final set in clean)
-        if (!set.warmup) set,
+        if (set.isWork) set,
     ];
     if (working.isEmpty) {
       throw ArgumentError('Add a working set.');
@@ -1424,7 +1431,7 @@ class GymRepository {
     final first = working.first;
     final uniform = clean.every(
       (set) =>
-          !set.warmup &&
+          set.isWork &&
           set.reps == first.reps &&
           set.repsMax == first.repsMax &&
           set.weightKg == first.weightKg,
@@ -1455,6 +1462,8 @@ class GymRepository {
                 workoutExerciseId: id,
                 setIndex: index,
                 isWarmup: Value(set.warmup),
+                isDrop: Value(set.drop),
+                dropPercent: Value(set.dropPercent),
                 weightKg: Value(set.weightKg),
                 reps: set.reps,
                 repsMax: Value(set.repsMax),
@@ -1478,20 +1487,32 @@ class GymRepository {
       for (final set in custom)
         if (set.warmup) set,
     ];
+    // Drops stay on the working set they followed, by its number.
+    final drops = <int, List<PlannedSet>>{};
+    var working = -1;
+    for (final set in custom) {
+      if (set.isWork) {
+        working++;
+      } else if (set.drop && working >= 0) {
+        drops.putIfAbsent(working, () => []).add(set);
+      }
+    }
     await (_db.delete(
       _db.workoutSetTargets,
     )..where((row) => row.workoutExerciseId.equals(id))).go();
-    if (warmups.isEmpty) {
+    if (warmups.isEmpty && drops.isEmpty) {
       return;
     }
     final sets = [
       ...warmups,
-      for (var index = 0; index < row.sets; index++)
+      for (var index = 0; index < row.sets; index++) ...[
         PlannedSet(
           reps: row.reps,
           repsMax: row.repsMax,
           weightKg: row.targetWeightKg,
         ),
+        ...?drops[index],
+      ],
     ];
     for (var index = 0; index < sets.length; index++) {
       await _db
@@ -1501,6 +1522,8 @@ class GymRepository {
               workoutExerciseId: id,
               setIndex: index,
               isWarmup: Value(sets[index].warmup),
+              isDrop: Value(sets[index].drop),
+              dropPercent: Value(sets[index].dropPercent),
               weightKg: Value(sets[index].weightKg),
               reps: sets[index].reps,
               repsMax: Value(sets[index].repsMax),
@@ -2822,6 +2845,7 @@ class GymRepository {
                   durationSeconds: set.durationSeconds,
                   durationUnit: set.durationUnit,
                   warmup: set.isWarmup,
+                  drop: set.isDrop,
                   rpe: set.rpe,
                   completedAt: set.completedAt,
                 ),
@@ -2966,6 +2990,7 @@ class GymRepository {
                   durationSeconds: Value(set.durationSeconds),
                   durationUnit: Value(set.durationUnit),
                   isWarmup: Value(set.warmup),
+                  isDrop: Value(set.drop),
                   rpe: Value(set.rpe),
                   completedAt: Value(set.completedAt),
                 ),
@@ -3293,7 +3318,8 @@ class GymRepository {
             AND el.exercise = ?
             ${targetReps == null ? '' : 'AND (el.target_reps = ? OR el.target_reps IS NULL)'}
           GROUP BY el.id
-          HAVING COUNT(sl.id) = 0 OR SUM(sl.is_warmup = 0) > 0
+          HAVING COUNT(sl.id) = 0
+            OR SUM(sl.is_warmup = 0 AND sl.is_drop = 0) > 0
           ORDER BY s.logged_on ASC, el.id ASC
           ''',
           variables: [
@@ -3484,7 +3510,7 @@ class GymRepository {
           INNER JOIN sessions s ON s.id = el.session_id
           INNER JOIN set_logs sl ON sl.exercise_log_id = el.id
           WHERE s.routine_id = ? AND el.exercise = ? AND s.logged_on < ?
-            AND sl.is_warmup = 0
+            AND sl.is_warmup = 0 AND sl.is_drop = 0
           ''',
           variables: [
             Variable.withInt(routineId),
@@ -3627,13 +3653,14 @@ class GymRepository {
     required double weightKg,
     required int reps,
     bool warmup = false,
+    bool drop = false,
     double? rpe,
     RepRange? range,
     DateTime? completedAt,
     DateTime? startedAt,
   }) {
     final cleanRpe = _cleanRpe(rpe);
-    final aimed = warmup ? null : range;
+    final aimed = warmup || drop ? null : range;
     if (exercise.kind != ExerciseKind.strength) {
       throw ArgumentError('That exercise is not a strength set.');
     }
@@ -3687,6 +3714,7 @@ class GymRepository {
               reps: reps,
               weightKg: Value(cleanWeight),
               isWarmup: Value(warmup),
+              isDrop: Value(drop && !warmup),
               rpe: Value(cleanRpe),
               repsMin: Value(aimed?.min),
               repsMax: Value(aimed?.max),
@@ -4012,7 +4040,8 @@ class GymRepository {
               ..where(
                 (row) =>
                     row.exerciseLogId.equals(logId) &
-                    row.isWarmup.equals(false),
+                    row.isWarmup.equals(false) &
+                    row.isDrop.equals(false),
               )
               ..orderBy([(row) => OrderingTerm.desc(row.setIndex)]))
             .get();
@@ -4481,7 +4510,7 @@ class GymRepository {
       }
       final work = [
         for (final set in entry.sets)
-          if (!set.warmup) set,
+          if (set.isWork) set,
       ];
       final same = base != null && base.exercise == entry.exercise;
       final rests = base ?? strength.firstOrNull;
@@ -5503,7 +5532,8 @@ class GymRepository {
             AND s.logged_on < ?
             ${targetReps == null ? '' : 'AND (el.target_reps = ? OR el.target_reps IS NULL)'}
           GROUP BY el.id
-          HAVING COUNT(sl.id) = 0 OR SUM(sl.is_warmup = 0) > 0
+          HAVING COUNT(sl.id) = 0
+            OR SUM(sl.is_warmup = 0 AND sl.is_drop = 0) > 0
           ORDER BY s.logged_on DESC, s.id DESC
           LIMIT ?
           ''',
@@ -5524,7 +5554,8 @@ class GymRepository {
                 ..where(
                   (row) =>
                       row.exerciseLogId.equals(logId) &
-                      row.isWarmup.equals(false),
+                      row.isWarmup.equals(false) &
+                      row.isDrop.equals(false),
                 )
                 ..orderBy([(row) => OrderingTerm.asc(row.setIndex)]))
               .get();
@@ -5741,6 +5772,8 @@ class GymRepository {
               repsMax: row.repsMax,
               weightKg: row.weightKg,
               warmup: row.isWarmup,
+              drop: row.isDrop,
+              dropPercent: row.dropPercent,
             ),
           );
     }
@@ -5872,6 +5905,7 @@ class GymRepository {
       placeholderReps: planned.reps,
       placeholderRepsMax: planned.repsMax,
       warmup: planned.warmup,
+      drop: planned.drop,
       loggedKg: done
           ? (logged.setWeights?.elementAtOrNull(position) ?? logged.weightKg)
           : null,
@@ -5950,6 +5984,10 @@ PlannedSet _cleanSet(PlannedSet set, {bool signed = false}) {
     repsMax: _cleanRepsMax(set.reps, set.repsMax),
     weightKg: weight == null ? null : _requireWeight(weight, signed: signed),
     warmup: set.warmup,
+    drop: set.drop && !set.warmup,
+    dropPercent: set.drop && set.dropPercent != null && set.dropPercent! > 0
+        ? set.dropPercent
+        : null,
   );
 }
 
@@ -5961,19 +5999,31 @@ List<PlannedSet> _shiftSets(
   double? todayKg,
 ) {
   final shift = targetKg == null || todayKg == null ? 0.0 : todayKg - targetKg;
-  return [
-    for (final set in sets)
-      set.copyWith(
-        weightKg: () {
-          final base = set.weightKg ?? targetKg ?? todayKg;
-          if (base == null) {
-            return null;
-          }
-          final moved = base + shift;
-          return roundKg(moved < 0 ? 0 : moved);
-        },
-      ),
-  ];
+  final shifted = <PlannedSet>[];
+  double? mother;
+  for (final set in sets) {
+    final percent = set.dropPercent;
+    if (set.drop && percent != null && mother != null) {
+      // A drop by percent follows its set wherever progression took it.
+      shifted.add(set.copyWith(weightKg: () => dropWeight(mother!, percent)));
+      continue;
+    }
+    final next = set.copyWith(
+      weightKg: () {
+        final base = set.weightKg ?? targetKg ?? todayKg;
+        if (base == null) {
+          return null;
+        }
+        final moved = base + shift;
+        return roundKg(moved < 0 ? 0 : moved);
+      },
+    );
+    if (!set.warmup) {
+      mother = next.weightKg;
+    }
+    shifted.add(next);
+  }
+  return shifted;
 }
 
 /// Moves the working sets to the reps and set count progression chose.
@@ -5984,20 +6034,28 @@ List<PlannedSet> _progressSets(
   required int reps,
   required int sets,
 }) {
-  final working = [
-    for (final set in planned)
-      if (!set.warmup) set,
-  ];
+  // Each working set with the drops that follow it.
+  final working = <List<PlannedSet>>[];
+  for (final set in planned) {
+    if (set.isWork) {
+      working.add([set]);
+    } else if (set.drop && working.isNotEmpty) {
+      working.last.add(set);
+    }
+  }
   if (working.isEmpty || (reps == planReps && sets == working.length)) {
     return planned;
   }
   final shift = reps - planReps;
   final moved = [
-    for (final set in working)
-      set.copyWith(
-        reps: (set.reps + shift) < 1 ? 1 : set.reps + shift,
-        repsMax: () => set.repsMax,
-      ),
+    for (final chain in working)
+      [
+        chain.first.copyWith(
+          reps: (chain.first.reps + shift) < 1 ? 1 : chain.first.reps + shift,
+          repsMax: () => chain.first.repsMax,
+        ),
+        ...chain.skip(1),
+      ],
   ];
   while (moved.length < sets) {
     moved.add(moved.last);
@@ -6005,7 +6063,7 @@ List<PlannedSet> _progressSets(
   return [
     for (final set in planned)
       if (set.warmup) set,
-    ...moved.take(sets < 1 ? 1 : sets),
+    for (final chain in moved.take(sets < 1 ? 1 : sets)) ...chain,
   ];
 }
 
