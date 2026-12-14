@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:gym_app/data/database.dart';
+import 'package:gym_app/domain/exercise.dart';
 
 /// Marks a Kilo backup file.
 const backupFormat = 'kilo-backup';
@@ -149,6 +150,29 @@ void _upgrade(
     for (final row in tables['routines'] ?? const []) {
       row['exercise_rest_seconds'] ??= row['rest_seconds'];
     }
+  }
+  if (from < 27) {
+    // Sets of timed exercises (the plank) became timed sets.
+    final timedLogs = <Object?>{
+      for (final row in tables['exercise_logs'] ?? const [])
+        if (_catalogTimed(row['exercise'])) row['id'],
+    };
+    for (final row in tables['set_logs'] ?? const []) {
+      if (timedLogs.contains(row['exercise_log_id'])) {
+        row['is_timed'] = 1;
+      }
+    }
+  }
+}
+
+bool _catalogTimed(Object? key) {
+  if (key is! String) {
+    return false;
+  }
+  try {
+    return Exercise.fromStorage(key).timed;
+  } on ArgumentError {
+    return false;
   }
 }
 

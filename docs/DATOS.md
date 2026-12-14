@@ -114,7 +114,7 @@ erDiagram
 | --- | --- |
 | `sessions` | Una sesión por rutina y día. `started_at`/`finished_at` solo si se hizo en Entrenar |
 | `exercise_logs` | Ejercicio hecho en la sesión, con `target_reps` (las reps del plan, que separan progresiones) |
-| `set_logs` | Cada serie: reps, peso, velocidad/duración para cardio, calentamiento, drop (`is_drop`: cuenta para volumen, no para progresión ni récords), RPE, hora del tick y el rango de reps al que apuntaba |
+| `set_logs` | Cada serie: reps, peso, velocidad/duración para cardio, calentamiento, drop (`is_drop`: cuenta para volumen, no para progresión ni récords), por tiempo (`is_timed`: reps en segundos, récord = el más largo, sin volumen), RPE, hora del tick y el rango de reps al que apuntaba |
 | `session_notes` | Nota de la sesión (`exercise = ''`) o de un ejercicio, por día |
 | `day_plan_exercises` | Plan propio de un día cuando su estructura cambió (series o ejercicios añadidos o quitados, swaps, calentamientos sobre la marcha). Una fila por ejercicio en orden, con `origin` (el ejercicio del entreno al que sustituye, vacío si se añadió) y `sets` en JSON (`r`, `x` = reps máx., `w` = kg, `k: "w"` calentamiento o `"d"` drop, `p` = % del drop). Solo cuenta si `workout_id` es el entreno del día. Entrenar y el registro lo leen y escriben los dos |
 | `day_history` | Cambios hechos al entreno de un día, para deshacer: cada fila guarda en `snapshot` (JSON) los registros de fuerza y el plan del día de antes del cambio. Máximo 100 por día |
@@ -144,6 +144,7 @@ Cada cambio de esquema sube `schemaVersion` y añade un bloque `if (from < N)` e
 | 24 | Rango de reps guardado en cada serie |
 | 25 | Plan propio del día y su historial de cambios |
 | 26 | Dropsets: `is_drop` en `set_logs` y `workout_set_targets`, más `drop_percent` (peso del drop como % de la serie madre) |
+| 27 | Series por tiempo: `workout_exercises.timed` (null = lo que diga el catálogo, p. ej. la plancha) y `set_logs.is_timed` (reps = segundos; marca las planchas ya registradas) |
 
 Varias ramas en paralelo suelen chocar en el número de versión: al rebasar, renumerar.
 

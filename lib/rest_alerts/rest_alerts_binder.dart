@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gym_app/autopilot/autopilot_controller.dart';
 import 'package:gym_app/l10n/app_strings.dart';
+import 'package:gym_app/l10n/stats_strings.dart';
 import 'package:gym_app/rest_alerts/rest_alert_providers.dart';
 import 'package:gym_app/rest_alerts/rest_alerts.dart';
 import 'package:gym_app/widgets/strength_set_row.dart';
@@ -43,6 +44,18 @@ class _RestAlertsBinderState extends ConsumerState<RestAlertsBinder> {
 
   void _onAction(RestAction action) {
     final controller = ref.read(autopilotProvider.notifier);
+    if (ref.read(autopilotProvider)?.holding ?? false) {
+      // During a timed set the buttons change its length or end it.
+      switch (action) {
+        case RestAction.subtract:
+          controller.addHold(-restNotificationStep);
+        case RestAction.add:
+          controller.addHold(restNotificationStep);
+        case RestAction.skip:
+          unawaited(controller.finishHold());
+      }
+      return;
+    }
     switch (action) {
       case RestAction.subtract:
         controller.addRest(-restNotificationStep);
@@ -58,7 +71,28 @@ class _RestAlertsBinderState extends ConsumerState<RestAlertsBinder> {
       return null;
     }
     final s = context.s;
+    final holdEnds = session.holdEndsAt;
+    if (holdEnds != null) {
+      return RestSnapshot(
+        endsAt: holdEnds,
+        copy: holdCopy(
+          s,
+          endsAt: holdEnds,
+          exercise: s.exerciseName(session.current.exercise),
+        ),
+      );
+    }
     final endsAt = session.restEndsAt;
+    if (session.paused && session.phase == AutopilotPhase.rest) {
+      return RestSnapshot(
+        endsAt: null,
+        copy: setCopy(
+          s,
+          title: s.text('Rest paused'),
+          body: s.restClock(session.restRemaining),
+        ),
+      );
+    }
     if (endsAt == null) {
       final step = session.current;
       final finished = session.phase == AutopilotPhase.finished;

@@ -77,7 +77,7 @@ extension StatsQueries on GymRepository {
           '''
       SELECT s.routine_id, s.id AS session_id, s.workout_id, s.logged_on,
              el.exercise, el.target_reps, sl.set_index, sl.reps,
-             sl.weight_kg, sl.is_warmup, sl.is_drop, sl.completed_at,
+             sl.weight_kg, sl.is_warmup, sl.is_drop, sl.is_timed, sl.completed_at,
              (SELECT bw.weight_kg FROM body_weights bw
               WHERE bw.day <= s.logged_on
               ORDER BY bw.day DESC LIMIT 1) AS body_kg
@@ -116,6 +116,7 @@ extension StatsQueries on GymRepository {
             reps: row.read<int>('reps'),
             warmup: row.read<bool>('is_warmup'),
             drop: row.read<bool>('is_drop'),
+            timed: row.read<bool>('is_timed'),
             routineId: row.read<int>('routine_id'),
             setIndex: row.read<int>('set_index'),
             bodyweightKg: found.isBodyweight
@@ -448,4 +449,5 @@ int _rank(RecordBreak broken) => switch (broken.kind) {
   RecordKind.repMax => 1,
   RecordKind.estimatedMax => 2,
   RecordKind.bestSet => 3,
+  RecordKind.longestHold => 4,
 };

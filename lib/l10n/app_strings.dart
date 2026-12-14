@@ -521,6 +521,18 @@ class AppStrings {
       : '$folder · keeps the last $count';
 
   /// Title of the rest notification, e.g. "Rest until 16:42".
+  String holdUntil(DateTime endsAt) {
+    final clock =
+        '${endsAt.hour.toString().padLeft(2, '0')}:'
+        '${endsAt.minute.toString().padLeft(2, '0')}:'
+        '${endsAt.second.toString().padLeft(2, '0')}';
+    return es ? 'hasta las $clock' : 'until $clock';
+  }
+
+  /// "Get ready · 3".
+  String holdPrep(int seconds) =>
+      es ? 'Prepárate · $seconds' : 'Get ready · $seconds';
+
   String restUntil(DateTime endsAt) {
     final clock =
         '${endsAt.hour.toString().padLeft(2, '0')}:'
@@ -1175,6 +1187,7 @@ const _es = <String, String>{
   'Records': 'Récords',
   'Estimated 1RM': '1RM estimado',
   'Heaviest': 'Más peso',
+  'Longest hold': 'Más tiempo',
   'Best set': 'Mejor serie',
   'Best by reps': 'Mejor por repeticiones',
   'Arms': 'Brazos',
@@ -1248,6 +1261,17 @@ const _es = <String, String>{
   'Ballast': 'Lastre',
   'Assistance': 'Asistencia',
   'Seconds': 'Segundos',
+  'Time': 'Tiempo',
+  'Get ready before timed sets': 'Preparación antes de series por tiempo',
+  'Timed set': 'Serie por tiempo',
+  'Set ends in {s} s': 'La serie acaba en {s} s',
+  'Time is up': 'Tiempo cumplido',
+  'Finish': 'Terminar',
+  'Pause': 'Pausar',
+  'Resume': 'Reanudar',
+  'Rest paused': 'Descanso en pausa',
+  'Finish early': 'Terminar ya',
+  'Paused': 'En pausa',
   'Enter your weight.': 'Indica tu peso.',
   'Log your weight a few days to see the chart.':
       'Registra tu peso unos días para ver la gráfica.',

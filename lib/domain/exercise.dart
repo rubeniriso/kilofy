@@ -94,6 +94,29 @@ class Exercise {
   /// Held for time, like a plank. Its "reps" are seconds.
   final bool timed;
 
+  /// This exercise held for time ([timed]) or done for reps. Same storage
+  /// key, so it still equals the catalog entry.
+  Exercise asTimed(bool timed) {
+    if (timed == this.timed || kind != ExerciseKind.strength) {
+      return this;
+    }
+    return Exercise(
+      storageKey: storageKey,
+      label: label,
+      muscleGroup: muscleGroup,
+      equipment: equipment,
+      kind: kind,
+      custom: custom,
+      timed: timed,
+    );
+  }
+
+  /// [timed] when it differs from the catalog entry, else null.
+  bool? get timedOverride {
+    final base = Exercise.fromStorage(storageKey);
+    return timed == base.timed ? null : timed;
+  }
+
   /// A strength exercise done with the body's own weight. Its weight is the
   /// load added (ballast, positive) or taken off (assistance, negative).
   bool get isBodyweight =>

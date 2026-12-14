@@ -224,6 +224,14 @@ class _WorkoutEditorScreenState extends ConsumerState<WorkoutEditorScreen> {
                       ),
                     );
                   },
+                  onTimed: (timed) {
+                    ref.mutate(
+                      (repository) => repository.setExerciseTimed(
+                        workout.exercises[index].id,
+                        timed,
+                      ),
+                    );
+                  },
                 ),
               ),
               const SizedBox(height: 8),
@@ -392,7 +400,7 @@ class _WorkoutEditorScreenState extends ConsumerState<WorkoutEditorScreen> {
     await ref.mutate(
       (repository) => repository.addExercise(
         workoutId: widget.workoutId,
-        exercise: picked,
+        exercise: picked.asTimed(targets.timed),
         sets: targets.sets,
         reps: targets.reps,
         repsMax: targets.repsMax,
@@ -421,8 +429,11 @@ class _ExerciseCapsule extends StatefulWidget {
     required this.onRemove,
     this.routineVolumeStep,
     required this.onVolumeStep,
+    required this.onTimed,
   });
 
+  /// Switches the exercise between reps and time.
+  final ValueChanged<bool> onTimed;
   final int number;
   final WorkoutExerciseDetails exercise;
 
@@ -531,6 +542,7 @@ class _ExerciseCapsuleState extends State<_ExerciseCapsule> {
       context,
       sets[index],
       bodyweight: widget.exercise.exercise.isBodyweight,
+      timed: widget.exercise.exercise.timed,
     );
     if (edited == null || edited == sets[index]) {
       return;
@@ -706,6 +718,7 @@ class _ExerciseCapsuleState extends State<_ExerciseCapsule> {
           key: Key('planned-set-${exercise.exercise.storageKey}-$index'),
           set: set,
           badge: label,
+          timed: exercise.exercise.timed,
           semanticsLabel: set.warmup
               ? s.warmupNumber(warmups)
               : set.drop
@@ -718,9 +731,29 @@ class _ExerciseCapsuleState extends State<_ExerciseCapsule> {
         ),
       );
     }
+    final key = exercise.exercise.storageKey;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: SegmentedButton<bool>(
+            key: Key('exercise-mode-$key'),
+            showSelectedIcon: false,
+            segments: [
+              ButtonSegment(
+                value: false,
+                label: Text(s.text('Reps'), key: Key('exercise-reps-$key')),
+              ),
+              ButtonSegment(
+                value: true,
+                label: Text(s.text('Time'), key: Key('exercise-time-$key')),
+              ),
+            ],
+            selected: {exercise.exercise.timed},
+            onSelectionChanged: (selected) => widget.onTimed(selected.first),
+          ),
+        ),
         ...rows,
         const SizedBox(height: 4),
         Wrap(
@@ -843,8 +876,11 @@ class _PlannedSetRow extends StatelessWidget {
     required this.semanticsLabel,
     required this.onEdit,
     required this.onRemove,
+    this.timed = false,
   });
 
+  /// Held for time: reps are seconds.
+  final bool timed;
   final PlannedSet set;
   final String badge;
   final String semanticsLabel;
@@ -858,7 +894,7 @@ class _PlannedSetRow extends StatelessWidget {
     final brightness = theme.brightness;
     final s = context.s;
     final weight = set.weightKg == null ? '–' : s.weightWithUnit(set.weightKg!);
-    final reps = s.repsText(set.reps, set.repsMax);
+    final reps = timed ? '${set.reps} s' : s.repsText(set.reps, set.repsMax);
     return Material(
       color: set.warmup
           ? WarmupPalette.background(brightness)

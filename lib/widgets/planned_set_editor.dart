@@ -11,17 +11,26 @@ Future<PlannedSet?> editPlannedSet(
   BuildContext context,
   PlannedSet set, {
   bool bodyweight = false,
+  bool timed = false,
 }) {
   return showDialog<PlannedSet>(
     context: context,
-    builder: (context) => _PlannedSetDialog(set: set, bodyweight: bodyweight),
+    builder: (context) =>
+        _PlannedSetDialog(set: set, bodyweight: bodyweight, timed: timed),
   );
 }
 
 class _PlannedSetDialog extends StatefulWidget {
-  const _PlannedSetDialog({required this.set, this.bodyweight = false});
+  const _PlannedSetDialog({
+    required this.set,
+    this.bodyweight = false,
+    this.timed = false,
+  });
 
   final PlannedSet set;
+
+  /// Held for time: the reps field is seconds and there is no range.
+  final bool timed;
 
   /// The weight is ballast or assistance. See [LoadModeSelector].
   final bool bodyweight;
@@ -51,7 +60,7 @@ class _PlannedSetDialogState extends State<_PlannedSetDialog> {
           : AppStringsScope.read(context).weight(set.weightKg!.abs()),
     );
     _reps = TextEditingController(text: '${set.reps}');
-    _range = set.isRange;
+    _range = set.isRange && !widget.timed;
     _repsMax = TextEditingController(text: '${set.topReps}');
     _warmup = set.warmup;
     _drop = set.drop;
@@ -150,7 +159,11 @@ class _PlannedSetDialogState extends State<_PlannedSetDialog> {
                     key: const Key('planned-set-reps'),
                     controller: _reps,
                     decoration: InputDecoration(
-                      labelText: _range ? s.text('Min reps') : s.text('Reps'),
+                      labelText: widget.timed
+                          ? s.text('Seconds')
+                          : _range
+                          ? s.text('Min reps')
+                          : s.text('Reps'),
                       border: const OutlineInputBorder(),
                     ),
                     keyboardType: TextInputType.number,
@@ -174,20 +187,21 @@ class _PlannedSetDialogState extends State<_PlannedSetDialog> {
                 ],
               ],
             ),
-            SwitchListTile(
-              key: const Key('planned-set-range'),
-              contentPadding: EdgeInsets.zero,
-              title: Text(s.text('Rep range')),
-              value: _range,
-              onChanged: (value) => setState(() {
-                _range = value;
-                final reps = int.tryParse(_reps.text.trim()) ?? 1;
-                final top = int.tryParse(_repsMax.text.trim()) ?? reps;
-                if (value && top <= reps) {
-                  _repsMax.text = '${reps + 2}';
-                }
-              }),
-            ),
+            if (!widget.timed)
+              SwitchListTile(
+                key: const Key('planned-set-range'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(s.text('Rep range')),
+                value: _range,
+                onChanged: (value) => setState(() {
+                  _range = value;
+                  final reps = int.tryParse(_reps.text.trim()) ?? 1;
+                  final top = int.tryParse(_repsMax.text.trim()) ?? reps;
+                  if (value && top <= reps) {
+                    _repsMax.text = '${reps + 2}';
+                  }
+                }),
+              ),
             SwitchListTile(
               key: const Key('planned-set-warmup'),
               contentPadding: EdgeInsets.zero,

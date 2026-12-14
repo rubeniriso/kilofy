@@ -45,6 +45,28 @@ RestCopy _copy(AppStrings s, {required String title, required String body}) {
   );
 }
 
+/// Get-ready lengths offered before automatic timed sets.
+const holdPrepChoices = [0, 3, 5, 10];
+
+/// Text for the Train notification while a timed set counts down.
+RestCopy holdCopy(
+  AppStrings s, {
+  required DateTime endsAt,
+  required String exercise,
+}) {
+  return RestCopy(
+    title: '$exercise · ${s.holdUntil(endsAt)}',
+    body: s.text('Timed set'),
+    warningTemplate: s.text('Set ends in {s} s'),
+    endTitle: s.text('Time is up'),
+    subtract: '−$restNotificationStep s',
+    add: '+$restNotificationStep s',
+    skip: s.text('Finish'),
+    timerChannel: s.text('Rest timer'),
+    alertChannel: s.text('Rest alerts'),
+  );
+}
+
 /// Sound and vibration switches for the drawer.
 class RestAlertSettingsTiles extends ConsumerWidget {
   const RestAlertSettingsTiles({super.key});
@@ -87,6 +109,26 @@ class RestAlertSettingsTiles extends ConsumerWidget {
                       label: Text('$seconds s'),
                       selected: settings.warnings.contains(seconds),
                       onSelected: (on) => settings.setWarning(seconds, on),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.timer_outlined),
+            title: Text(s.text('Get ready before timed sets')),
+            subtitle: Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final seconds in holdPrepChoices)
+                    ChoiceChip(
+                      key: Key('hold-prep-$seconds'),
+                      label: Text('$seconds s'),
+                      selected: settings.prepSeconds == seconds,
+                      onSelected: (_) => settings.setPrepSeconds(seconds),
                     ),
                 ],
               ),

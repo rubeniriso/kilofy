@@ -21,8 +21,11 @@ class ExerciseTargets {
     this.restSeconds,
     this.increment,
     this.intervals = const [],
+    this.timed = false,
   });
 
+  /// Strength sets held for time: [reps] are seconds.
+  final bool timed;
   final int sets;
   final int reps;
 
@@ -97,6 +100,21 @@ class _TargetSheetState extends State<_TargetSheet> {
   final _retired = <_Draft>[];
   String? _error;
   var _load = LoadMode.bodyOnly;
+  late var _timed = widget.exercise.timed;
+
+  void _setTimed(bool timed) {
+    setState(() {
+      _timed = timed;
+      if (timed) {
+        _sets = 3;
+        _reps = 45;
+        _repsMax = null;
+      } else {
+        _sets = 5;
+        _reps = 5;
+      }
+    });
+  }
 
   @override
   void initState() {
@@ -150,6 +168,7 @@ class _TargetSheetState extends State<_TargetSheet> {
             weightKg: weight,
             restSeconds: _rest,
             increment: _increment,
+            timed: _timed,
           ),
         );
       case ExerciseKind.jogging:
@@ -321,19 +340,36 @@ class _TargetSheetState extends State<_TargetSheet> {
     switch (widget.exercise.kind) {
       case ExerciseKind.strength:
         return [
+          SegmentedButton<bool>(
+            key: const Key('target-mode'),
+            showSelectedIcon: false,
+            segments: [
+              ButtonSegment(
+                value: false,
+                label: Text(s.text('Reps'), key: const Key('target-reps')),
+              ),
+              ButtonSegment(
+                value: true,
+                label: Text(s.text('Time'), key: const Key('target-time')),
+              ),
+            ],
+            selected: {_timed},
+            onSelectionChanged: (selected) => _setTimed(selected.first),
+          ),
+          const SizedBox(height: 8),
           _CountRow(
             label: s.text('Sets'),
             value: _sets,
             onChanged: (value) => setState(() => _sets = value),
           ),
           _CountRow(
-            label: widget.exercise.timed
+            label: _timed
                 ? s.text('Seconds')
                 : _repsMax == null
                 ? s.text('Reps')
                 : s.text('Min reps'),
-            step: widget.exercise.timed ? 5 : 1,
-            min: widget.exercise.timed ? 5 : 1,
+            step: _timed ? 5 : 1,
+            min: _timed ? 5 : 1,
             value: _reps,
             onChanged: (value) => setState(() {
               _reps = value;
@@ -349,7 +385,7 @@ class _TargetSheetState extends State<_TargetSheet> {
               min: _reps + 1,
               onChanged: (value) => setState(() => _repsMax = value),
             ),
-          if (!widget.exercise.timed)
+          if (!_timed)
             SwitchListTile(
               key: const Key('target-rep-range'),
               contentPadding: EdgeInsets.zero,

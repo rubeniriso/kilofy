@@ -180,19 +180,28 @@ class _RecordCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              figure(
-                s.text('Estimated 1RM'),
-                estimate == null ? '–' : s.weightWhole(estimate),
-              ),
-              figure(s.text('Heaviest'), s.weightWithUnit(records.heaviest!)),
-              figure(
-                s.text('Best set'),
-                best == null ? '–' : s.weightWhole(best.volume),
-              ),
-            ],
-          ),
+          if (records.heaviest != null)
+            Row(
+              children: [
+                figure(
+                  s.text('Estimated 1RM'),
+                  estimate == null ? '–' : s.weightWhole(estimate),
+                ),
+                figure(s.text('Heaviest'), s.weightWithUnit(records.heaviest!)),
+                figure(
+                  s.text('Best set'),
+                  best == null ? '–' : s.weightWhole(best.volume),
+                ),
+              ],
+            ),
+          if (records.longestHold != null) ...[
+            if (records.heaviest != null) const SizedBox(height: 12),
+            Row(
+              children: [
+                figure(s.text('Longest hold'), '${records.longestHold} s'),
+              ],
+            ),
+          ],
           if (records.bestByReps.isNotEmpty) ...[
             const SizedBox(height: 12),
             Text(

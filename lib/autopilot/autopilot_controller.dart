@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:clock/clock.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gym_app/data/gym_repository.dart';
 import 'package:gym_app/domain/dates.dart';
@@ -10,6 +11,7 @@ import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/supersets.dart';
 import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/providers.dart';
+import 'package:gym_app/rest_alerts/rest_alert_providers.dart';
 
 /// One set the autopilot walks through.
 class AutopilotStep {
@@ -186,6 +188,62 @@ class AutopilotSession {
 
   /// Time past the end of the rest.
   Duration get restOvertime => restOver ? -restRemaining : Duration.zero;
+
+  /// Everything that counts down (rest, get-ready, timed set) is on hold.
+  var paused = false;
+
+  DateTime? _holdStartedAt;
+  var _holdBanked = Duration.zero;
+
+  /// Seconds the timed set being held aims at. Null until it starts.
+  int? holdTarget;
+
+  /// A timed set of the current step has started (running or paused).
+  bool get holding => holdTarget != null;
+
+  /// The timed set is counting down right now.
+  bool get holdRunning => _holdStartedAt != null;
+
+  Duration get holdElapsed {
+    final started = _holdStartedAt;
+    return started == null
+        ? _holdBanked
+        : _holdBanked + clock.now().difference(started);
+  }
+
+  /// Time left in the timed set. Negative once it is over.
+  Duration get holdRemaining =>
+      Duration(seconds: holdTarget ?? 0) - holdElapsed;
+
+  /// When the running timed set ends, or null when none runs.
+  DateTime? get holdEndsAt {
+    final started = _holdStartedAt;
+    if (started == null) {
+      return null;
+    }
+    return started.add(Duration(seconds: holdTarget ?? 0) - _holdBanked);
+  }
+
+  DateTime? _prepEndsAt;
+  Duration? _prepLeft;
+
+  /// The get-ready countdown before an automatic timed set.
+  bool get preparing => _prepEndsAt != null || _prepLeft != null;
+
+  Duration get prepRemaining {
+    final ends = _prepEndsAt;
+    return ends == null
+        ? _prepLeft ?? Duration.zero
+        : ends.difference(clock.now());
+  }
+
+  void _clearHold() {
+    _holdStartedAt = null;
+    _holdBanked = Duration.zero;
+    holdTarget = null;
+    _prepEndsAt = null;
+    _prepLeft = null;
+  }
 
   /// When the current rest runs out, or null outside a rest.
   DateTime? get restEndsAt {
@@ -593,16 +651,191 @@ class AutopilotController extends Notifier<AutopilotSession?> {
     session
       .._restStartedAt = null
       ..viewIndex = null
-      ..error = null;
+      ..error = null
+      ..paused = false
+      .._clearHold();
     if (session.index < session.steps.length - 1) {
       session
         ..index += 1
         ..phase = AutopilotPhase.perform
         ..canExtendRest = fromRest;
+      final previous = session.steps[session.index - 1];
+      final next = session.current;
+      // Autopilot chains the timed sets of one exercise: after the rest
+      // the next one gets ready and starts on its own. A set for reps or
+      // another exercise stops the chain.
+      if (fromRest &&
+          session.autopilot &&
+          next.exercise.timed &&
+          !next.done &&
+          previous.exercise == next.exercise &&
+          previous.exercise.timed) {
+        _prepare(session);
+      }
     } else {
       session.phase = AutopilotPhase.finished;
     }
     _emit();
+  }
+
+  /// Seconds of get-ready before an automatic timed set.
+  int get _prepSeconds => ref.read(restAlertSettingsProvider).prepSeconds;
+
+  void _prepare(AutopilotSession session) {
+    final prep = _prepSeconds;
+    if (prep <= 0) {
+      _startHold(session);
+      return;
+    }
+    session
+      .._clearHold()
+      .._prepEndsAt = clock.now().add(Duration(seconds: prep));
+    _startTicker();
+  }
+
+  /// Starts the timed set on screen. With autopilot it gets ready first.
+  void beginHold() {
+    final session = state;
+    if (session == null ||
+        session.phase != AutopilotPhase.perform ||
+        session.viewIndex != null ||
+        session.holding ||
+        session.preparing) {
+      return;
+    }
+    final step = session.current;
+    if (!step.exercise.timed || step.done) {
+      return;
+    }
+    session.paused = false;
+    if (session.autopilot) {
+      _prepare(session);
+    } else {
+      _startHold(session);
+    }
+    _emit();
+  }
+
+  /// Skips the rest of the get-ready and starts the timed set.
+  void startHoldNow() {
+    final session = state;
+    if (session == null || !session.preparing) {
+      return;
+    }
+    _startHold(session);
+    _emit();
+  }
+
+  void _startHold(AutopilotSession session) {
+    session
+      .._clearHold()
+      ..paused = false
+      ..holdTarget = session.current.displayReps
+      .._holdStartedAt = clock.now();
+    _startTicker();
+  }
+
+  /// Adds [seconds] to the timed set being held. Negative values shorten it.
+  void addHold(int seconds) {
+    final session = state;
+    final target = session?.holdTarget;
+    if (session == null || target == null) {
+      return;
+    }
+    final next = target + seconds;
+    session.holdTarget = next < 1 ? 1 : next;
+    _emit();
+  }
+
+  /// Ends the timed set: the time held is its reps (seconds), then on to the
+  /// rest as with any set. Stopping early keeps the real time.
+  Future<void> finishHold() async {
+    final session = state;
+    if (session == null) {
+      return;
+    }
+    if (session.preparing) {
+      session
+        .._clearHold()
+        ..paused = false;
+      _emit();
+      return;
+    }
+    final target = session.holdTarget;
+    if (target == null) {
+      return;
+    }
+    final elapsed = (session.holdElapsed.inMilliseconds / 1000).round();
+    final held = elapsed > target ? target : elapsed;
+    session
+      .._clearHold()
+      ..paused = false;
+    _stopTicker();
+    final step = session.current;
+    if (held != step.displayReps) {
+      await editSet(step, step.displayKg, held, rpe: step.rpe);
+    }
+    await finishSet();
+  }
+
+  /// Pauses whatever counts down: the rest, the get-ready or the timed set.
+  void pause() {
+    final session = state;
+    if (session == null || session.paused) {
+      return;
+    }
+    if (session.holdRunning) {
+      session
+        .._holdBanked = session.holdElapsed
+        .._holdStartedAt = null;
+    } else if (session._prepEndsAt != null) {
+      session
+        .._prepLeft = session.prepRemaining
+        .._prepEndsAt = null;
+    } else if (session.phase == AutopilotPhase.rest &&
+        session._restStartedAt != null &&
+        !session.restOver) {
+      session
+        ..restBudget = session.restRemaining
+        .._restStartedAt = null;
+    } else {
+      return;
+    }
+    session.paused = true;
+    _stopTicker();
+    _emit();
+  }
+
+  /// Picks up where [pause] left off.
+  void resume() {
+    final session = state;
+    if (session == null || !session.paused) {
+      return;
+    }
+    session.paused = false;
+    final now = clock.now();
+    if (session.holding) {
+      session._holdStartedAt = now;
+    } else if (session._prepLeft != null) {
+      session
+        .._prepEndsAt = now.add(session._prepLeft!)
+        .._prepLeft = null;
+    } else if (session.phase == AutopilotPhase.rest) {
+      session._restStartedAt = now;
+    }
+    _startTicker();
+    _emit();
+  }
+
+  /// Buzzes and sounds the end of a timed set, as the alert settings say.
+  void _alertHoldEnd() {
+    final settings = ref.read(restAlertSettingsProvider);
+    if (settings.vibration) {
+      unawaited(HapticFeedback.heavyImpact());
+    }
+    if (settings.sound) {
+      unawaited(SystemSound.play(SystemSoundType.alert));
+    }
   }
 
   /// Whether warm-ups can still go in front of the current exercise: no
@@ -1353,7 +1586,18 @@ class AutopilotController extends Notifier<AutopilotSession?> {
         ..phase = AutopilotPhase.finished
         ..index = steps.length - 1;
     }
-    if (next.phase != AutopilotPhase.rest) {
+    final sameStep = next.phase == session.phase && kept == next.index;
+    if (sameStep) {
+      next
+        ..paused = session.paused
+        .._holdStartedAt = session._holdStartedAt
+        .._holdBanked = session._holdBanked
+        ..holdTarget = session.holdTarget
+        .._prepEndsAt = session._prepEndsAt
+        .._prepLeft = session._prepLeft;
+    }
+    if (next.phase != AutopilotPhase.rest &&
+        !(sameStep && (next.holding || next.preparing))) {
       next._restStartedAt = null;
       _stopTicker();
     }
@@ -1372,7 +1616,28 @@ class AutopilotController extends Notifier<AutopilotSession?> {
 
   void _tick() {
     final session = state;
-    if (session == null || session.phase != AutopilotPhase.rest) {
+    if (session == null || session.paused) {
+      _stopTicker();
+      return;
+    }
+    final prepEnds = session._prepEndsAt;
+    if (prepEnds != null) {
+      if (!clock.now().isBefore(prepEnds)) {
+        _startHold(session);
+      }
+      _emit();
+      return;
+    }
+    if (session.holdRunning) {
+      if (session.holdRemaining <= Duration.zero) {
+        _alertHoldEnd();
+        unawaited(finishHold());
+      } else {
+        _emit();
+      }
+      return;
+    }
+    if (session.phase != AutopilotPhase.rest) {
       _stopTicker();
       return;
     }
