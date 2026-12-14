@@ -233,7 +233,7 @@ void main() {
     expect(segmented.selected, {3});
   });
 
-  testWidgets("can't train today postpones the workout one day", (
+  testWidgets("can't train today pushes the week to the next rest day", (
     tester,
   ) async {
     _usePhone(tester);
@@ -242,14 +242,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('cant-train-today')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('days-value')), findsOneWidget);
-    expect(find.text('Postpone · 1 day'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('days-more')));
-    await tester.pump();
-    expect(find.text('Postpone · 2 days'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('days-less')));
-    await tester.pump();
-    await tester.tap(find.byKey(const Key('postpone-today')));
+    await tester.tap(find.byKey(const Key('push-until-rest')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
@@ -259,12 +252,37 @@ void main() {
     expect(find.text('Workout A'), findsOneWidget);
   });
 
+  testWidgets("can't train today moves the workout to a free day", (
+    tester,
+  ) async {
+    _usePhone(tester);
+    final database = await _seed();
+    await _pump(tester, database, anchor);
+
+    await tester.tap(find.byKey(const Key('cant-train-today')));
+    await tester.pumpAndSettle();
+    final tuesday = addCalendarDays(anchor, 1);
+    await tester.tap(find.byKey(Key('move-to-${formatIsoDate(tuesday)}')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Rest'), findsOneWidget);
+    await _pump(tester, database, tuesday);
+    expect(find.text('Workout A'), findsOneWidget);
+    // Wednesday keeps its own workout.
+    await _pump(tester, database, addCalendarDays(anchor, 2));
+    expect(find.text('Workout B'), findsOneWidget);
+  });
+
   testWidgets("can't train today can skip and undo", (tester) async {
     _usePhone(tester);
     final database = await _seed();
     await _pump(tester, database, anchor);
 
     await tester.tap(find.byKey(const Key('cant-train-today')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('skip-today')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('skip-today')));
     await tester.pump();
@@ -321,8 +339,9 @@ void main() {
       ),
       findsNothing,
     );
-    await tester.tapAt(const Offset(10, 10));
+    Navigator.of(tester.element(find.byType(BottomSheet))).pop();
     await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
 
     await tester.tap(find.byKey(const Key('pull-next-instead')));
     await tester.pumpAndSettle();
@@ -347,6 +366,8 @@ void main() {
 
     expect(find.byKey(const Key('pull-next-instead')), findsOneWidget);
     await tester.tap(find.byKey(const Key('cant-train-today')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('skip-today')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('skip-today')));
     await tester.pump();
@@ -501,7 +522,7 @@ void main() {
     await tester.tap(find.text('Plan'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('day-1')), findsNothing);
-    expect(find.text('This week'), findsOneWidget);
+    expect(find.text('This week'), findsNWidgets(2));
     expect(
       find.text('Today is Workout A. Tap a day to see the workout.'),
       findsOneWidget,
@@ -894,6 +915,8 @@ Future<void> _openPlanDay(WidgetTester tester, String iso) async {
   await tester.pump();
   final day = find.byKey(Key('plan-$iso'));
   await tester.scrollUntilVisible(day, 250, scrollable: scrollable);
+  await tester.ensureVisible(day);
+  await tester.pumpAndSettle();
   await tester.tap(day.hitTestable());
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 400));

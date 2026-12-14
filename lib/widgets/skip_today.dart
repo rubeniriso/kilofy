@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gym_app/data/gym_repository.dart';
+import 'package:gym_app/domain/dates.dart';
 import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/routine_kind.dart';
 import 'package:gym_app/l10n/app_strings.dart';
@@ -62,6 +64,7 @@ class CantTrainTodayButton extends StatelessWidget {
     required this.routineId,
     required this.day,
     this.next,
+    this.weekly = false,
   });
 
   final int routineId;
@@ -70,18 +73,22 @@ class CantTrainTodayButton extends StatelessWidget {
   /// Next planned workout, offered instead of today's.
   final MissedWorkout? next;
 
+  /// A weekly routine: changes touch single dates, never the whole plan.
+  final bool weekly;
+
   @override
   Widget build(BuildContext context) {
     return Wrap(
       spacing: 4,
       children: [
-        _CantTrainButton(routineId: routineId, day: day),
+        _CantTrainButton(routineId: routineId, day: day, weekly: weekly),
         if (next != null)
           SkipToNextWorkoutButton(
             key: const Key('pull-next-instead'),
             routineId: routineId,
             day: day,
             confirm: next,
+            weekly: weekly,
           ),
       ],
     );
@@ -90,23 +97,260 @@ class CantTrainTodayButton extends StatelessWidget {
 
 /// Opens the choice to postpone or skip today's workout.
 class _CantTrainButton extends StatelessWidget {
-  const _CantTrainButton({required this.routineId, required this.day});
+  const _CantTrainButton({
+    required this.routineId,
+    required this.day,
+    required this.weekly,
+  });
 
   final int routineId;
   final DateTime day;
+  final bool weekly;
 
   @override
   Widget build(BuildContext context) {
+    final messenger = ScaffoldMessenger.of(context);
     return TextButton.icon(
       key: const Key('cant-train-today'),
       onPressed: () => showAppBottomSheet<void>(
         context: context,
         showDragHandle: true,
         isScrollControlled: true,
-        builder: (context) => _CantTrainSheet(routineId: routineId, day: day),
+        builder: (context) => weekly
+            ? _MoveDaySheet(
+                routineId: routineId,
+                day: day,
+                messenger: messenger,
+              )
+            : _CantTrainSheet(routineId: routineId, day: day),
       ),
       icon: const Icon(Icons.event_repeat_outlined),
       label: Text(context.s.text("Can't train today")),
+    );
+  }
+}
+
+/// Free days from [from] on, for a moved workout.
+final freeDaysProvider =
+    FutureProvider.family<List<DateTime>, ({int routineId, String iso})>((
+      ref,
+      key,
+    ) async {
+      ref.watch(dataRevisionProvider);
+      final repository = await ref.watch(repositoryProvider.future);
+      return repository.freeDays(key.routineId, parseIsoDate(key.iso));
+    });
+
+/// Workout days from [iso] on, with moves laid over the plan.
+final plannedWorkoutsProvider =
+    FutureProvider.family<List<MissedWorkout>, ({int routineId, String iso})>((
+      ref,
+      key,
+    ) async {
+      ref.watch(dataRevisionProvider);
+      final repository = await ref.watch(repositoryProvider.future);
+      return repository.plannedWorkouts(
+        key.routineId,
+        parseIsoDate(key.iso),
+        days: 7,
+      );
+    });
+
+/// Runs a day adjustment and offers to undo it.
+Future<void> adjustDays(
+  WidgetRef ref,
+  ScaffoldMessengerState messenger, {
+  required String message,
+  required String undoLabel,
+  required Future<DayAdjustment> Function(GymRepository repository) action,
+}) async {
+  final container = ProviderScope.containerOf(ref.context, listen: false);
+  final DayAdjustment adjustment;
+  try {
+    adjustment = await ref.mutate(action);
+  } on ArgumentError catch (error) {
+    messenger.showSnackBar(SnackBar(content: Text('${error.message}')));
+    return;
+  }
+  messenger.showSnackBar(
+    SnackBar(
+      content: Text(message),
+      persist: false,
+      action: SnackBarAction(
+        label: undoLabel,
+        onPressed: () => container.mutate(
+          (repository) => repository.undoDayAdjustment(adjustment),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Can't train today, in a weekly routine: move today's workout to a free
+/// day (also next week), push the workouts to the next rest day, or skip
+/// it. Only those dates change.
+class _MoveDaySheet extends ConsumerStatefulWidget {
+  const _MoveDaySheet({
+    required this.routineId,
+    required this.day,
+    required this.messenger,
+  });
+
+  final int routineId;
+  final DateTime day;
+  final ScaffoldMessengerState messenger;
+
+  @override
+  ConsumerState<_MoveDaySheet> createState() => _MoveDaySheetState();
+}
+
+class _MoveDaySheetState extends ConsumerState<_MoveDaySheet> {
+  var _busy = false;
+
+  Future<void> _adjust(
+    String message,
+    Future<DayAdjustment> Function(GymRepository repository) action,
+  ) async {
+    setState(() => _busy = true);
+    final s = context.s;
+    Navigator.of(context).pop();
+    await adjustDays(
+      ref,
+      widget.messenger,
+      message: message,
+      undoLabel: s.text('Undo'),
+      action: action,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.s;
+    final theme = Theme.of(context);
+    final tomorrow = addCalendarDays(dateOnly(widget.day), 1);
+    final free =
+        ref
+            .watch(
+              freeDaysProvider((
+                routineId: widget.routineId,
+                iso: formatIsoDate(tomorrow),
+              )),
+            )
+            .value ??
+        const <DateTime>[];
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              s.text("Can't train today"),
+              style: theme.textTheme.titleLarge,
+            ),
+            const SizedBox(height: 20),
+            Text(
+              s.text('Move to another day'),
+              style: theme.textTheme.titleMedium,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              s.text(
+                'Today becomes rest. The rest of the week stays as it is.',
+              ),
+              style: theme.textTheme.bodySmall,
+            ),
+            const SizedBox(height: 12),
+            if (free.isEmpty)
+              Text(s.text('No free days in the next two weeks.'))
+            else
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final day in free)
+                    ActionChip(
+                      key: Key('move-to-${formatIsoDate(day)}'),
+                      label: Text(s.shortDay(day)),
+                      onPressed: _busy
+                          ? null
+                          : () => _adjust(
+                              s.movedTo(day),
+                              (repository) => repository.moveWorkoutTo(
+                                routineId: widget.routineId,
+                                from: widget.day,
+                                to: day,
+                              ),
+                            ),
+                    ),
+                ],
+              ),
+            const Divider(height: 40),
+            Text(
+              s.text('Push to the next rest day'),
+              style: theme.textTheme.titleMedium,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              s.text(
+                "Today's workout and the next ones move one day later, up to "
+                'the first rest day.',
+              ),
+              style: theme.textTheme.bodySmall,
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                key: const Key('push-until-rest'),
+                onPressed: _busy
+                    ? null
+                    : () => _adjust(
+                        s.text('Workouts pushed one day.'),
+                        (repository) => repository.pushUntilRest(
+                          routineId: widget.routineId,
+                          from: widget.day,
+                        ),
+                      ),
+                child: Text(s.text('Push to the next rest day')),
+              ),
+            ),
+            const Divider(height: 40),
+            Text(s.text('Skip today'), style: theme.textTheme.titleMedium),
+            const SizedBox(height: 4),
+            Text(
+              s.text(
+                'The calendar stays as it is. Weights follow your last '
+                'logged session.',
+              ),
+              style: theme.textTheme.bodySmall,
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton(
+                key: const Key('skip-today'),
+                onPressed: _busy
+                    ? null
+                    : () async {
+                        setState(() => _busy = true);
+                        await ref.mutate(
+                          (repository) => repository.skipToday(
+                            routineId: widget.routineId,
+                            now: widget.day,
+                          ),
+                        );
+                        if (context.mounted) {
+                          Navigator.of(context).pop();
+                        }
+                      },
+                child: Text(s.text('Skip today')),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -257,11 +501,39 @@ class PullNextWorkoutButton extends ConsumerWidget {
     required this.routineId,
     required this.day,
     required this.next,
+    this.weekly = false,
   });
 
   final int routineId;
   final DateTime day;
   final MissedWorkout next;
+
+  /// Weekly routine: bring one workout to today; its day becomes rest.
+  final bool weekly;
+
+  Future<void> _other(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final s = context.s;
+    final chosen = await showAppBottomSheet<MissedWorkout>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => _WorkoutDaySheet(
+        routineId: routineId,
+        from: addCalendarDays(dateOnly(day), 1),
+      ),
+    );
+    if (chosen == null) {
+      return;
+    }
+    await adjustDays(
+      ref,
+      messenger,
+      message: s.text('Next workout moved to today.'),
+      undoLabel: s.text('Undo'),
+      action: (repository) =>
+          repository.pullDay(routineId: routineId, from: chosen.date, to: day),
+    );
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -269,10 +541,24 @@ class PullNextWorkoutButton extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SkipToNextWorkoutButton(
-          key: const Key('pull-next-workout'),
-          routineId: routineId,
-          day: day,
+        Wrap(
+          spacing: 4,
+          children: [
+            SkipToNextWorkoutButton(
+              key: const Key('pull-next-workout'),
+              routineId: routineId,
+              day: day,
+              next: next,
+              weekly: weekly,
+            ),
+            if (weekly)
+              TextButton.icon(
+                key: const Key('pull-other-day'),
+                onPressed: () => _other(context, ref),
+                icon: const Icon(Icons.date_range_outlined),
+                label: Text(s.text('Choose another day')),
+              ),
+          ],
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -311,12 +597,14 @@ class TodayOptions extends ConsumerWidget {
             routineId: routineId,
             day: data.day,
             next: data.nextWorkout,
+            weekly: data.kind == RoutineKind.staticWeek,
           );
         } else if (today is TodayRest && data.nextWorkout != null) {
           child = PullNextWorkoutButton(
             routineId: routineId,
             day: data.day,
             next: data.nextWorkout!,
+            weekly: data.kind == RoutineKind.staticWeek,
           );
         } else {
           return const SizedBox.shrink();
@@ -339,21 +627,30 @@ class SkipToNextWorkoutButton extends ConsumerWidget {
     required this.routineId,
     required this.day,
     this.confirm,
+    this.next,
+    this.weekly = false,
   });
 
   final int routineId;
   final DateTime day;
   final MissedWorkout? confirm;
 
+  /// The workout brought to today. Needed for [weekly].
+  final MissedWorkout? next;
+
+  /// Weekly routine: only today and the workout's own day change.
+  final bool weekly;
+
   Future<void> _pull(BuildContext context, WidgetRef ref) async {
     final s = context.s;
     final next = confirm;
+    final coming = confirm ?? this.next;
     if (next != null) {
       final ok = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
           title: Text(s.text('Do the next workout today')),
-          content: Text(s.pullNextHint(next)),
+          content: Text(weekly ? s.pullDayHint(next) : s.pullNextHint(next)),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
@@ -374,6 +671,21 @@ class SkipToNextWorkoutButton extends ConsumerWidget {
     final messenger = ScaffoldMessenger.of(context);
     final undo = s.text('Undo');
     final done = s.text('Next workout moved to today.');
+    if (weekly && coming != null) {
+      await adjustDays(
+        ref,
+        messenger,
+        message: done,
+        undoLabel: undo,
+        action: (repository) => repository.pullDay(
+          routineId: routineId,
+          from: coming.date,
+          to: day,
+          replace: confirm != null,
+        ),
+      );
+      return;
+    }
     await ref.mutate(
       (repository) =>
           repository.pullNextWorkout(routineId: routineId, now: day),
@@ -395,10 +707,130 @@ class SkipToNextWorkoutButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final coming = next;
     return TextButton.icon(
       onPressed: () => _pull(context, ref),
       icon: const Icon(Icons.fast_forward_outlined),
-      label: Text(context.s.text('Skip to next workout')),
+      label: Text(
+        weekly && coming != null && confirm == null
+            ? context.s.doTodayFrom(coming.date)
+            : context.s.text('Skip to next workout'),
+      ),
+    );
+  }
+}
+
+/// The workout days coming up, to bring one of them to today.
+class _WorkoutDaySheet extends ConsumerWidget {
+  const _WorkoutDaySheet({required this.routineId, required this.from});
+
+  final int routineId;
+  final DateTime from;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = context.s;
+    final days =
+        ref
+            .watch(
+              plannedWorkoutsProvider((
+                routineId: routineId,
+                iso: formatIsoDate(from),
+              )),
+            )
+            .value ??
+        const <MissedWorkout>[];
+    return SafeArea(
+      top: false,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text(
+              s.text('Which workout today?'),
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+          ),
+          for (final day in days)
+            ListTile(
+              key: Key('workout-day-${formatIsoDate(day.date)}'),
+              title: Text(s.workoutName(day.workoutName ?? '')),
+              subtitle: Text(s.text('Its day becomes rest.')),
+              trailing: Text(s.shortDay(day.date)),
+              onTap: () => Navigator.pop(context, day),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Picks a free day from [from] on, to move a workout to. Null when
+/// cancelled.
+Future<DateTime?> pickFreeDay(
+  BuildContext context, {
+  required int routineId,
+  required DateTime from,
+}) {
+  return showAppBottomSheet<DateTime>(
+    context: context,
+    isScrollControlled: true,
+    builder: (context) => _FreeDaySheet(routineId: routineId, from: from),
+  );
+}
+
+class _FreeDaySheet extends ConsumerWidget {
+  const _FreeDaySheet({required this.routineId, required this.from});
+
+  final int routineId;
+  final DateTime from;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = context.s;
+    final free =
+        ref
+            .watch(
+              freeDaysProvider((
+                routineId: routineId,
+                iso: formatIsoDate(from),
+              )),
+            )
+            .value ??
+        const <DateTime>[];
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              s.text('Move to another day'),
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 12),
+            if (free.isEmpty)
+              Text(s.text('No free days in the next two weeks.'))
+            else
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final day in free)
+                    ActionChip(
+                      key: Key('free-day-${formatIsoDate(day)}'),
+                      label: Text(s.shortDay(day)),
+                      onPressed: () => Navigator.pop(context, day),
+                    ),
+                ],
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

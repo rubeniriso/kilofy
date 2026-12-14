@@ -104,7 +104,8 @@ erDiagram
 
 | Tabla | Para qué |
 | --- | --- |
-| `day_picks` | Entrenamiento elegido un día (rutina dynamic o swap). `is_rest` lo convierte en descanso |
+| `day_picks` | Entrenamiento elegido un día (rutina dynamic, swap o día movido). `is_rest` lo convierte en descanso; `moved_from` es el día del que vino el entreno («Del jueves»). Una fila igual a la plantilla se borra |
+| `upcoming_workouts` | Orden puesto a mano de los próximos entrenos de una rutina dynamic (`position`, `workout_id`, `since`). Cada sesión registrada desde `since` quita su entreno de la cola; vacía, vuelve la rotación |
 | `schedule_adjustments` | Respuestas a días saltados: `postpone`, `pull`, `skip_today`, `skip` y el antiguo `shift`. `shift_days` es el hueco (negativo para adelantar) |
 | `next_adjustments` | Cambio de peso/series/reps para las N próximas sesiones de un ejercicio en un entrenamiento, desde `after_day` |
 
@@ -148,6 +149,7 @@ Cada cambio de esquema sube `schemaVersion` y añade un bloque `if (from < N)` e
 | 26 | Dropsets: `is_drop` en `set_logs` y `workout_set_targets`, más `drop_percent` (peso del drop como % de la serie madre) |
 | 27 | Series por tiempo: `workout_exercises.timed` (null = lo que diga el catálogo, p. ej. la plancha) y `set_logs.is_timed` (reps = segundos; marca las planchas ya registradas) |
 | 28 | Equipos: tablas `equipment_items` y `exercise_equipment`, `equipment_id` en `set_logs` (equipo de la serie) y en `workout_exercises` (equipo por defecto) |
+| 29 | Ajustar días: `day_picks.moved_from` y tabla `upcoming_workouts` |
 
 Varias ramas en paralelo suelen chocar en el número de versión: al rebasar, renumerar.
 

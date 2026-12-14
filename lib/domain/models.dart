@@ -188,7 +188,15 @@ class PlanDay {
     required this.logged,
     required this.canLog,
     this.swapped = false,
+    this.movedFrom,
+    this.movedTo,
   });
+
+  /// The day whose workout was moved here ("From Thursday").
+  final DateTime? movedFrom;
+
+  /// The day this one's workout was moved to ("Moved to Wednesday").
+  final DateTime? movedTo;
 
   final DateTime date;
   final bool isToday;

@@ -22,6 +22,8 @@ import 'package:gym_app/widgets/plan_summary.dart';
 import 'package:gym_app/widgets/prescription_lines.dart';
 import 'package:gym_app/widgets/session_actions.dart';
 import 'package:gym_app/widgets/skip_today.dart';
+import 'package:gym_app/widgets/upcoming_workouts.dart';
+import 'package:gym_app/widgets/week_adjust.dart';
 import 'package:gym_app/widgets/ui.dart';
 import 'package:gym_app/widgets/next_adjustments_list.dart';
 import 'package:gym_app/widgets/rpe_settings_dialog.dart';
@@ -446,6 +448,7 @@ class _SummaryTab extends ConsumerWidget {
                     routineId: routine.id,
                     day: data.day,
                     next: data.nextWorkout!,
+                    weekly: routine.kind == RoutineKind.staticWeek,
                   ),
                 ],
               ],
@@ -471,6 +474,7 @@ class _SummaryTab extends ConsumerWidget {
                       routineId: routine.id,
                       day: data.day,
                       next: data.nextWorkout,
+                      weekly: routine.kind == RoutineKind.staticWeek,
                     ),
                   ),
                 if (today.choices.length > 1 && !today.logged) ...[
@@ -525,6 +529,8 @@ class _PlanTab extends ConsumerWidget {
       return _PatternPlan(routine: routine);
     }
     final plan = ref.watch(planDaysProvider(routine.id));
+    final thisWeek = ref.watch(_planThisWeekProvider);
+    final s = context.s;
     return DatabaseView(
       value: plan,
       builder: (context, days) {
@@ -533,16 +539,59 @@ class _PlanTab extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
           children: [
             TodayOptions(routineId: routine.id),
-            if (routine.isTemplate) ...[
-              Text(context.s.weekOneStarts(routine.anchorMonday!)),
-              const SizedBox(height: 12),
+            SegmentedButton<bool>(
+              key: const Key('plan-view'),
+              showSelectedIcon: false,
+              segments: [
+                ButtonSegment(
+                  value: true,
+                  label: Text(
+                    s.text('This week'),
+                    key: const Key('plan-view-week'),
+                  ),
+                ),
+                ButtonSegment(
+                  value: false,
+                  label: Text(
+                    s.text('All weeks'),
+                    key: const Key('plan-view-all'),
+                  ),
+                ),
+              ],
+              selected: {thisWeek},
+              onSelectionChanged: (value) =>
+                  ref.read(_planThisWeekProvider.notifier).set(value.first),
+            ),
+            const SizedBox(height: 16),
+            if (thisWeek)
+              WeekAdjustView(
+                routineId: routine.id,
+                weekStart: routine.weekStart,
+              )
+            else ...[
+              if (routine.isTemplate) ...[
+                Text(s.weekOneStarts(routine.anchorMonday!)),
+                const SizedBox(height: 12),
+              ],
+              PlanSummary(routineId: routine.id, days: days),
             ],
-            PlanSummary(routineId: routine.id, days: days),
           ],
         );
       },
     );
   }
+}
+
+/// Which view the weekly Plan tab shows: "This week" or "All weeks".
+final _planThisWeekProvider = NotifierProvider<_PlanThisWeek, bool>(
+  _PlanThisWeek.new,
+);
+
+class _PlanThisWeek extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void set(bool value) => state = value;
 }
 
 class _DynamicPlan extends ConsumerWidget {
@@ -598,6 +647,10 @@ class _DynamicPlan extends ConsumerWidget {
                           child: Text(s.text('Do today')),
                         ),
                 ),
+            if (routine.workouts.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              UpcomingWorkoutsList(routineId: routine.id),
+            ],
           ],
         );
       },

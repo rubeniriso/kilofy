@@ -25,11 +25,22 @@ Inicio, Ejercicios y Rutinas, más:
 
 La rutina **actual** y el día de hoy: descanso, el entrenamiento que toca con sus pesos, o que el plan no tiene sesión. Desde aquí se empieza **Entrenar** o se registra a mano.
 
-**Hoy no puedo entrenar** ofrece:
+**Hoy no puedo entrenar** ofrece, en rutinas de patrón o plantilla:
 
 - Posponer N días: hoy y los siguientes pasan a descanso y el resto del plan se corre.
 - Saltar hoy, con deshacer.
 - Saltar al siguiente: adelanta el próximo entreno a hoy.
+
+En rutinas semanales solo cambian fechas concretas, nunca la plantilla, y todo tiene deshacer:
+
+- Mover a otro día libre (también de la semana que viene): hoy queda de descanso.
+- Empujar hasta el próximo descanso: hoy y los siguientes se corren un día.
+- Saltar hoy.
+- «Hacer hoy el del jueves»: trae otro día a hoy y ese día queda de descanso. En descanso, «Elegir otro día» deja escoger cuál.
+
+Los días registrados no se mueven. En Plan, **Esta semana** muestra los 7 días con fecha: se arrastran para cambiarlos solo esa semana, con flechas para cambiar de semana, etiquetas «Del jueves» / «Pasó al miércoles» y **Restablecer semana**. **Todas las semanas** es la vista de siempre.
+
+En rutinas dynamic no hay días fijos: Plan muestra **Próximos entrenos** (reordenables arrastrando, saltar el siguiente, volver a la rotación) e Inicio ofrece «Saltar X» y «Hoy descanso» (el entreno queda para el próximo día).
 
 Si se han saltado entrenos sin decir nada, la app pregunta: correr el calendario (el primer día perdido pasa a hoy) o darlos por perdidos y seguir igual. En los dos casos la progresión parte de la última sesión hecha, no de la que «tocaría».
 

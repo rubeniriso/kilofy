@@ -419,6 +419,34 @@ class AppStrings {
       ? 'Siguiente: ${_nextName(next)} · ${shortDay(next.date)}'
       : 'Next: ${_nextName(next)} · ${shortDay(next.date)}';
 
+  /// Snack after moving today's workout, e.g. "Moved to Thu 10".
+  String movedTo(DateTime day) =>
+      es ? 'Movido al ${shortDay(day)}' : 'Moved to ${shortDay(day)}';
+
+  /// Button in weekly routines, e.g. "Do Thursday's today".
+  String doTodayFrom(DateTime day) => es
+      ? 'Hacer hoy el del ${_weekdaysEs[dateOnly(day).weekday - 1]}'
+      : "Do ${weekdayLabel(dateOnly(day).weekday)}'s today";
+
+  String pullDayHint(MissedWorkout next) => es
+      ? 'Hoy haces ${_nextName(next)} (${shortDay(next.date)}) y ese día queda de descanso. El de hoy se salta.'
+      : 'Do ${_nextName(next)} (${shortDay(next.date)}) today and that day '
+            "becomes rest. Today's workout is dropped.";
+
+  /// "From Thursday", on a day that got another day's workout.
+  String fromDay(DateTime day) => es
+      ? 'Del ${_weekdaysEs[dateOnly(day).weekday - 1]} ${dateOnly(day).day}'
+      : 'From ${weekdayLabel(dateOnly(day).weekday)} ${dateOnly(day).day}';
+
+  /// "Moved to Wednesday", on a day whose workout went elsewhere.
+  String movedToDay(DateTime day) => es
+      ? 'Pasó al ${_weekdaysEs[dateOnly(day).weekday - 1]} ${dateOnly(day).day}'
+      : 'Moved to ${weekdayLabel(dateOnly(day).weekday)} ${dateOnly(day).day}';
+
+  /// "Skip Workout B" in dynamic routines.
+  String skipWorkout(String name) =>
+      es ? 'Saltar ${workoutName(name)}' : 'Skip ${workoutName(name)}';
+
   String pullNextHint(MissedWorkout next) => es
       ? 'Hoy haces ${_nextName(next)} (${shortDay(next.date)}) y el de hoy se salta. El resto de la rutina se adelanta.'
       : 'Do ${_nextName(next)} (${shortDay(next.date)}) today and drop '
@@ -1265,6 +1293,33 @@ const _es = <String, String>{
   'Assistance': 'Asistencia',
   'Seconds': 'Segundos',
   'Time': 'Tiempo',
+  'Upcoming workouts': 'Próximos entrenos',
+  'Drag to change the order. The next one is first.':
+      'Arrastra para cambiar el orden. El primero es el siguiente.',
+  'Order saved.': 'Orden guardado.',
+  'Rotation moved on.': 'La rotación pasa al siguiente.',
+  'Back to the rotation.': 'De vuelta a la rotación.',
+  'Back to the rotation': 'Volver a la rotación',
+  'Rest today': 'Hoy descanso',
+  'Rest today. The workout waits for the next day.':
+      'Hoy descansas. El entreno queda para el próximo día.',
+  'All weeks': 'Todas las semanas',
+  'Reset week': 'Restablecer semana',
+  'Week reset.': 'Semana restablecida.',
+  'Day moved.': 'Día movido.',
+  'Drag a day to move it. Only these dates change.':
+      'Arrastra un día para moverlo. Solo cambian estas fechas.',
+  'Choose another day': 'Elegir otro día',
+  'Its day becomes rest.': 'Su día queda de descanso.',
+  'Move to another day': 'Mover a otro día',
+  'No free days in the next two weeks.':
+      'No hay días libres en las próximas dos semanas.',
+  'Push to the next rest day': 'Empujar hasta el próximo descanso',
+  'Which workout today?': '¿Qué entreno haces hoy?',
+  'Workouts pushed one day.': 'Entrenos desplazados un día.',
+  'Today becomes rest. The rest of the week stays as it is.':
+      'Hoy queda de descanso. El resto de la semana no cambia.',
+  "Today's workout and the next ones move one day later, up to the first rest day.": 'El entreno de hoy y los siguientes se mueven un día, hasta el primer descanso.',
   'No specific equipment': 'Sin equipo concreto',
   'New equipment': 'Nuevo equipo',
   'Manage equipment': 'Gestionar equipos',
