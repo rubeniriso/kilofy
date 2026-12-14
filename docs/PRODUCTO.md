@@ -1,0 +1,107 @@
+# Producto — Kilo
+
+App local de entrenamiento para Android. La interfaz está en inglés o en español. Los datos se quedan en el teléfono. No hay cuenta ni suscripción: es una alternativa a las apps de gimnasio de pago.
+
+El logo está en `assets/branding/`: una barra con discos que crecen como un gráfico de progreso, y el último disco, en ámbar, es la siguiente subida de 2,5 kg.
+
+Cómo está hecho: [ARCHITECTURE.md](../ARCHITECTURE.md).
+
+## Menú lateral
+
+Inicio, Ejercicios y Rutinas, más:
+
+| Entrada | Qué hace |
+| --- | --- |
+| Tema | System, light o dark |
+| Idioma | System, English o Español. System usa español si el teléfono está en español; si no, inglés |
+| Modo avanzado | Enseña RPE y la progresión por RPE |
+| Pesos y progresión | Unidad (kg/lb), incrementos por defecto, descargas, barra y discos de tu gimnasio |
+| Peso corporal | Peso diario, para el volumen de los ejercicios sin barra |
+| Widget y Health Connect | Mandar entrenos a Health Connect, leer el peso de la báscula, widgets |
+| Copia de seguridad | Guardar, compartir, restaurar y copia semanal en una carpeta |
+
+## Inicio
+
+La rutina **actual** y el día de hoy: descanso, el entrenamiento que toca con sus pesos, o que el plan no tiene sesión. Desde aquí se empieza **Entrenar** o se registra a mano.
+
+**Hoy no puedo entrenar** ofrece:
+
+- Posponer N días: hoy y los siguientes pasan a descanso y el resto del plan se corre.
+- Saltar hoy, con deshacer.
+- Saltar al siguiente: adelanta el próximo entreno a hoy.
+
+Si se han saltado entrenos sin decir nada, la app pregunta: correr el calendario (el primer día perdido pasa a hoy) o darlos por perdidos y seguir igual. En los dos casos la progresión parte de la última sesión hecha, no de la que «tocaría».
+
+## Rutinas
+
+Varias rutinas, una actual. Al crear una se elige:
+
+- **Desde cero**: static (sigue la semana), dynamic (cada día eliges el entrenamiento) o patrón (secuencia numerada que se repite desde una fecha, p. ej. Push, Pull, Legs, Rest, Rest). Una static se puede pasar a dynamic; no al revés.
+- **Programa**: 5/3/1, Push/Pull/Legs de 3 o 6 días, full body 3 días o torso/pierna 4 días. Los pesos se rellenan con tus récords.
+- **Plantilla de 12 semanas** al estilo 5×5 (ver abajo).
+- **Importar** un JSON que otra persona te haya pasado. *Export* copia ese JSON, con o sin historial.
+
+Cada rutina tiene cuatro pestañas y se abre en Summary:
+
+**Summary.** Lo que toca hoy. En una dynamic, si aún no has registrado el día, puedes cambiar el entrenamiento. También están las opciones de «Hoy no puedo entrenar» y *Editar registro* si ya está hecho.
+
+**Plan.** En una static, la semana y un calendario por meses (en la de 12 semanas, también la cuadrícula). Los días se reordenan arrastrando: las etiquetas se quedan y el contenido se mueve. Cualquier día se abre para ver los objetivos, registrarlo (también días pasados) o hacer swap a otro entrenamiento o a descanso. Un día ya registrado no cambia aunque se mueva el plan. En una dynamic, Plan es la lista de entrenamientos y el que toca hoy.
+
+**Workouts.** La semana (Rest o Workout por día) y el editor de cada entrenamiento:
+
+- Fuerza: series, repeticiones (fijas o rango, p. ej. 8–12) y peso. El peso es de ese entrenamiento, no del ejercicio en general. Cada serie se puede editar una a una, y los calentamientos van aparte, con otro color.
+- Peso corporal: solo reps, con lastre (+) o asistencia (−). La plancha va en segundos.
+- Jogging: minutos y km/h. Sprint: cada intervalo con su velocidad y duración.
+- Descanso entre series y entre ejercicios, de la rutina o propio del entrenamiento o del ejercicio.
+- Superseries y circuitos: agrupar con el anterior desde el menú ⋮ del ejercicio.
+- Nota fija por ejercicio («Rack en el agujero 12»).
+
+**Progress.** Gráficas por ejercicio (si el mismo ejercicio tiene objetivos de reps distintos, cada uno tiene la suya), récords, volumen semanal por grupo muscular y calendario de días registrados. Otra rutina no se mezcla.
+
+En la cabecera de la rutina se elige el **modo de progresión**:
+
+| Modo | Qué hace |
+| --- | --- |
+| Manual | Repite lo último. Tú cambias los pesos |
+| Peso lineal | Si la sesión anterior sumó más de 24 reps, sube el incremento (2,5 kg por defecto). Tras 3 sesiones fallidas al mismo peso, descarga un 10 %; el resumen lo avisa y permite mantener |
+| Volumen lineal | Suma reps o series. Con rango, al pasar el tope sube peso y vuelve abajo |
+| RPE (avanzado) | Sube o baja peso o reps según lo duro que fue, redondeado a 2,5 kg |
+| 5/3/1 | Ciclos de 4 semanas sobre el training max |
+
+Siempre se puede sobrescribir cualquier peso o serie al registrar. Y tras registrar, **ajustar las próximas** N sesiones de un ejercicio (más peso, series o reps) sin tocar la rutina.
+
+## Entrenar
+
+Recorre el entreno serie a serie, también con la app en segundo plano.
+
+1. Abre con el resumen del entreno. *Start* empieza.
+2. En cada serie: peso, reps, discos por lado, «la última vez», notas y récords. Se puede añadir un calentamiento, cambiar el ejercicio (swap filtrado por grupo muscular) o, en modo avanzado, marcar el RPE.
+3. *Next* abre el descanso con −/+ (5, 10, 30 s). Ahí se corrige la serie anterior. Al terminar, pasa sola a la siguiente; 💤+ da 30 s más si te has pasado.
+4. Se puede ir atrás y adelante por series hechas y reordenar los ejercicios pendientes desde el resumen.
+5. Una barra bajo la cabecera, con una pesa o un reloj, enseña la serie o el descanso en curso desde cualquier pantalla. La notificación hace lo mismo, con botones, y suena 5 s antes y al terminar el descanso.
+6. Al acabar, el resumen: duración, volumen, comparación con la última vez y récords batidos.
+
+Los intervalos de sprint van con su cronómetro: 5 s de gracia, el primer intervalo es el calentamiento, el círculo se llena en el sentido de las agujas del reloj y enseña la velocidad y el intervalo (2/8).
+
+## Registrar a mano
+
+Cada serie sale con el objetivo en gris. El lápiz cambia peso y reps; la casilla la marca hecha y la guarda sola (si no cambias nada, se guarda el objetivo). En series con rango, se apuntan las reps hechas y una barrita muestra dónde cae en el rango. *Change exercise* cambia un ejercicio solo en esa sesión. Se pueden registrar días pasados, no futuros.
+
+## Plantilla de 12 semanas
+
+Eliges un lunes de inicio y el peso de salida de cada básico. Son 12 semanas, lunes, miércoles y viernes, alternando:
+
+- A: sentadilla, press de banca, remo con barra.
+- B: sentadilla, press militar, peso muerto.
+
+Todo a 5×5, peso muerto incluido. La sentadilla es una sola progresión aunque esté en A y en B. Fuera de esas 12 semanas el plan no tiene sesión.
+
+## Ejercicios
+
+Catálogo filtrable por grupo muscular (All, Chest, Back, Shoulders, Arms, Legs, Core, Cardio): barra, mancuerna, polea, peso corporal, jogging y sprinting. Se pueden crear ejercicios propios. Cada uno tiene su historial con récords (1RM estimado por Epley, más pesado, mejor serie, récords a 1/3/5/8/10 reps).
+
+## Fuera del teléfono
+
+- **Copias**: guardar o compartir un archivo, restaurarlo, y copia semanal automática en una carpeta (se quedan las 5 últimas).
+- **Health Connect**: manda los entrenos terminados y lee el peso de la báscula. Un día apuntado a mano gana.
+- **Widgets**: «Hoy» (entreno con pesos y botón Entrenar) y «Semana» (entrenos de la semana y racha).
