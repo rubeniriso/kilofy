@@ -596,9 +596,10 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
             for (final draft in _sets[seed.exercise] ?? const <_SetDraft>[])
               PlannedSet(
                 reps: draft.done ? draft.placeholderReps : draft.displayReps,
-                repsMax: draft.warmup ? null : draft.range?.max,
+                repsMax: draft.warmup || draft.drop ? null : draft.range?.max,
                 weightKg: draft.done ? draft.placeholderKg : draft.displayKg,
                 warmup: draft.warmup,
+                drop: draft.drop,
               ),
           ],
         ),
@@ -684,6 +685,7 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
       return;
     }
     final warmup = kind == AddedSetKind.warmup;
+    final drop = kind == AddedSetKind.drop;
     final drafts = _sets[seed.exercise] ?? const <_SetDraft>[];
     final like = drafts.lastWhere(
       (draft) => draft.warmup == warmup,
@@ -693,9 +695,15 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
       context,
       weightKg: warmup && !like.warmup
           ? (like.displayKg / 2 / 2.5).round() * 2.5
+          : drop
+          ? dropWeight(drafts.isEmpty ? 0 : drafts.last.displayKg, 80)
           : like.displayKg,
       reps: like.displayReps,
-      title: warmup ? 'Add warm-up' : 'Add set',
+      title: warmup
+          ? 'Add warm-up'
+          : drop
+          ? 'Add drop'
+          : 'Add set',
       exercise: exercise,
     );
     if (!mounted || edited == null) {
@@ -706,7 +714,11 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
         : drafts.length;
     await _restructure(
       form,
-      warmup ? 'Added warm-up' : 'Added set',
+      warmup
+          ? 'Added warm-up'
+          : drop
+          ? 'Added drop'
+          : 'Added set',
       exercise,
       (plan) {
         final entry = _entryOf(plan, exercise);
@@ -716,9 +728,10 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
               at,
               PlannedSet(
                 reps: edited.reps,
-                repsMax: warmup ? null : like.range?.max,
+                repsMax: warmup || drop ? null : like.range?.max,
                 weightKg: edited.weightKg,
                 warmup: warmup,
+                drop: drop,
               ),
             ),
         );
@@ -1046,6 +1059,7 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
           reps: draft.displayReps,
           rpe: draft.rpe,
           warmup: draft.warmup,
+          drop: draft.drop,
           range: draft.range,
           completedAt: _pastDay ? null : ref.read(clockProvider)(),
         ),
@@ -1138,6 +1152,7 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
                   reps: drafts[index].displayReps,
                   targetReps: drafts[index].placeholderReps,
                   warmup: drafts[index].warmup,
+                  drop: drafts[index].drop,
                   placeholder: !drafts[index].edited && !drafts[index].done,
                   overridden: drafts[index].overridden,
                   done: drafts[index].done,
@@ -1249,6 +1264,7 @@ class _SetDraft {
       placeholderReps = 5,
       range = null,
       warmup = false,
+      drop = false,
       done = false,
       edited = false;
 
@@ -1257,6 +1273,7 @@ class _SetDraft {
       placeholderReps = set.placeholderReps,
       range = set.range,
       warmup = set.warmup,
+      drop = set.drop,
       weight = set.loggedKg,
       reps = set.loggedReps,
       rpe = set.loggedRpe,
@@ -1269,6 +1286,9 @@ class _SetDraft {
   /// The rep range to aim at. Null for a fixed rep count and warm-ups.
   final RepRange? range;
   final bool warmup;
+
+  /// Dropped from the set before it.
+  final bool drop;
   double? weight;
   int? reps;
   double? rpe;

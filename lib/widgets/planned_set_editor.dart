@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:gym_app/domain/models.dart';
+import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/widgets/load_mode.dart';
 
@@ -35,6 +36,8 @@ class _PlannedSetDialogState extends State<_PlannedSetDialog> {
   late final TextEditingController _repsMax;
   late bool _range;
   late bool _warmup;
+  late bool _drop;
+  late final TextEditingController _percent;
   late LoadMode _load;
   String? _error;
 
@@ -51,6 +54,10 @@ class _PlannedSetDialogState extends State<_PlannedSetDialog> {
     _range = set.isRange;
     _repsMax = TextEditingController(text: '${set.topReps}');
     _warmup = set.warmup;
+    _drop = set.drop;
+    _percent = TextEditingController(
+      text: set.dropPercent == null ? '' : formatKg(set.dropPercent!),
+    );
     _load = widget.bodyweight
         ? LoadMode.of(set.weightKg ?? 0)
         : LoadMode.weighted;
@@ -61,6 +68,7 @@ class _PlannedSetDialogState extends State<_PlannedSetDialog> {
     _weight.dispose();
     _reps.dispose();
     _repsMax.dispose();
+    _percent.dispose();
     super.dispose();
   }
 
@@ -83,13 +91,16 @@ class _PlannedSetDialogState extends State<_PlannedSetDialog> {
       setState(() => _error = 'Max reps must be above min reps.');
       return;
     }
+    final percent = double.tryParse(_percent.text.trim().replaceAll(',', '.'));
     Navigator.pop(
       context,
       PlannedSet(
         reps: reps,
-        repsMax: _range ? repsMax : null,
+        repsMax: _range && !_drop ? repsMax : null,
         weightKg: weight,
-        warmup: _warmup,
+        warmup: _warmup && !_drop,
+        drop: _drop,
+        dropPercent: _drop && percent != null && percent > 0 ? percent : null,
       ),
     );
   }
@@ -182,8 +193,42 @@ class _PlannedSetDialogState extends State<_PlannedSetDialog> {
               contentPadding: EdgeInsets.zero,
               title: Text(s.text('Warm-up set')),
               value: _warmup,
-              onChanged: (value) => setState(() => _warmup = value),
+              onChanged: (value) => setState(() {
+                _warmup = value;
+                if (value) {
+                  _drop = false;
+                }
+              }),
             ),
+            SwitchListTile(
+              key: const Key('planned-set-drop'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(s.text('Drop set')),
+              subtitle: Text(s.text('Straight after the set, no rest.')),
+              value: _drop,
+              onChanged: (value) => setState(() {
+                _drop = value;
+                if (value) {
+                  _warmup = false;
+                }
+              }),
+            ),
+            if (_drop)
+              TextField(
+                key: const Key('planned-set-drop-percent'),
+                controller: _percent,
+                decoration: InputDecoration(
+                  labelText: s.text('% of the set before'),
+                  helperText: s.text('Optional'),
+                  border: const OutlineInputBorder(),
+                ),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                ],
+              ),
             if (_error != null)
               Text(
                 s.text(_error!),

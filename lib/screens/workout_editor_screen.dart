@@ -546,13 +546,28 @@ class _ExerciseCapsuleState extends State<_ExerciseCapsule> {
 
   void _addSet() {
     final sets = widget.exercise.plannedSets;
-    final last = sets.lastWhere((set) => !set.warmup);
+    final last = sets.lastWhere((set) => set.isWork);
     widget.onSets([...sets, last]);
+  }
+
+  /// A drop after the last set, at 80 % of the set it drops from.
+  void _addDrop() {
+    final sets = widget.exercise.plannedSets;
+    final mother = sets.lastWhere((set) => set.isWork);
+    widget.onSets([
+      ...sets,
+      PlannedSet(
+        reps: mother.reps,
+        weightKg: dropWeight(sets.last.weightKg ?? mother.weightKg ?? 0, 80),
+        drop: true,
+        dropPercent: 80,
+      ),
+    ]);
   }
 
   void _addWarmup() {
     final sets = widget.exercise.plannedSets;
-    final first = sets.firstWhere((set) => !set.warmup);
+    final first = sets.firstWhere((set) => set.isWork);
     final half = (first.weightKg ?? 0) / 2;
     final warmup = PlannedSet(
       reps: first.reps,
@@ -662,7 +677,7 @@ class _ExerciseCapsuleState extends State<_ExerciseCapsule> {
     final s = context.s;
     final exercise = widget.exercise;
     final sets = exercise.plannedSets;
-    final workingCount = sets.where((set) => !set.warmup).length;
+    final workingCount = sets.where((set) => set.isWork).length;
     var working = 0;
     var warmups = 0;
     final rows = <Widget>[];
@@ -671,13 +686,18 @@ class _ExerciseCapsuleState extends State<_ExerciseCapsule> {
       if (index > 0) {
         rows.add(
           _RestDivider(
-            seconds: widget.setRestSeconds,
-            label: s.text('Rest between sets'),
+            // A drop follows its set with no rest.
+            seconds: set.drop ? 0 : widget.setRestSeconds,
+            label: s.text(set.drop ? 'No rest' : 'Rest between sets'),
             dense: true,
           ),
         );
       }
-      final label = set.warmup ? s.warmupLetter : '${++working}';
+      final label = set.warmup
+          ? s.warmupLetter
+          : set.drop
+          ? s.dropLetter
+          : '${++working}';
       if (set.warmup) {
         warmups++;
       }
@@ -688,9 +708,11 @@ class _ExerciseCapsuleState extends State<_ExerciseCapsule> {
           badge: label,
           semanticsLabel: set.warmup
               ? s.warmupNumber(warmups)
+              : set.drop
+              ? s.text('Drop set')
               : s.setNumber(working),
           onEdit: () => _editSet(index),
-          onRemove: !set.warmup && workingCount <= 1
+          onRemove: set.isWork && workingCount <= 1
               ? null
               : () => _removeSet(index),
         ),
@@ -715,6 +737,12 @@ class _ExerciseCapsuleState extends State<_ExerciseCapsule> {
               onPressed: _addWarmup,
               icon: const Icon(Icons.local_fire_department_outlined),
               label: Text(s.text('Add warm-up')),
+            ),
+            TextButton.icon(
+              key: Key('add-drop-${exercise.exercise.storageKey}'),
+              onPressed: _addDrop,
+              icon: const Icon(Icons.south),
+              label: Text(s.text('Add drop')),
             ),
           ],
         ),

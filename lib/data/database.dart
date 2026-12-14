@@ -180,6 +180,13 @@ class WorkoutSetTargets extends Table {
       integer().references(WorkoutExercises, #id)();
   IntColumn get setIndex => integer()();
   BoolColumn get isWarmup => boolean().withDefault(const Constant(false))();
+
+  /// A drop set: straight after the set before it, with no rest.
+  BoolColumn get isDrop => boolean().withDefault(const Constant(false))();
+
+  /// A drop's weight as a share (%) of the set it drops from. Null uses
+  /// [weightKg].
+  RealColumn get dropPercent => real().nullable()();
   RealColumn get weightKg => real().nullable()();
   IntColumn get reps => integer()();
   IntColumn get repsMax => integer().nullable()();
@@ -298,6 +305,9 @@ class SetLogs extends Table {
 
   /// Warm-up sets do not count for progression or volume.
   BoolColumn get isWarmup => boolean().withDefault(const Constant(false))();
+
+  /// Drop sets count for volume, not for progression or records.
+  BoolColumn get isDrop => boolean().withDefault(const Constant(false))();
 
   /// How hard the set felt, 1 to 10. Advanced mode only.
   RealColumn get rpe => real().nullable()();
@@ -448,8 +458,13 @@ class AppDatabase extends _$AppDatabase {
     return AppDatabase(NativeDatabase.createInBackground(file));
   }
 
+  Future<bool> _hasColumn(String table, String column) async {
+    final rows = await customSelect('PRAGMA table_info($table)').get();
+    return rows.any((row) => row.read<String>('name') == column);
+  }
+
   @override
-  int get schemaVersion => 25;
+  int get schemaVersion => 26;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -609,6 +624,18 @@ class AppDatabase extends _$AppDatabase {
       if (from < 25) {
         await migrator.createTable(dayPlanExercises);
         await migrator.createTable(dayHistory);
+      }
+      if (from < 26) {
+        // Older steps may have created these tables with today's columns.
+        for (final (TableInfo table, GeneratedColumn column) in [
+          (setLogs, setLogs.isDrop),
+          (workoutSetTargets, workoutSetTargets.isDrop),
+          (workoutSetTargets, workoutSetTargets.dropPercent),
+        ]) {
+          if (!await _hasColumn(table.actualTableName, column.name)) {
+            await migrator.addColumn(table, column);
+          }
+        }
       }
     },
     beforeOpen: (details) async {

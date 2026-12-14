@@ -47,6 +47,8 @@ class DayPlanExercise {
         if (set.repsMax != null) 'x': set.repsMax,
         if (set.weightKg != null) 'w': set.weightKg,
         if (set.warmup) 'k': 'w',
+        if (set.drop) 'k': 'd',
+        if (set.dropPercent != null) 'p': set.dropPercent,
       },
   ]);
 
@@ -69,6 +71,7 @@ class DayPlanExercise {
       final reps = item['r'];
       final repsMax = item['x'];
       final weight = item['w'];
+      final percent = item['p'];
       if (reps is! int || reps < 0) {
         continue;
       }
@@ -78,6 +81,8 @@ class DayPlanExercise {
           repsMax: repsMax is int ? repsMax : null,
           weightKg: weight is num ? weight.toDouble() : null,
           warmup: item['k'] == 'w',
+          drop: item['k'] == 'd',
+          dropPercent: percent is num ? percent.toDouble() : null,
         ),
       );
     }

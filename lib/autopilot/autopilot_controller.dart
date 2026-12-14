@@ -23,6 +23,7 @@ class AutopilotStep {
     required this.targetReps,
     required this.done,
     this.warmup = false,
+    this.drop = false,
     this.warmupCount = 0,
     this.placeholderRepsMax,
     this.loggedRange,
@@ -60,6 +61,10 @@ class AutopilotStep {
   /// turned into a warm-up during its rest.
   bool warmup;
 
+  /// Dropped from the set before it, with no rest in between. Counts for
+  /// volume, not for progression.
+  bool drop;
+
   /// Warm-ups planned before the working sets of this exercise.
   final int warmupCount;
 
@@ -71,7 +76,7 @@ class AutopilotStep {
 
   /// The rep range of this set, as logged or else as planned. Null for a
   /// fixed rep count and for warm-ups.
-  RepRange? get range => warmup
+  RepRange? get range => warmup || drop
       ? null
       : loggedRange ?? RepRange.of(placeholderReps, placeholderRepsMax);
   double? weight;
@@ -209,8 +214,12 @@ class AutopilotSession {
       final grouped =
           group != null && groups.where((other) => other == group).length > 1;
       final last = index == exercise.strengthSets.length - 1;
+      final dropNext = !last && exercise.strengthSets[index + 1].drop;
       final int rest;
-      if (grouped) {
+      if (dropNext && !grouped) {
+        // A drop follows straight away.
+        rest = 0;
+      } else if (grouped) {
         // No rest inside a round. After a round, the group rest; after the
         // last round, the rest before the next exercise.
         rest = !slot.endsRound
@@ -234,6 +243,7 @@ class AutopilotSession {
             restSeconds: rest,
             targetReps: exercise.targetReps,
             warmup: set.warmup,
+            drop: set.drop,
             warmupCount: exercise.warmupCount,
             placeholderRepsMax: set.placeholderRepsMax,
             loggedRange: set.loggedRange,
@@ -282,8 +292,18 @@ bool sameBlock(AutopilotStep a, AutopilotStep b) {
 void renumberSteps(List<AutopilotStep> steps) {
   final warmups = <String, int>{};
   final work = <String, int>{};
+  final drops = <String, int>{};
   for (final step in steps) {
     final key = step.exercise.storageKey;
+    if (step.drop) {
+      // "Drop 1", "Drop 2" after each set.
+      step.number = (drops[key] ?? 0) + 1;
+      drops[key] = step.number;
+      continue;
+    }
+    if (!step.warmup) {
+      drops[key] = 0;
+    }
     final counter = step.warmup ? warmups : work;
     step.number = (counter[key] ?? 0) + 1;
     counter[key] = step.number;
@@ -388,6 +408,19 @@ class AutopilotController extends Notifier<AutopilotSession?> {
           !session.current.done) {
         return;
       }
+    }
+    if (session.current.group == null &&
+        session.current.restSeconds == 0 &&
+        session.upcoming?.drop == true) {
+      // Straight into the drop: the set is done as shown.
+      if (!session.current.done) {
+        await logSet(session.current);
+        if (state != session || !session.current.done) {
+          return;
+        }
+      }
+      goToNextSet();
+      return;
     }
     if (session.current.group != null && session.current.restSeconds == 0) {
       // Inside a round: straight to the next exercise of the group.
@@ -819,6 +852,7 @@ class AutopilotController extends Notifier<AutopilotSession?> {
       weightKg: step.displayKg,
       reps: step.displayReps,
       warmup: step.warmup,
+      drop: step.drop,
       rpe: step.rpe,
       range: step.range,
       completedAt: session.live ? clock.now() : null,
@@ -869,9 +903,12 @@ class AutopilotController extends Notifier<AutopilotSession?> {
               PlannedSet(
                 // A set still to do keeps what the lifter set for it.
                 reps: step.done ? step.placeholderReps : step.displayReps,
-                repsMax: step.warmup ? null : step.placeholderRepsMax,
+                repsMax: step.warmup || step.drop
+                    ? null
+                    : step.placeholderRepsMax,
                 weightKg: step.done ? step.placeholderKg : step.displayKg,
                 warmup: step.warmup,
+                drop: step.drop,
               ),
           ],
         ),
@@ -1017,7 +1054,7 @@ class AutopilotController extends Notifier<AutopilotSession?> {
     ];
     final works = [
       for (final step in mine)
-        if (!step.warmup) step,
+        if (!step.warmup && !step.drop) step,
     ];
     final warmups = [
       for (final step in mine)
@@ -1082,6 +1119,73 @@ class AutopilotController extends Notifier<AutopilotSession?> {
           session
             ..phase = AutopilotPhase.perform
             ..index = steps.indexOf(added);
+        }
+      },
+    );
+  }
+
+  /// Adds a drop after [like] (and after the drops that already follow
+  /// it), at [weightKg] for [reps]: by default 80 % of its weight.
+  Future<void> addDrop(
+    AutopilotStep like, {
+    double? weightKg,
+    int? reps,
+  }) async {
+    final session = state;
+    if (session == null || like.warmup) {
+      return;
+    }
+    final steps = session.steps;
+    final exercise = like.exercise;
+    var after = steps.indexOf(like);
+    while (after + 1 < steps.length &&
+        steps[after + 1].exercise == exercise &&
+        steps[after + 1].drop) {
+      after++;
+    }
+    final tail = steps[after];
+    final setIndex = tail.setIndex + 1;
+    final form = session.form;
+    await _restructure(
+      'Added drop',
+      exercise,
+      before: (repository) => repository.openSetSlot(
+        routineId: form.routineId,
+        loggedOn: form.day,
+        exercise: exercise,
+        setIndex: setIndex,
+      ),
+      () {
+        for (final step in steps) {
+          if (step.exercise == exercise && step.setIndex >= setIndex) {
+            step.setIndex += 1;
+          }
+        }
+        final added = AutopilotStep(
+          exercise: exercise,
+          origin: like.origin,
+          groupId: like.groupId,
+          setIndex: setIndex,
+          setCount: like.setCount,
+          placeholderKg: weightKg ?? dropWeight(tail.displayKg, 80),
+          placeholderReps: reps ?? like.displayReps,
+          restSeconds: tail.restSeconds,
+          targetReps: like.targetReps,
+          drop: true,
+          done: false,
+        )..group = like.group;
+        tail.restSeconds = 0;
+        var at = after + 1;
+        if (at <= session.index && session.phase != AutopilotPhase.finished) {
+          final behind =
+              session.phase == AutopilotPhase.rest || steps[session.index].done;
+          at = behind ? session.index + 1 : session.index;
+        }
+        steps.insert(at, added);
+        if (session.phase == AutopilotPhase.finished) {
+          session
+            ..phase = AutopilotPhase.perform
+            ..index = at;
         }
       },
     );

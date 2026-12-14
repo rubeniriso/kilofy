@@ -19,13 +19,16 @@ String repsLabel(int reps, int? repsMax) {
 }
 
 /// One planned strength set. Warm-ups come before the working sets and do
-/// not count for progression or volume.
+/// not count for progression or volume. A drop set follows the set it drops
+/// from with no rest; it counts for volume but not for progression.
 class PlannedSet {
   const PlannedSet({
     required this.reps,
     this.repsMax,
     this.weightKg,
     this.warmup = false,
+    this.drop = false,
+    this.dropPercent,
   });
 
   /// Bottom of the rep range, or the fixed rep count.
@@ -36,20 +39,34 @@ class PlannedSet {
   final double? weightKg;
   final bool warmup;
 
+  /// Dropped from the set before it, straight after it.
+  final bool drop;
+
+  /// For a drop: its weight as a share (in %) of the set it drops from.
+  /// Null uses [weightKg].
+  final double? dropPercent;
+
   int get topReps => repsMax != null && repsMax! > reps ? repsMax! : reps;
   bool get isRange => repsMax != null && repsMax! > reps;
+
+  /// A working set: neither a warm-up nor a drop.
+  bool get isWork => !warmup && !drop;
 
   PlannedSet copyWith({
     int? reps,
     int? Function()? repsMax,
     double? Function()? weightKg,
     bool? warmup,
+    bool? drop,
+    double? Function()? dropPercent,
   }) {
     return PlannedSet(
       reps: reps ?? this.reps,
       repsMax: repsMax == null ? this.repsMax : repsMax(),
       weightKg: weightKg == null ? this.weightKg : weightKg(),
       warmup: warmup ?? this.warmup,
+      drop: drop ?? this.drop,
+      dropPercent: dropPercent == null ? this.dropPercent : dropPercent(),
     );
   }
 
@@ -59,11 +76,18 @@ class PlannedSet {
       other.reps == reps &&
       other.repsMax == repsMax &&
       other.weightKg == weightKg &&
-      other.warmup == warmup;
+      other.warmup == warmup &&
+      other.drop == drop &&
+      other.dropPercent == dropPercent;
 
   @override
-  int get hashCode => Object.hash(reps, repsMax, weightKg, warmup);
+  int get hashCode =>
+      Object.hash(reps, repsMax, weightKg, warmup, drop, dropPercent);
 }
+
+/// Weight of a drop at [percent] of [motherKg], to the nearest half kilo.
+double dropWeight(double motherKg, double percent) =>
+    ((motherKg * percent / 100) / 0.5).round() * 0.5;
 
 /// Added after a finished session when an exercise does not override it.
 const standardIncrement = WeightIncrement(
@@ -847,6 +871,7 @@ class StrengthSet {
     required this.placeholderReps,
     this.placeholderRepsMax,
     this.warmup = false,
+    this.drop = false,
     this.loggedKg,
     this.loggedReps,
     this.loggedRpe,
@@ -861,13 +886,16 @@ class StrengthSet {
 
   /// The rep range of this set, as logged or else as planned. Null for a
   /// fixed rep count and for warm-ups.
-  RepRange? get range => warmup
+  RepRange? get range => warmup || drop
       ? null
       : loggedRange ?? RepRange.of(placeholderReps, placeholderRepsMax);
 
   /// Top of the planned rep range. Null is a fixed rep count.
   final int? placeholderRepsMax;
   final bool warmup;
+
+  /// A drop from the set before it. See [PlannedSet.drop].
+  final bool drop;
   final double? loggedKg;
   final int? loggedReps;
   final double? loggedRpe;

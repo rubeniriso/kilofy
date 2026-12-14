@@ -215,6 +215,7 @@ class SetPill extends StatelessWidget {
     required this.onEdit,
     required this.onToggle,
     this.warmup = false,
+    this.drop = false,
     this.overridden = false,
     this.record = false,
     this.exercise,
@@ -235,6 +236,9 @@ class SetPill extends StatelessWidget {
 
   /// Warm-ups wear their own colour and are never short.
   final bool warmup;
+
+  /// A drop set: marked with a "D".
+  final bool drop;
   final double kg;
   final int reps;
   final int targetReps;
@@ -251,7 +255,7 @@ class SetPill extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
-    final short = !warmup && done && reps < targetReps;
+    final short = !warmup && !drop && done && reps < targetReps;
     final brightness = theme.brightness;
     final (Color? background, Color foreground) = switch ((done, short)) {
       _ when warmup && done => (
@@ -307,6 +311,19 @@ class SetPill extends StatelessWidget {
             height: range == null ? 60 : 72,
             child: Stack(
               children: [
+                if (drop)
+                  Positioned(
+                    key: Key('drop-badge-$setIndex'),
+                    bottom: 4,
+                    left: 6,
+                    child: Text(
+                      s.dropLetter,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: foreground,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
                 if (record)
                   Positioned(
                     key: Key('record-$setIndex'),

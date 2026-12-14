@@ -7,7 +7,7 @@ import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/widgets/bottom_sheet.dart';
 
 /// Kind of set added during a workout.
-enum AddedSetKind { work, warmup }
+enum AddedSetKind { work, warmup, drop }
 
 /// Asks which kind of set to add to [exercise]. Null if dismissed.
 Future<AddedSetKind?> askSetKind(BuildContext context, Exercise exercise) {
@@ -34,6 +34,13 @@ Future<AddedSetKind?> askSetKind(BuildContext context, Exercise exercise) {
               title: Text(s.text('Work set')),
               subtitle: Text(s.text('After the last set, like it.')),
               onTap: () => Navigator.pop(context, AddedSetKind.work),
+            ),
+            ListTile(
+              key: const Key('add-set-drop'),
+              leading: const Icon(Icons.south),
+              title: Text(s.text('Drop set')),
+              subtitle: Text(s.text('Straight after the set, no rest.')),
+              onTap: () => Navigator.pop(context, AddedSetKind.drop),
             ),
             ListTile(
               key: const Key('add-set-warmup'),

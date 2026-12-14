@@ -22,12 +22,14 @@ class SummaryGroup {
   AutopilotStep get first => steps.first;
 }
 
-/// "Warm-up 2" or "Set 3 of 5".
-String stepTitle(AppStrings s, AutopilotStep step) => s.plannedSetOf(
-  warmup: step.warmup,
-  number: step.number,
-  total: step.workCount,
-);
+/// "Warm-up 2", "Set 3 of 5" or "Drop 1".
+String stepTitle(AppStrings s, AutopilotStep step) => step.drop
+    ? s.dropNumber(step.number)
+    : s.plannedSetOf(
+        warmup: step.warmup,
+        number: step.number,
+        total: step.workCount,
+      );
 
 /// Splits [steps] into runs of the same exercise, or of the same superset
 /// or circuit.
@@ -249,7 +251,9 @@ class _SetLine extends StatelessWidget {
                     ),
                   )
                 : Text(
-                    step.groupTag ?? '${step.number}',
+                    step.drop
+                        ? '${context.s.dropLetter}${step.number}'
+                        : step.groupTag ?? '${step.number}',
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),

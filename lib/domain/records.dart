@@ -14,6 +14,7 @@ class LiftSet {
     required this.weightKg,
     required this.reps,
     this.warmup = false,
+    this.drop = false,
     this.routineId,
     this.setIndex = 0,
     this.bodyweightKg,
@@ -24,6 +25,9 @@ class LiftSet {
   final double weightKg;
   final int reps;
   final bool warmup;
+
+  /// A drop set: counts for volume, not for records or set counts.
+  final bool drop;
   final int? routineId;
   final int setIndex;
 
@@ -32,10 +36,10 @@ class LiftSet {
   final double? bodyweightKg;
 
   /// Counts for records: a positive weight (ballast for bodyweight lifts).
-  bool get counts => !warmup && reps > 0 && weightKg > 0;
+  bool get counts => !warmup && !drop && reps > 0 && weightKg > 0;
 
   /// A work set with reps, whatever its weight.
-  bool get isWork => !warmup && reps > 0;
+  bool get isWork => !warmup && !drop && reps > 0;
 
   /// Counts for volume: also bodyweight sets once the body weight is known.
   bool get countsForVolume =>
