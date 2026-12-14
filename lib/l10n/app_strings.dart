@@ -974,6 +974,8 @@ const _es = <String, String>{
   'Add': 'Añadir',
   'Save': 'Guardar',
   'Slide to the reps you did.': 'Desliza hasta las reps que hiciste.',
+  'Fewer reps': 'Menos reps',
+  'More reps': 'Más reps',
   'Enter a weight.': 'Escribe un peso.',
   'Enter a duration.': 'Escribe una duración.',
   'Enter a speed.': 'Escribe una velocidad.',

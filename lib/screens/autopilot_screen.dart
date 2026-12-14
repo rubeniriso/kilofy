@@ -670,12 +670,15 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
           ),
         ),
       ),
-      if (ranged != null) ...[
+      // Slide or step the reps done; timed sets count seconds on their own.
+      if (!step.exercise.timed) ...[
         const SizedBox(height: 20),
         RepRangeRuler(
           key: const Key('autopilot-rep-ruler'),
           range: ranged,
           value: step.displayReps,
+          // A range already fits the row; − / + stay in the set sheet.
+          steppers: ranged == null,
           onChanged: (reps) =>
               _controller.editSet(step, step.displayKg, reps, rpe: step.rpe),
         ),
