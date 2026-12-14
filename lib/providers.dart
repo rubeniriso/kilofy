@@ -230,3 +230,16 @@ extension GymMutation on WidgetRef {
     return result;
   }
 }
+
+/// The same as [GymMutation], for work that outlives the widget that
+/// started it, such as an undo in a snack bar.
+extension GymContainerMutation on ProviderContainer {
+  Future<T> mutate<T>(
+    Future<T> Function(GymRepository repository) action,
+  ) async {
+    final repository = await read(repositoryProvider.future);
+    final result = await action(repository);
+    read(dataRevisionProvider.notifier).bump();
+    return result;
+  }
+}

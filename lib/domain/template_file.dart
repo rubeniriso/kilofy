@@ -171,9 +171,16 @@ class TemplateScheduleAdjustment {
 }
 
 class TemplateDayPick {
-  const TemplateDayPick({required this.day, required this.workoutName});
+  const TemplateDayPick({
+    required this.day,
+    required this.workoutName,
+    this.movedFrom,
+  });
 
   final String day;
+
+  /// The date whose workout moved here. See `DayPicks.movedFrom`.
+  final String? movedFrom;
 
   /// Null when the day was swapped to rest.
   final String? workoutName;
@@ -553,7 +560,11 @@ Map<String, Object?> _historyToMap(TemplateHistory history) {
         if (pick.isRest)
           {'day': pick.day, 'rest': true}
         else
-          {'day': pick.day, 'workout': pick.workoutName},
+          {
+            'day': pick.day,
+            'workout': pick.workoutName,
+            'movedFrom': ?pick.movedFrom,
+          },
     ],
     'notes': [
       for (final note in history.notes)
@@ -652,6 +663,9 @@ TemplateHistory _history(Map<String, Object?> map) {
           TemplateDayPick(
             day: pick['day']! as String,
             workoutName: pick['workout']! as String,
+            movedFrom: pick['movedFrom'] is String
+                ? pick['movedFrom']! as String
+                : null,
           )
         else if (pick['day'] is String && pick['rest'] == true)
           TemplateDayPick(day: pick['day']! as String, workoutName: null),

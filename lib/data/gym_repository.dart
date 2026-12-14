@@ -14,6 +14,15 @@ import 'package:gym_app/domain/skipped.dart';
 import 'package:gym_app/domain/template_file.dart';
 import 'package:gym_app/domain/units.dart';
 
+/// What a day adjustment changed, so it can be undone: the day rows of
+/// each date it touched, as they were (null for none).
+class DayAdjustment {
+  const DayAdjustment(this.routineId, this.before);
+
+  final int routineId;
+  final Map<String, DayPick?> before;
+}
+
 class GymRepository {
   GymRepository(this._db);
 
@@ -223,6 +232,9 @@ class GymRepository {
       )..where((row) => row.routineId.equals(id))).go();
       await (_db.delete(
         _db.dayPicks,
+      )..where((row) => row.routineId.equals(id))).go();
+      await (_db.delete(
+        _db.upcomingWorkouts,
       )..where((row) => row.routineId.equals(id))).go();
       await (_db.delete(
         _db.scheduleAdjustments,
@@ -662,18 +674,81 @@ class GymRepository {
       for (final workout in routine.workouts) workout.id: workout.name,
     };
     final today = dateOnly(now);
+    final picks = await _picksByDay(routineId);
     for (var offset = 1; offset <= horizon; offset++) {
       final day = addCalendarDays(today, offset);
-      final plan = routine.scheduleDay(day);
-      if (plan == null) {
-        continue;
-      }
-      final workoutId = _plannedWorkoutId(routine, plan, slotWorkouts);
+      final workoutId = _workoutWithPicks(
+        routine,
+        day,
+        slotWorkouts,
+        picks,
+        names,
+      );
       if (workoutId != null) {
         return MissedWorkout(date: day, workoutName: names[workoutId]);
       }
     }
     return null;
+  }
+
+  /// Workout days of [routineId] from [start] for [days] days, with moves
+  /// and swaps laid over the plan. Empty for dynamic routines.
+  Future<List<MissedWorkout>> plannedWorkouts(
+    int routineId,
+    DateTime start, {
+    int days = 7,
+  }) async {
+    final routine = await routineDetails(routineId);
+    if (routine.isDynamic) {
+      return const [];
+    }
+    final slotWorkouts = await _slotWorkouts(routine);
+    final names = {
+      for (final workout in routine.workouts) workout.id: workout.name,
+    };
+    final picks = await _picksByDay(routineId);
+    return [
+      for (var offset = 0; offset < days; offset++)
+        if (_workoutWithPicks(
+              routine,
+              addCalendarDays(dateOnly(start), offset),
+              slotWorkouts,
+              picks,
+              names,
+            )
+            case final id?)
+          MissedWorkout(
+            date: addCalendarDays(dateOnly(start), offset),
+            workoutName: names[id],
+          ),
+    ];
+  }
+
+  Future<Map<String, DayPick>> _picksByDay(int routineId) async => {
+    for (final pick in await (_db.select(
+      _db.dayPicks,
+    )..where((row) => row.routineId.equals(routineId))).get())
+      pick.day: pick,
+  };
+
+  int? _workoutWithPicks(
+    RoutineDetails routine,
+    DateTime day,
+    Map<int, int> slotWorkouts,
+    Map<String, DayPick> picks,
+    Map<int, String> names,
+  ) {
+    final pick = picks[formatIsoDate(day)];
+    if (pick != null) {
+      if (pick.isRest) {
+        return null;
+      }
+      if (names.containsKey(pick.workoutId)) {
+        return pick.workoutId;
+      }
+    }
+    final plan = routine.scheduleDay(day);
+    return plan == null ? null : _plannedWorkoutId(routine, plan, slotWorkouts);
   }
 
   /// Brings the next planned workout to today, and the rest of the plan
@@ -2587,6 +2662,344 @@ class GymRepository {
         .go();
   }
 
+  /// Free days of [routineId] from [start] for [days] days: rest days not
+  /// logged, where a workout can be moved.
+  Future<List<DateTime>> freeDays(
+    int routineId,
+    DateTime start, {
+    int days = 14,
+  }) async {
+    final routine = await routineDetails(routineId);
+    final free = <DateTime>[];
+    for (var offset = 0; offset < days; offset++) {
+      final day = addCalendarDays(dateOnly(start), offset);
+      if (await _resolveToday(routine, day) is TodayRest &&
+          !await _isLogged(routineId, formatIsoDate(day))) {
+        free.add(day);
+      }
+    }
+    return free;
+  }
+
+  Future<bool> _isLogged(int routineId, String iso) async {
+    final session = await _sessionOn(routineId, iso);
+    return session != null && await _sessionHasLogs(session.id);
+  }
+
+  Future<RoutineDetails> _calendarRoutine(int routineId) async {
+    final routine = await routineDetails(routineId);
+    if (routine.isDynamic) {
+      throw ArgumentError('This routine has no calendar to move.');
+    }
+    return routine;
+  }
+
+  /// The workout [day] holds now, or throws when it has none to move.
+  Future<int> _movableWorkout(RoutineDetails routine, DateTime day) async {
+    final iso = formatIsoDate(day);
+    if (await _isLogged(routine.id, iso)) {
+      throw ArgumentError('This day is already logged.');
+    }
+    final view = await _resolveToday(routine, day);
+    if (view is! TodayWorkout) {
+      throw ArgumentError('There is no workout that day.');
+    }
+    return view.workoutId;
+  }
+
+  /// Where the workout on [iso] first came from: itself, or the day it was
+  /// moved from.
+  Future<String> _originOf(int routineId, String iso) async {
+    final pick = await _pickOn(routineId, iso);
+    return pick?.movedFrom ?? iso;
+  }
+
+  /// Writes the plan of each day in [changes] (a workout id, or null for
+  /// rest, with where it came from) and returns how to undo it. A day that
+  /// ends up as the template has it loses its row.
+  Future<DayAdjustment> _adjustDays(
+    RoutineDetails routine,
+    Map<String, ({int? workoutId, String? movedFrom})> changes,
+  ) {
+    return _db.transaction(() async {
+      final before = <String, DayPick?>{};
+      for (final iso in changes.keys) {
+        before[iso] = await _pickOn(routine.id, iso);
+      }
+      for (final MapEntry(key: iso, value: change) in changes.entries) {
+        await _requireSwappable(routine.id, iso);
+        final template = await _resolveToday(
+          routine,
+          parseIsoDate(iso),
+          picks: false,
+        );
+        final movedFrom = change.movedFrom == iso ? null : change.movedFrom;
+        final plain =
+            movedFrom == null &&
+            (change.workoutId == null
+                ? template is TodayRest
+                : template is TodayWorkout &&
+                      template.workoutId == change.workoutId);
+        final where = _db.delete(_db.dayPicks)
+          ..where(
+            (row) => row.routineId.equals(routine.id) & row.day.equals(iso),
+          );
+        if (plain) {
+          await where.go();
+          continue;
+        }
+        await _db
+            .into(_db.dayPicks)
+            .insertOnConflictUpdate(
+              DayPicksCompanion.insert(
+                routineId: routine.id,
+                day: iso,
+                workoutId: Value(change.workoutId),
+                isRest: Value(change.workoutId == null),
+                movedFrom: Value(movedFrom),
+              ),
+            );
+      }
+      return DayAdjustment(routine.id, before);
+    });
+  }
+
+  /// Takes back one of the day adjustments below.
+  Future<void> undoDayAdjustment(DayAdjustment adjustment) {
+    return _db.transaction(() async {
+      for (final MapEntry(key: iso, value: pick) in adjustment.before.entries) {
+        if (await _isLogged(adjustment.routineId, iso)) {
+          continue;
+        }
+        await (_db.delete(_db.dayPicks)..where(
+              (row) =>
+                  row.routineId.equals(adjustment.routineId) &
+                  row.day.equals(iso),
+            ))
+            .go();
+        if (pick != null) {
+          await _db.into(_db.dayPicks).insert(pick);
+        }
+      }
+    });
+  }
+
+  /// Moves the workout of [from] to [to], only on those dates: [from]
+  /// becomes rest and the rest of the plan stays. [to] must be a free
+  /// (rest) day, also of a later week; with [replace] a workout day takes
+  /// the moved one in place of its own. Logged days never move.
+  Future<DayAdjustment> moveWorkoutTo({
+    required int routineId,
+    required DateTime from,
+    required DateTime to,
+    bool replace = false,
+  }) async {
+    final routine = await _calendarRoutine(routineId);
+    final fromDay = dateOnly(from);
+    final toDay = dateOnly(to);
+    if (fromDay == toDay) {
+      throw ArgumentError('Pick another day.');
+    }
+    final workoutId = await _movableWorkout(routine, fromDay);
+    final toIso = formatIsoDate(toDay);
+    if (await _isLogged(routineId, toIso)) {
+      throw ArgumentError('This day is already logged.');
+    }
+    final target = await _resolveToday(routine, toDay);
+    if (target is! TodayRest && !(replace && target is TodayWorkout)) {
+      throw ArgumentError('Pick a free day.');
+    }
+    final fromIso = formatIsoDate(fromDay);
+    return _adjustDays(routine, {
+      fromIso: (workoutId: null, movedFrom: null),
+      toIso: (
+        workoutId: workoutId,
+        movedFrom: await _originOf(routineId, fromIso),
+      ),
+    });
+  }
+
+  /// Brings the workout of [from] forward to [to] (a rest day, or with
+  /// [replace] a workout day). Same as [moveWorkoutTo].
+  Future<DayAdjustment> pullDay({
+    required int routineId,
+    required DateTime from,
+    required DateTime to,
+    bool replace = false,
+  }) =>
+      moveWorkoutTo(routineId: routineId, from: from, to: to, replace: replace);
+
+  /// Pushes the workout of [from] and the ones after it one day later, up
+  /// to the first rest day, which takes the last of them. [from] becomes
+  /// rest. Can run into the next week.
+  Future<DayAdjustment> pushUntilRest({
+    required int routineId,
+    required DateTime from,
+    int horizon = 14,
+  }) async {
+    final routine = await _calendarRoutine(routineId);
+    final start = dateOnly(from);
+    final chain = <(String, int)>[
+      (formatIsoDate(start), await _movableWorkout(routine, start)),
+    ];
+    String? rest;
+    for (var offset = 1; offset <= horizon && rest == null; offset++) {
+      final day = addCalendarDays(start, offset);
+      final iso = formatIsoDate(day);
+      if (await _isLogged(routineId, iso)) {
+        throw ArgumentError('A logged day is in the way.');
+      }
+      final view = await _resolveToday(routine, day);
+      if (view is TodayRest) {
+        rest = iso;
+      } else if (view is TodayWorkout) {
+        chain.add((iso, view.workoutId));
+      } else {
+        break;
+      }
+    }
+    if (rest == null) {
+      throw ArgumentError('There is no rest day to push into.');
+    }
+    final changes = <String, ({int? workoutId, String? movedFrom})>{
+      chain.first.$1: (workoutId: null, movedFrom: null),
+    };
+    final days = [for (final link in chain) link.$1, rest];
+    for (var index = 0; index < chain.length; index++) {
+      changes[days[index + 1]] = (
+        workoutId: chain[index].$2,
+        movedFrom: await _originOf(routineId, chain[index].$1),
+      );
+    }
+    return _adjustDays(routine, changes);
+  }
+
+  /// Makes [day] rest without moving anything else.
+  Future<DayAdjustment> skipDay({
+    required int routineId,
+    required DateTime day,
+  }) async {
+    final routine = await _calendarRoutine(routineId);
+    await _movableWorkout(routine, dateOnly(day));
+    return _adjustDays(routine, {
+      formatIsoDate(dateOnly(day)): (workoutId: null, movedFrom: null),
+    });
+  }
+
+  /// Puts the 7 days from [weekStart] back on the plan, with the moves
+  /// that came into or went out of them. Logged days stay.
+  Future<DayAdjustment> resetWeek({
+    required int routineId,
+    required DateTime weekStart,
+  }) async {
+    await _calendarRoutine(routineId);
+    final start = dateOnly(weekStart);
+    final week = {
+      for (var offset = 0; offset < 7; offset++)
+        formatIsoDate(addCalendarDays(start, offset)),
+    };
+    final picks = await (_db.select(
+      _db.dayPicks,
+    )..where((row) => row.routineId.equals(routineId))).get();
+    final days = {...week};
+    for (final pick in picks) {
+      final from = pick.movedFrom;
+      if (from != null && week.contains(from)) {
+        days.add(pick.day);
+      }
+      if (from != null && week.contains(pick.day)) {
+        days.add(from);
+      }
+    }
+    return _db.transaction(() async {
+      final before = <String, DayPick?>{};
+      for (final iso in days) {
+        if (await _isLogged(routineId, iso)) {
+          continue;
+        }
+        final pick = await _pickOn(routineId, iso);
+        if (pick == null) {
+          continue;
+        }
+        before[iso] = pick;
+        await (_db.delete(_db.dayPicks)..where(
+              (row) => row.routineId.equals(routineId) & row.day.equals(iso),
+            ))
+            .go();
+      }
+      return DayAdjustment(routineId, before);
+    });
+  }
+
+  /// Gives each of [days] what [sources] (same length, a reordering of
+  /// [days]) held: the "This week" drag. Only those dates change; logged
+  /// days must keep their place.
+  Future<DayAdjustment> rearrangeDays({
+    required int routineId,
+    required List<DateTime> days,
+    required List<DateTime> sources,
+  }) async {
+    final routine = await _calendarRoutine(routineId);
+    if (days.length != sources.length) {
+      throw ArgumentError('Every day needs a source.');
+    }
+    final contents = <({int? workoutId, String? movedFrom})>[];
+    for (final source in sources) {
+      final day = dateOnly(source);
+      final iso = formatIsoDate(day);
+      final view = await _resolveToday(routine, day);
+      contents.add(switch (view) {
+        TodayWorkout(:final workoutId) => (
+          workoutId: workoutId,
+          movedFrom: await _originOf(routineId, iso),
+        ),
+        TodayRest() => (workoutId: null, movedFrom: null),
+        _ => throw ArgumentError('This day has no plan to move.'),
+      });
+    }
+    final changes = <String, ({int? workoutId, String? movedFrom})>{};
+    for (var index = 0; index < days.length; index++) {
+      final day = dateOnly(days[index]);
+      final source = dateOnly(sources[index]);
+      final iso = formatIsoDate(day);
+      final logged = await _isLogged(routineId, iso);
+      if (day == source) {
+        continue;
+      }
+      if (logged || await _isLogged(routineId, formatIsoDate(source))) {
+        throw ArgumentError('This day is already logged.');
+      }
+      changes[iso] = contents[index];
+    }
+    if (changes.isEmpty) {
+      return DayAdjustment(routineId, const {});
+    }
+    return _adjustDays(routine, changes);
+  }
+
+  /// The 7 plan days from [weekStart], with moves and swaps.
+  Future<List<PlanDay>> planWeek(
+    int routineId,
+    DateTime weekStart,
+    DateTime now,
+  ) async {
+    final start = dateOnly(weekStart);
+    final end = addCalendarDays(start, 6);
+    final byIso = <String, PlanDay>{};
+    for (final month in {
+      DateTime(start.year, start.month),
+      DateTime(end.year, end.month),
+    }) {
+      for (final day in await planMonth(routineId, month, now)) {
+        byIso[formatIsoDate(day.date)] = day;
+      }
+    }
+    return [
+      for (var offset = 0; offset < 7; offset++)
+        ?byIso[formatIsoDate(addCalendarDays(start, offset))],
+    ];
+  }
+
   Future<void> _requireSwappable(int routineId, String iso) async {
     final session = await _sessionOn(routineId, iso);
     if (session == null) {
@@ -2658,6 +3071,10 @@ class GymRepository {
     final names = {
       for (final workout in routine.workouts) workout.id: workout.name,
     };
+    final movedTo = {
+      for (final pick in picks.values)
+        if (pick.movedFrom != null) pick.movedFrom!: parseIsoDate(pick.day),
+    };
     return [
       for (final day in days)
         switch (picks[formatIsoDate(day.date)]) {
@@ -2669,6 +3086,10 @@ class GymRepository {
               day,
               pick.isRest ? null : names[pick.workoutId],
               today,
+              movedFrom: pick.movedFrom == null
+                  ? null
+                  : parseIsoDate(pick.movedFrom!),
+              movedTo: pick.isRest ? movedTo[pick.day] : null,
             ),
           _ => day,
         },
@@ -2679,8 +3100,10 @@ class GymRepository {
     RoutineDetails routine,
     PlanDay day,
     String? workoutName,
-    DateTime today,
-  ) {
+    DateTime today, {
+    DateTime? movedFrom,
+    DateTime? movedTo,
+  }) {
     final isRest = workoutName == null;
     return PlanDay(
       date: day.date,
@@ -2702,6 +3125,8 @@ class GymRepository {
       logged: false,
       canLog: !isRest && !day.date.isAfter(today),
       swapped: true,
+      movedFrom: movedFrom,
+      movedTo: movedTo,
     );
   }
 
@@ -2949,6 +3374,7 @@ class GymRepository {
             TemplateDayPick(
               day: pick.day,
               workoutName: workoutNames[pick.workoutId]!,
+              movedFrom: pick.movedFrom,
             ),
       ],
       nextAdjustments: [
@@ -3059,6 +3485,7 @@ class GymRepository {
               day: pick.day,
               workoutId: Value(workoutId),
               isRest: Value(pick.isRest),
+              movedFrom: Value(pick.movedFrom),
             ),
           );
     }
@@ -5041,14 +5468,18 @@ class GymRepository {
     return assigned;
   }
 
-  Future<TodayView> _resolveToday(RoutineDetails routine, DateTime day) async {
+  Future<TodayView> _resolveToday(
+    RoutineDetails routine,
+    DateTime day, {
+    bool picks = true,
+  }) async {
     if (!routine.isDynamic) {
       final logged = await _loggedToday(routine, day);
       if (logged != null) {
         return logged;
       }
     }
-    final swapped = await _swappedDay(routine, day);
+    final swapped = picks ? await _swappedDay(routine, day) : null;
     if (swapped != null) {
       return swapped;
     }
@@ -5208,6 +5639,174 @@ class GymRepository {
   }
 
   Future<int> _suggestedWorkoutId(RoutineDetails routine, DateTime day) async {
+    final queue = await _queueBefore(routine, formatIsoDate(day));
+    if (queue.isNotEmpty) {
+      return queue.first;
+    }
+    return _rotationAfterLast(routine, day);
+  }
+
+  /// What is left of the order set with [setUpcomingOrder] before [dayIso]:
+  /// each session logged since then takes its workout off the list.
+  Future<List<int>> _queueBefore(RoutineDetails routine, String dayIso) async {
+    final rows =
+        await (_db.select(_db.upcomingWorkouts)
+              ..where((row) => row.routineId.equals(routine.id))
+              ..orderBy([(row) => OrderingTerm.asc(row.position)]))
+            .get();
+    if (rows.isEmpty) {
+      return const [];
+    }
+    final known = {for (final workout in routine.workouts) workout.id};
+    final remaining = [
+      for (final row in rows)
+        if (known.contains(row.workoutId)) row.workoutId,
+    ];
+    final sessions =
+        await (_db.select(_db.sessions)
+              ..where(
+                (row) =>
+                    row.routineId.equals(routine.id) &
+                    row.loggedOn.isBiggerOrEqualValue(rows.first.since) &
+                    row.loggedOn.isSmallerThanValue(dayIso),
+              )
+              ..orderBy([
+                (row) => OrderingTerm.asc(row.loggedOn),
+                (row) => OrderingTerm.asc(row.id),
+              ]))
+            .get();
+    for (final session in sessions) {
+      remaining.remove(session.workoutId);
+    }
+    return remaining;
+  }
+
+  /// The first day the upcoming list of a dynamic routine starts on: today,
+  /// or tomorrow once today is logged.
+  Future<DateTime> _upcomingStart(int routineId, DateTime now) async {
+    final today = dateOnly(now);
+    return await _isLogged(routineId, formatIsoDate(today))
+        ? addCalendarDays(today, 1)
+        : today;
+  }
+
+  /// The next workouts of a dynamic routine, in the order they come up: the
+  /// order the lifter set, then the rotation. [count] defaults to one lap.
+  Future<List<WorkoutSummary>> upcomingWorkouts(
+    int routineId,
+    DateTime now, {
+    int? count,
+  }) async {
+    final routine = await routineDetails(routineId);
+    final workouts = routine.workouts;
+    if (workouts.isEmpty) {
+      return const [];
+    }
+    final start = await _upcomingStart(routineId, now);
+    final ids = [...await _queueBefore(routine, formatIsoDate(start))];
+    if (ids.isEmpty) {
+      ids.add(await _rotationAfterLast(routine, start));
+    }
+    final total = count ?? workouts.length;
+    while (ids.length < total) {
+      final at = workouts.indexWhere((workout) => workout.id == ids.last);
+      ids.add(workouts[(at + 1) % workouts.length].id);
+    }
+    final byId = {for (final workout in workouts) workout.id: workout};
+    return [for (final id in ids.take(total)) byId[id]!];
+  }
+
+  /// Sets the order of the next workouts of a dynamic routine. Returns the
+  /// order it replaced, for [restoreUpcoming].
+  Future<List<UpcomingWorkoutRow>> setUpcomingOrder(
+    int routineId,
+    DateTime now,
+    List<int> workoutIds,
+  ) async {
+    final routine = await routineDetails(routineId);
+    if (!routine.isDynamic) {
+      throw ArgumentError('Only dynamic routines have a rotation.');
+    }
+    final known = {for (final workout in routine.workouts) workout.id};
+    if (workoutIds.any((id) => !known.contains(id))) {
+      throw ArgumentError('That workout is not in this routine.');
+    }
+    final since = formatIsoDate(await _upcomingStart(routineId, now));
+    return _db.transaction(() async {
+      final before = await (_db.select(
+        _db.upcomingWorkouts,
+      )..where((row) => row.routineId.equals(routineId))).get();
+      await (_db.delete(
+        _db.upcomingWorkouts,
+      )..where((row) => row.routineId.equals(routineId))).go();
+      for (var index = 0; index < workoutIds.length; index++) {
+        await _db
+            .into(_db.upcomingWorkouts)
+            .insert(
+              UpcomingWorkoutsCompanion.insert(
+                routineId: routineId,
+                position: index,
+                workoutId: workoutIds[index],
+                since: since,
+              ),
+            );
+      }
+      return before;
+    });
+  }
+
+  /// Skips the next workout of a dynamic routine: the rotation moves on to
+  /// the one after it.
+  Future<List<UpcomingWorkoutRow>> skipNextWorkout(
+    int routineId,
+    DateTime now,
+  ) async {
+    final upcoming = await upcomingWorkouts(routineId, now);
+    if (upcoming.length < 2) {
+      throw ArgumentError('There is no other workout to do.');
+    }
+    return setUpcomingOrder(routineId, now, [
+      for (final workout in upcoming.skip(1)) workout.id,
+    ]);
+  }
+
+  /// Drops the order set by hand: the rotation goes on from the last
+  /// logged workout.
+  Future<List<UpcomingWorkoutRow>> resetRotation(int routineId) {
+    return _db.transaction(() async {
+      final before = await (_db.select(
+        _db.upcomingWorkouts,
+      )..where((row) => row.routineId.equals(routineId))).get();
+      await (_db.delete(
+        _db.upcomingWorkouts,
+      )..where((row) => row.routineId.equals(routineId))).go();
+      return before;
+    });
+  }
+
+  /// Puts back an order returned by the methods above.
+  Future<void> restoreUpcoming(int routineId, List<UpcomingWorkoutRow> rows) {
+    return _db.transaction(() async {
+      await (_db.delete(
+        _db.upcomingWorkouts,
+      )..where((row) => row.routineId.equals(routineId))).go();
+      for (final row in rows) {
+        await _db.into(_db.upcomingWorkouts).insert(row);
+      }
+    });
+  }
+
+  /// Whether the next workouts follow an order set by hand.
+  Future<bool> hasUpcomingOrder(int routineId) async {
+    final row =
+        await (_db.select(_db.upcomingWorkouts)
+              ..where((row) => row.routineId.equals(routineId))
+              ..limit(1))
+            .getSingleOrNull();
+    return row != null;
+  }
+
+  Future<int> _rotationAfterLast(RoutineDetails routine, DateTime day) async {
     final rows = await _db
         .customSelect(
           '''

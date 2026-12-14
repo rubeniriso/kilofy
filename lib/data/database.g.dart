@@ -7192,8 +7192,25 @@ class $DayPicksTable extends DayPicks with TableInfo<$DayPicksTable, DayPick> {
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _movedFromMeta = const VerificationMeta(
+    'movedFrom',
+  );
   @override
-  List<GeneratedColumn> get $columns => [routineId, day, workoutId, isRest];
+  late final GeneratedColumn<String> movedFrom = GeneratedColumn<String>(
+    'moved_from',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    routineId,
+    day,
+    workoutId,
+    isRest,
+    movedFrom,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -7234,6 +7251,12 @@ class $DayPicksTable extends DayPicks with TableInfo<$DayPicksTable, DayPick> {
         isRest.isAcceptableOrUnknown(data['is_rest']!, _isRestMeta),
       );
     }
+    if (data.containsKey('moved_from')) {
+      context.handle(
+        _movedFromMeta,
+        movedFrom.isAcceptableOrUnknown(data['moved_from']!, _movedFromMeta),
+      );
+    }
     return context;
   }
 
@@ -7259,6 +7282,10 @@ class $DayPicksTable extends DayPicks with TableInfo<$DayPicksTable, DayPick> {
         DriftSqlType.bool,
         data['${effectivePrefix}is_rest'],
       )!,
+      movedFrom: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}moved_from'],
+      ),
     );
   }
 
@@ -7276,11 +7303,17 @@ class DayPick extends DataClass implements Insertable<DayPick> {
   /// [isRest] turns the day into rest.
   final int? workoutId;
   final bool isRest;
+
+  /// The date (YYYY-MM-DD) whose workout was moved here, for "From
+  /// Thursday" labels. Null for a plain swap. The origin day keeps a rest
+  /// row.
+  final String? movedFrom;
   const DayPick({
     required this.routineId,
     required this.day,
     this.workoutId,
     required this.isRest,
+    this.movedFrom,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -7291,6 +7324,9 @@ class DayPick extends DataClass implements Insertable<DayPick> {
       map['workout_id'] = Variable<int>(workoutId);
     }
     map['is_rest'] = Variable<bool>(isRest);
+    if (!nullToAbsent || movedFrom != null) {
+      map['moved_from'] = Variable<String>(movedFrom);
+    }
     return map;
   }
 
@@ -7302,6 +7338,9 @@ class DayPick extends DataClass implements Insertable<DayPick> {
           ? const Value.absent()
           : Value(workoutId),
       isRest: Value(isRest),
+      movedFrom: movedFrom == null && nullToAbsent
+          ? const Value.absent()
+          : Value(movedFrom),
     );
   }
 
@@ -7315,6 +7354,7 @@ class DayPick extends DataClass implements Insertable<DayPick> {
       day: serializer.fromJson<String>(json['day']),
       workoutId: serializer.fromJson<int?>(json['workoutId']),
       isRest: serializer.fromJson<bool>(json['isRest']),
+      movedFrom: serializer.fromJson<String?>(json['movedFrom']),
     );
   }
   @override
@@ -7325,6 +7365,7 @@ class DayPick extends DataClass implements Insertable<DayPick> {
       'day': serializer.toJson<String>(day),
       'workoutId': serializer.toJson<int?>(workoutId),
       'isRest': serializer.toJson<bool>(isRest),
+      'movedFrom': serializer.toJson<String?>(movedFrom),
     };
   }
 
@@ -7333,11 +7374,13 @@ class DayPick extends DataClass implements Insertable<DayPick> {
     String? day,
     Value<int?> workoutId = const Value.absent(),
     bool? isRest,
+    Value<String?> movedFrom = const Value.absent(),
   }) => DayPick(
     routineId: routineId ?? this.routineId,
     day: day ?? this.day,
     workoutId: workoutId.present ? workoutId.value : this.workoutId,
     isRest: isRest ?? this.isRest,
+    movedFrom: movedFrom.present ? movedFrom.value : this.movedFrom,
   );
   DayPick copyWithCompanion(DayPicksCompanion data) {
     return DayPick(
@@ -7345,6 +7388,7 @@ class DayPick extends DataClass implements Insertable<DayPick> {
       day: data.day.present ? data.day.value : this.day,
       workoutId: data.workoutId.present ? data.workoutId.value : this.workoutId,
       isRest: data.isRest.present ? data.isRest.value : this.isRest,
+      movedFrom: data.movedFrom.present ? data.movedFrom.value : this.movedFrom,
     );
   }
 
@@ -7354,13 +7398,14 @@ class DayPick extends DataClass implements Insertable<DayPick> {
           ..write('routineId: $routineId, ')
           ..write('day: $day, ')
           ..write('workoutId: $workoutId, ')
-          ..write('isRest: $isRest')
+          ..write('isRest: $isRest, ')
+          ..write('movedFrom: $movedFrom')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(routineId, day, workoutId, isRest);
+  int get hashCode => Object.hash(routineId, day, workoutId, isRest, movedFrom);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -7368,7 +7413,8 @@ class DayPick extends DataClass implements Insertable<DayPick> {
           other.routineId == this.routineId &&
           other.day == this.day &&
           other.workoutId == this.workoutId &&
-          other.isRest == this.isRest);
+          other.isRest == this.isRest &&
+          other.movedFrom == this.movedFrom);
 }
 
 class DayPicksCompanion extends UpdateCompanion<DayPick> {
@@ -7376,12 +7422,14 @@ class DayPicksCompanion extends UpdateCompanion<DayPick> {
   final Value<String> day;
   final Value<int?> workoutId;
   final Value<bool> isRest;
+  final Value<String?> movedFrom;
   final Value<int> rowid;
   const DayPicksCompanion({
     this.routineId = const Value.absent(),
     this.day = const Value.absent(),
     this.workoutId = const Value.absent(),
     this.isRest = const Value.absent(),
+    this.movedFrom = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   DayPicksCompanion.insert({
@@ -7389,6 +7437,7 @@ class DayPicksCompanion extends UpdateCompanion<DayPick> {
     required String day,
     this.workoutId = const Value.absent(),
     this.isRest = const Value.absent(),
+    this.movedFrom = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : routineId = Value(routineId),
        day = Value(day);
@@ -7397,6 +7446,7 @@ class DayPicksCompanion extends UpdateCompanion<DayPick> {
     Expression<String>? day,
     Expression<int>? workoutId,
     Expression<bool>? isRest,
+    Expression<String>? movedFrom,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -7404,6 +7454,7 @@ class DayPicksCompanion extends UpdateCompanion<DayPick> {
       if (day != null) 'day': day,
       if (workoutId != null) 'workout_id': workoutId,
       if (isRest != null) 'is_rest': isRest,
+      if (movedFrom != null) 'moved_from': movedFrom,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -7413,6 +7464,7 @@ class DayPicksCompanion extends UpdateCompanion<DayPick> {
     Value<String>? day,
     Value<int?>? workoutId,
     Value<bool>? isRest,
+    Value<String?>? movedFrom,
     Value<int>? rowid,
   }) {
     return DayPicksCompanion(
@@ -7420,6 +7472,7 @@ class DayPicksCompanion extends UpdateCompanion<DayPick> {
       day: day ?? this.day,
       workoutId: workoutId ?? this.workoutId,
       isRest: isRest ?? this.isRest,
+      movedFrom: movedFrom ?? this.movedFrom,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -7439,6 +7492,9 @@ class DayPicksCompanion extends UpdateCompanion<DayPick> {
     if (isRest.present) {
       map['is_rest'] = Variable<bool>(isRest.value);
     }
+    if (movedFrom.present) {
+      map['moved_from'] = Variable<String>(movedFrom.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -7452,6 +7508,7 @@ class DayPicksCompanion extends UpdateCompanion<DayPick> {
           ..write('day: $day, ')
           ..write('workoutId: $workoutId, ')
           ..write('isRest: $isRest, ')
+          ..write('movedFrom: $movedFrom, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -10608,6 +10665,328 @@ class ExerciseEquipmentCompanion extends UpdateCompanion<ExerciseEquipmentRow> {
   }
 }
 
+class $UpcomingWorkoutsTable extends UpcomingWorkouts
+    with TableInfo<$UpcomingWorkoutsTable, UpcomingWorkoutRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $UpcomingWorkoutsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _routineIdMeta = const VerificationMeta(
+    'routineId',
+  );
+  @override
+  late final GeneratedColumn<int> routineId = GeneratedColumn<int>(
+    'routine_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES routines (id)',
+    ),
+  );
+  static const VerificationMeta _positionMeta = const VerificationMeta(
+    'position',
+  );
+  @override
+  late final GeneratedColumn<int> position = GeneratedColumn<int>(
+    'position',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _workoutIdMeta = const VerificationMeta(
+    'workoutId',
+  );
+  @override
+  late final GeneratedColumn<int> workoutId = GeneratedColumn<int>(
+    'workout_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES workouts (id)',
+    ),
+  );
+  static const VerificationMeta _sinceMeta = const VerificationMeta('since');
+  @override
+  late final GeneratedColumn<String> since = GeneratedColumn<String>(
+    'since',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [routineId, position, workoutId, since];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'upcoming_workouts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<UpcomingWorkoutRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('routine_id')) {
+      context.handle(
+        _routineIdMeta,
+        routineId.isAcceptableOrUnknown(data['routine_id']!, _routineIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_routineIdMeta);
+    }
+    if (data.containsKey('position')) {
+      context.handle(
+        _positionMeta,
+        position.isAcceptableOrUnknown(data['position']!, _positionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_positionMeta);
+    }
+    if (data.containsKey('workout_id')) {
+      context.handle(
+        _workoutIdMeta,
+        workoutId.isAcceptableOrUnknown(data['workout_id']!, _workoutIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_workoutIdMeta);
+    }
+    if (data.containsKey('since')) {
+      context.handle(
+        _sinceMeta,
+        since.isAcceptableOrUnknown(data['since']!, _sinceMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sinceMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {routineId, position};
+  @override
+  UpcomingWorkoutRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return UpcomingWorkoutRow(
+      routineId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}routine_id'],
+      )!,
+      position: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}position'],
+      )!,
+      workoutId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}workout_id'],
+      )!,
+      since: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}since'],
+      )!,
+    );
+  }
+
+  @override
+  $UpcomingWorkoutsTable createAlias(String alias) {
+    return $UpcomingWorkoutsTable(attachedDatabase, alias);
+  }
+}
+
+class UpcomingWorkoutRow extends DataClass
+    implements Insertable<UpcomingWorkoutRow> {
+  final int routineId;
+  final int position;
+  final int workoutId;
+
+  /// YYYY-MM-DD the order was set.
+  final String since;
+  const UpcomingWorkoutRow({
+    required this.routineId,
+    required this.position,
+    required this.workoutId,
+    required this.since,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['routine_id'] = Variable<int>(routineId);
+    map['position'] = Variable<int>(position);
+    map['workout_id'] = Variable<int>(workoutId);
+    map['since'] = Variable<String>(since);
+    return map;
+  }
+
+  UpcomingWorkoutsCompanion toCompanion(bool nullToAbsent) {
+    return UpcomingWorkoutsCompanion(
+      routineId: Value(routineId),
+      position: Value(position),
+      workoutId: Value(workoutId),
+      since: Value(since),
+    );
+  }
+
+  factory UpcomingWorkoutRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return UpcomingWorkoutRow(
+      routineId: serializer.fromJson<int>(json['routineId']),
+      position: serializer.fromJson<int>(json['position']),
+      workoutId: serializer.fromJson<int>(json['workoutId']),
+      since: serializer.fromJson<String>(json['since']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'routineId': serializer.toJson<int>(routineId),
+      'position': serializer.toJson<int>(position),
+      'workoutId': serializer.toJson<int>(workoutId),
+      'since': serializer.toJson<String>(since),
+    };
+  }
+
+  UpcomingWorkoutRow copyWith({
+    int? routineId,
+    int? position,
+    int? workoutId,
+    String? since,
+  }) => UpcomingWorkoutRow(
+    routineId: routineId ?? this.routineId,
+    position: position ?? this.position,
+    workoutId: workoutId ?? this.workoutId,
+    since: since ?? this.since,
+  );
+  UpcomingWorkoutRow copyWithCompanion(UpcomingWorkoutsCompanion data) {
+    return UpcomingWorkoutRow(
+      routineId: data.routineId.present ? data.routineId.value : this.routineId,
+      position: data.position.present ? data.position.value : this.position,
+      workoutId: data.workoutId.present ? data.workoutId.value : this.workoutId,
+      since: data.since.present ? data.since.value : this.since,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('UpcomingWorkoutRow(')
+          ..write('routineId: $routineId, ')
+          ..write('position: $position, ')
+          ..write('workoutId: $workoutId, ')
+          ..write('since: $since')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(routineId, position, workoutId, since);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is UpcomingWorkoutRow &&
+          other.routineId == this.routineId &&
+          other.position == this.position &&
+          other.workoutId == this.workoutId &&
+          other.since == this.since);
+}
+
+class UpcomingWorkoutsCompanion extends UpdateCompanion<UpcomingWorkoutRow> {
+  final Value<int> routineId;
+  final Value<int> position;
+  final Value<int> workoutId;
+  final Value<String> since;
+  final Value<int> rowid;
+  const UpcomingWorkoutsCompanion({
+    this.routineId = const Value.absent(),
+    this.position = const Value.absent(),
+    this.workoutId = const Value.absent(),
+    this.since = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  UpcomingWorkoutsCompanion.insert({
+    required int routineId,
+    required int position,
+    required int workoutId,
+    required String since,
+    this.rowid = const Value.absent(),
+  }) : routineId = Value(routineId),
+       position = Value(position),
+       workoutId = Value(workoutId),
+       since = Value(since);
+  static Insertable<UpcomingWorkoutRow> custom({
+    Expression<int>? routineId,
+    Expression<int>? position,
+    Expression<int>? workoutId,
+    Expression<String>? since,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (routineId != null) 'routine_id': routineId,
+      if (position != null) 'position': position,
+      if (workoutId != null) 'workout_id': workoutId,
+      if (since != null) 'since': since,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  UpcomingWorkoutsCompanion copyWith({
+    Value<int>? routineId,
+    Value<int>? position,
+    Value<int>? workoutId,
+    Value<String>? since,
+    Value<int>? rowid,
+  }) {
+    return UpcomingWorkoutsCompanion(
+      routineId: routineId ?? this.routineId,
+      position: position ?? this.position,
+      workoutId: workoutId ?? this.workoutId,
+      since: since ?? this.since,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (routineId.present) {
+      map['routine_id'] = Variable<int>(routineId.value);
+    }
+    if (position.present) {
+      map['position'] = Variable<int>(position.value);
+    }
+    if (workoutId.present) {
+      map['workout_id'] = Variable<int>(workoutId.value);
+    }
+    if (since.present) {
+      map['since'] = Variable<String>(since.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('UpcomingWorkoutsCompanion(')
+          ..write('routineId: $routineId, ')
+          ..write('position: $position, ')
+          ..write('workoutId: $workoutId, ')
+          ..write('since: $since, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -10647,6 +11026,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $EquipmentItemsTable equipmentItems = $EquipmentItemsTable(this);
   late final $ExerciseEquipmentTable exerciseEquipment =
       $ExerciseEquipmentTable(this);
+  late final $UpcomingWorkoutsTable upcomingWorkouts = $UpcomingWorkoutsTable(
+    this,
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -10674,6 +11056,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     dayHistory,
     equipmentItems,
     exerciseEquipment,
+    upcomingWorkouts,
   ];
 }
 
@@ -10918,6 +11301,26 @@ final class $$RoutinesTableReferences
     ).filter((f) => f.routineId.id.sqlEquals($_itemColumn<int>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_sessionNotesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$UpcomingWorkoutsTable, List<UpcomingWorkoutRow>>
+  _upcomingWorkoutsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.upcomingWorkouts,
+    aliasName: 'routines__id__upcoming_workouts__routine_id',
+  );
+
+  $$UpcomingWorkoutsTableProcessedTableManager get upcomingWorkoutsRefs {
+    final manager = $$UpcomingWorkoutsTableTableManager(
+      $_db,
+      $_db.upcomingWorkouts,
+    ).filter((f) => f.routineId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _upcomingWorkoutsRefsTable($_db),
+    );
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -11284,6 +11687,31 @@ class $$RoutinesTableFilterComposer
           }) => $$SessionNotesTableFilterComposer(
             $db: $db,
             $table: $db.sessionNotes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> upcomingWorkoutsRefs(
+    Expression<bool> Function($$UpcomingWorkoutsTableFilterComposer f) f,
+  ) {
+    final $$UpcomingWorkoutsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.upcomingWorkouts,
+      getReferencedColumn: (t) => t.routineId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$UpcomingWorkoutsTableFilterComposer(
+            $db: $db,
+            $table: $db.upcomingWorkouts,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -11769,6 +12197,31 @@ class $$RoutinesTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> upcomingWorkoutsRefs<T extends Object>(
+    Expression<T> Function($$UpcomingWorkoutsTableAnnotationComposer a) f,
+  ) {
+    final $$UpcomingWorkoutsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.upcomingWorkouts,
+      getReferencedColumn: (t) => t.routineId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$UpcomingWorkoutsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.upcomingWorkouts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$RoutinesTableTableManager
@@ -11795,6 +12248,7 @@ class $$RoutinesTableTableManager
             bool scheduleAdjustmentsRefs,
             bool nextAdjustmentsRefs,
             bool sessionNotesRefs,
+            bool upcomingWorkoutsRefs,
           })
         > {
   $$RoutinesTableTableManager(_$AppDatabase db, $RoutinesTable table)
@@ -11924,6 +12378,7 @@ class $$RoutinesTableTableManager
                 scheduleAdjustmentsRefs = false,
                 nextAdjustmentsRefs = false,
                 sessionNotesRefs = false,
+                upcomingWorkoutsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -11938,6 +12393,7 @@ class $$RoutinesTableTableManager
                     if (scheduleAdjustmentsRefs) db.scheduleAdjustments,
                     if (nextAdjustmentsRefs) db.nextAdjustments,
                     if (sessionNotesRefs) db.sessionNotes,
+                    if (upcomingWorkoutsRefs) db.upcomingWorkouts,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -12142,6 +12598,26 @@ class $$RoutinesTableTableManager
                           referencedColumn: 'routine_id',
                           typedResults: items,
                         ),
+                      if (upcomingWorkoutsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Routine,
+                          $RoutinesTable,
+                          UpcomingWorkoutRow,
+                          $UpcomingWorkoutsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$RoutinesTableReferences
+                              ._upcomingWorkoutsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$RoutinesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).upcomingWorkoutsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'routine_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -12173,6 +12649,7 @@ typedef $$RoutinesTableProcessedTableManager =
         bool scheduleAdjustmentsRefs,
         bool nextAdjustmentsRefs,
         bool sessionNotesRefs,
+        bool upcomingWorkoutsRefs,
       })
     >;
 typedef $$AppSettingsTableCreateCompanionBuilder =
@@ -12810,6 +13287,26 @@ final class $$WorkoutsTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$UpcomingWorkoutsTable, List<UpcomingWorkoutRow>>
+  _upcomingWorkoutsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.upcomingWorkouts,
+    aliasName: 'workouts__id__upcoming_workouts__workout_id',
+  );
+
+  $$UpcomingWorkoutsTableProcessedTableManager get upcomingWorkoutsRefs {
+    final manager = $$UpcomingWorkoutsTableTableManager(
+      $_db,
+      $_db.upcomingWorkouts,
+    ).filter((f) => f.workoutId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _upcomingWorkoutsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$WorkoutsTableFilterComposer
@@ -13010,6 +13507,31 @@ class $$WorkoutsTableFilterComposer
           }) => $$NextAdjustmentsTableFilterComposer(
             $db: $db,
             $table: $db.nextAdjustments,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> upcomingWorkoutsRefs(
+    Expression<bool> Function($$UpcomingWorkoutsTableFilterComposer f) f,
+  ) {
+    final $$UpcomingWorkoutsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.upcomingWorkouts,
+      getReferencedColumn: (t) => t.workoutId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$UpcomingWorkoutsTableFilterComposer(
+            $db: $db,
+            $table: $db.upcomingWorkouts,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -13278,6 +13800,31 @@ class $$WorkoutsTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> upcomingWorkoutsRefs<T extends Object>(
+    Expression<T> Function($$UpcomingWorkoutsTableAnnotationComposer a) f,
+  ) {
+    final $$UpcomingWorkoutsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.upcomingWorkouts,
+      getReferencedColumn: (t) => t.workoutId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$UpcomingWorkoutsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.upcomingWorkouts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$WorkoutsTableTableManager
@@ -13301,6 +13848,7 @@ class $$WorkoutsTableTableManager
             bool sessionsRefs,
             bool dayPicksRefs,
             bool nextAdjustmentsRefs,
+            bool upcomingWorkoutsRefs,
           })
         > {
   $$WorkoutsTableTableManager(_$AppDatabase db, $WorkoutsTable table)
@@ -13363,6 +13911,7 @@ class $$WorkoutsTableTableManager
                 sessionsRefs = false,
                 dayPicksRefs = false,
                 nextAdjustmentsRefs = false,
+                upcomingWorkoutsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -13373,6 +13922,7 @@ class $$WorkoutsTableTableManager
                     if (sessionsRefs) db.sessions,
                     if (dayPicksRefs) db.dayPicks,
                     if (nextAdjustmentsRefs) db.nextAdjustments,
+                    if (upcomingWorkoutsRefs) db.upcomingWorkouts,
                   ],
                   addJoins:
                       <
@@ -13526,6 +14076,26 @@ class $$WorkoutsTableTableManager
                           referencedColumn: 'workout_id',
                           typedResults: items,
                         ),
+                      if (upcomingWorkoutsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Workout,
+                          $WorkoutsTable,
+                          UpcomingWorkoutRow,
+                          $UpcomingWorkoutsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$WorkoutsTableReferences
+                              ._upcomingWorkoutsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$WorkoutsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).upcomingWorkoutsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'workout_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -13554,6 +14124,7 @@ typedef $$WorkoutsTableProcessedTableManager =
         bool sessionsRefs,
         bool dayPicksRefs,
         bool nextAdjustmentsRefs,
+        bool upcomingWorkoutsRefs,
       })
     >;
 typedef $$WorkoutExercisesTableCreateCompanionBuilder =
@@ -17835,6 +18406,7 @@ typedef $$DayPicksTableCreateCompanionBuilder = DayPicksCompanion Function({
   required String day,
   Value<int?> workoutId,
   Value<bool> isRest,
+  Value<String?> movedFrom,
   Value<int> rowid,
 });
 typedef $$DayPicksTableUpdateCompanionBuilder = DayPicksCompanion Function({
@@ -17842,6 +18414,7 @@ typedef $$DayPicksTableUpdateCompanionBuilder = DayPicksCompanion Function({
   Value<String> day,
   Value<int?> workoutId,
   Value<bool> isRest,
+  Value<String?> movedFrom,
   Value<int> rowid,
 });
 
@@ -17900,6 +18473,11 @@ class $$DayPicksTableFilterComposer
 
   ColumnFilters<bool> get isRest => $composableBuilder(
     column: $table.isRest,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get movedFrom => $composableBuilder(
+    column: $table.movedFrom,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -17969,6 +18547,11 @@ class $$DayPicksTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get movedFrom => $composableBuilder(
+    column: $table.movedFrom,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$RoutinesTableOrderingComposer get routineId {
     final $$RoutinesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -18030,6 +18613,9 @@ class $$DayPicksTableAnnotationComposer
 
   GeneratedColumn<bool> get isRest =>
       $composableBuilder(column: $table.isRest, builder: (column) => column);
+
+  GeneratedColumn<String> get movedFrom =>
+      $composableBuilder(column: $table.movedFrom, builder: (column) => column);
 
   $$RoutinesTableAnnotationComposer get routineId {
     final $$RoutinesTableAnnotationComposer composer = $composerBuilder(
@@ -18110,12 +18696,14 @@ class $$DayPicksTableTableManager
                 Value<String> day = const Value.absent(),
                 Value<int?> workoutId = const Value.absent(),
                 Value<bool> isRest = const Value.absent(),
+                Value<String?> movedFrom = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => DayPicksCompanion(
                 routineId: routineId,
                 day: day,
                 workoutId: workoutId,
                 isRest: isRest,
+                movedFrom: movedFrom,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -18124,12 +18712,14 @@ class $$DayPicksTableTableManager
                 required String day,
                 Value<int?> workoutId = const Value.absent(),
                 Value<bool> isRest = const Value.absent(),
+                Value<String?> movedFrom = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => DayPicksCompanion.insert(
                 routineId: routineId,
                 day: day,
                 workoutId: workoutId,
                 isRest: isRest,
+                movedFrom: movedFrom,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -20626,6 +21216,399 @@ typedef $$ExerciseEquipmentTableProcessedTableManager =
       ExerciseEquipmentRow,
       PrefetchHooks Function({bool equipmentId})
     >;
+typedef $$UpcomingWorkoutsTableCreateCompanionBuilder =
+    UpcomingWorkoutsCompanion Function({
+      required int routineId,
+      required int position,
+      required int workoutId,
+      required String since,
+      Value<int> rowid,
+    });
+typedef $$UpcomingWorkoutsTableUpdateCompanionBuilder =
+    UpcomingWorkoutsCompanion Function({
+      Value<int> routineId,
+      Value<int> position,
+      Value<int> workoutId,
+      Value<String> since,
+      Value<int> rowid,
+    });
+
+final class $$UpcomingWorkoutsTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $UpcomingWorkoutsTable,
+          UpcomingWorkoutRow
+        > {
+  $$UpcomingWorkoutsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $RoutinesTable _routineIdTable(_$AppDatabase db) =>
+      db.routines.createAlias('upcoming_workouts__routine_id__routines__id');
+
+  $$RoutinesTableProcessedTableManager get routineId {
+    final $_column = $_itemColumn<int>('routine_id')!;
+
+    final manager = $$RoutinesTableTableManager(
+      $_db,
+      $_db.routines,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_routineIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $WorkoutsTable _workoutIdTable(_$AppDatabase db) =>
+      db.workouts.createAlias('upcoming_workouts__workout_id__workouts__id');
+
+  $$WorkoutsTableProcessedTableManager get workoutId {
+    final $_column = $_itemColumn<int>('workout_id')!;
+
+    final manager = $$WorkoutsTableTableManager(
+      $_db,
+      $_db.workouts,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_workoutIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$UpcomingWorkoutsTableFilterComposer
+    extends Composer<_$AppDatabase, $UpcomingWorkoutsTable> {
+  $$UpcomingWorkoutsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get since => $composableBuilder(
+    column: $table.since,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$RoutinesTableFilterComposer get routineId {
+    final $$RoutinesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.routineId,
+      referencedTable: $db.routines,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RoutinesTableFilterComposer(
+            $db: $db,
+            $table: $db.routines,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$WorkoutsTableFilterComposer get workoutId {
+    final $$WorkoutsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.workoutId,
+      referencedTable: $db.workouts,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WorkoutsTableFilterComposer(
+            $db: $db,
+            $table: $db.workouts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$UpcomingWorkoutsTableOrderingComposer
+    extends Composer<_$AppDatabase, $UpcomingWorkoutsTable> {
+  $$UpcomingWorkoutsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get since => $composableBuilder(
+    column: $table.since,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$RoutinesTableOrderingComposer get routineId {
+    final $$RoutinesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.routineId,
+      referencedTable: $db.routines,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RoutinesTableOrderingComposer(
+            $db: $db,
+            $table: $db.routines,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$WorkoutsTableOrderingComposer get workoutId {
+    final $$WorkoutsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.workoutId,
+      referencedTable: $db.workouts,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WorkoutsTableOrderingComposer(
+            $db: $db,
+            $table: $db.workouts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$UpcomingWorkoutsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $UpcomingWorkoutsTable> {
+  $$UpcomingWorkoutsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get position =>
+      $composableBuilder(column: $table.position, builder: (column) => column);
+
+  GeneratedColumn<String> get since =>
+      $composableBuilder(column: $table.since, builder: (column) => column);
+
+  $$RoutinesTableAnnotationComposer get routineId {
+    final $$RoutinesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.routineId,
+      referencedTable: $db.routines,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RoutinesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.routines,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$WorkoutsTableAnnotationComposer get workoutId {
+    final $$WorkoutsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.workoutId,
+      referencedTable: $db.workouts,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WorkoutsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.workouts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$UpcomingWorkoutsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $UpcomingWorkoutsTable,
+          UpcomingWorkoutRow,
+          $$UpcomingWorkoutsTableFilterComposer,
+          $$UpcomingWorkoutsTableOrderingComposer,
+          $$UpcomingWorkoutsTableAnnotationComposer,
+          $$UpcomingWorkoutsTableCreateCompanionBuilder,
+          $$UpcomingWorkoutsTableUpdateCompanionBuilder,
+          (UpcomingWorkoutRow, $$UpcomingWorkoutsTableReferences),
+          UpcomingWorkoutRow,
+          PrefetchHooks Function({bool routineId, bool workoutId})
+        > {
+  $$UpcomingWorkoutsTableTableManager(
+    _$AppDatabase db,
+    $UpcomingWorkoutsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$UpcomingWorkoutsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$UpcomingWorkoutsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$UpcomingWorkoutsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> routineId = const Value.absent(),
+                Value<int> position = const Value.absent(),
+                Value<int> workoutId = const Value.absent(),
+                Value<String> since = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => UpcomingWorkoutsCompanion(
+                routineId: routineId,
+                position: position,
+                workoutId: workoutId,
+                since: since,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required int routineId,
+                required int position,
+                required int workoutId,
+                required String since,
+                Value<int> rowid = const Value.absent(),
+              }) => UpcomingWorkoutsCompanion.insert(
+                routineId: routineId,
+                position: position,
+                workoutId: workoutId,
+                since: since,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$UpcomingWorkoutsTable, UpcomingWorkoutRow>(
+                    table,
+                  ),
+                  $$UpcomingWorkoutsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({routineId = false, workoutId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (routineId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.routineId,
+                        referencedTable: $$UpcomingWorkoutsTableReferences
+                            ._routineIdTable(db),
+                        referencedColumn: $$UpcomingWorkoutsTableReferences
+                            ._routineIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+                    if (workoutId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.workoutId,
+                        referencedTable: $$UpcomingWorkoutsTableReferences
+                            ._workoutIdTable(db),
+                        referencedColumn: $$UpcomingWorkoutsTableReferences
+                            ._workoutIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$UpcomingWorkoutsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $UpcomingWorkoutsTable,
+      UpcomingWorkoutRow,
+      $$UpcomingWorkoutsTableFilterComposer,
+      $$UpcomingWorkoutsTableOrderingComposer,
+      $$UpcomingWorkoutsTableAnnotationComposer,
+      $$UpcomingWorkoutsTableCreateCompanionBuilder,
+      $$UpcomingWorkoutsTableUpdateCompanionBuilder,
+      (UpcomingWorkoutRow, $$UpcomingWorkoutsTableReferences),
+      UpcomingWorkoutRow,
+      PrefetchHooks Function({bool routineId, bool workoutId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -20674,4 +21657,6 @@ class $AppDatabaseManager {
       $$EquipmentItemsTableTableManager(_db, _db.equipmentItems);
   $$ExerciseEquipmentTableTableManager get exerciseEquipment =>
       $$ExerciseEquipmentTableTableManager(_db, _db.exerciseEquipment);
+  $$UpcomingWorkoutsTableTableManager get upcomingWorkouts =>
+      $$UpcomingWorkoutsTableTableManager(_db, _db.upcomingWorkouts);
 }

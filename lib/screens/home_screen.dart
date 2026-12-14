@@ -14,6 +14,7 @@ import 'package:gym_app/widgets/database_view.dart';
 import 'package:gym_app/widgets/prescription_lines.dart';
 import 'package:gym_app/widgets/session_actions.dart';
 import 'package:gym_app/widgets/skip_today.dart';
+import 'package:gym_app/widgets/upcoming_workouts.dart';
 import 'package:gym_app/widgets/ui.dart';
 import 'package:gym_app/widgets/workout_pick.dart';
 
@@ -74,6 +75,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       routineId: data.routineId!,
                       day: data.day,
                       missed: data.missed,
+                      weekly: data.kind == RoutineKind.staticWeek,
                     ),
                   ],
                   if (data.routineId != null) ...[
@@ -161,6 +163,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             routineId: data.routineId!,
             day: data.day,
             next: data.nextWorkout!,
+            weekly: data.kind == RoutineKind.staticWeek,
           ),
         ],
       ],
@@ -201,6 +204,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               routineId: data.routineId!,
               day: data.day,
               next: data.nextWorkout,
+              weekly: data.kind == RoutineKind.staticWeek,
+            ),
+          ),
+        if (!today.logged &&
+            data.kind == RoutineKind.dynamicDay &&
+            data.routineId != null)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: DynamicTodayOptions(
+              routineId: data.routineId!,
+              day: data.day,
+              workoutName: today.workoutName,
             ),
           ),
         const SizedBox(height: 16),
@@ -356,11 +371,16 @@ class MissedWorkoutsCard extends ConsumerStatefulWidget {
     required this.routineId,
     required this.day,
     required this.missed,
+    this.weekly = false,
   });
 
   final int routineId;
   final DateTime day;
   final List<MissedWorkout> missed;
+
+  /// A weekly routine also offers moving the first missed workout to a free
+  /// day, leaving the rest of the plan as it is.
+  final bool weekly;
 
   @override
   ConsumerState<MissedWorkoutsCard> createState() => _MissedWorkoutsCardState();
@@ -373,6 +393,31 @@ class _MissedWorkoutsCardState extends ConsumerState<MissedWorkoutsCard> {
   int get _needed => shiftDaysFor([
     for (final workout in widget.missed) workout.date,
   ], widget.day);
+
+  Future<void> _move() async {
+    final s = context.s;
+    final messenger = ScaffoldMessenger.of(context);
+    final from = widget.missed.first.date;
+    final to = await pickFreeDay(
+      context,
+      routineId: widget.routineId,
+      from: widget.day,
+    );
+    if (to == null || !mounted) {
+      return;
+    }
+    await adjustDays(
+      ref,
+      messenger,
+      message: s.movedTo(to),
+      undoLabel: s.text('Undo'),
+      action: (repository) => repository.moveWorkoutTo(
+        routineId: widget.routineId,
+        from: from,
+        to: to,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -467,6 +512,12 @@ class _MissedWorkoutsCardState extends ConsumerState<MissedWorkoutsCard> {
                   onPressed: () => answer(SkippedChoice.skip),
                   child: Text(s.text('Skip them')),
                 ),
+                if (widget.weekly)
+                  OutlinedButton(
+                    key: const Key('missed-move'),
+                    onPressed: _move,
+                    child: Text(s.text('Move to another day')),
+                  ),
               ],
             ),
           ],

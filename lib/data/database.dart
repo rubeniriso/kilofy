@@ -292,8 +292,29 @@ class DayPicks extends Table {
   IntColumn get workoutId => integer().nullable().references(Workouts, #id)();
   BoolColumn get isRest => boolean().withDefault(const Constant(false))();
 
+  /// The date (YYYY-MM-DD) whose workout was moved here, for "From
+  /// Thursday" labels. Null for a plain swap. The origin day keeps a rest
+  /// row.
+  TextColumn get movedFrom => text().nullable()();
+
   @override
   Set<Column<Object>> get primaryKey => {routineId, day};
+}
+
+/// The next workouts of a dynamic routine in an order the lifter chose,
+/// from [since] on. Sessions logged since then take their workout off the
+/// front; once it runs out the rotation goes on.
+@DataClassName('UpcomingWorkoutRow')
+class UpcomingWorkouts extends Table {
+  IntColumn get routineId => integer().references(Routines, #id)();
+  IntColumn get position => integer()();
+  IntColumn get workoutId => integer().references(Workouts, #id)();
+
+  /// YYYY-MM-DD the order was set.
+  TextColumn get since => text()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {routineId, position};
 }
 
 @DataClassName('SetLog')
@@ -487,6 +508,7 @@ class DayHistory extends Table {
     DayHistory,
     EquipmentItems,
     ExerciseEquipment,
+    UpcomingWorkouts,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -506,7 +528,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 28;
+  int get schemaVersion => 29;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -706,6 +728,12 @@ class AppDatabase extends _$AppDatabase {
             await migrator.addColumn(table, column);
           }
         }
+      }
+      if (from < 29) {
+        if (!await _hasColumn(dayPicks.actualTableName, 'moved_from')) {
+          await migrator.addColumn(dayPicks, dayPicks.movedFrom);
+        }
+        await migrator.createTable(upcomingWorkouts);
       }
     },
     beforeOpen: (details) async {
