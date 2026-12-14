@@ -17,6 +17,20 @@ class RestAlertSettings extends ChangeNotifier {
     }
   }
 
+  var _prepSeconds = 3;
+
+  /// Get-ready seconds before an automatic timed set. 0 starts it at once.
+  int get prepSeconds => _prepSeconds;
+
+  void setPrepSeconds(int seconds) {
+    final clean = seconds.clamp(0, 30);
+    if (_prepSeconds == clean) {
+      return;
+    }
+    _prepSeconds = clean;
+    notifyListeners();
+  }
+
   bool get sound => _sound;
   bool get vibration => _vibration;
 

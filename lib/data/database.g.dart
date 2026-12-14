@@ -2490,6 +2490,18 @@ class $WorkoutExercisesTable extends WorkoutExercises
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _timedMeta = const VerificationMeta('timed');
+  @override
+  late final GeneratedColumn<bool> timed = GeneratedColumn<bool>(
+    'timed',
+    aliasedName,
+    true,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("timed" IN (0, 1))',
+    ),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -2509,6 +2521,7 @@ class $WorkoutExercisesTable extends WorkoutExercises
     incrementUnit,
     volumeStep,
     note,
+    timed,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2644,6 +2657,12 @@ class $WorkoutExercisesTable extends WorkoutExercises
         note.isAcceptableOrUnknown(data['note']!, _noteMeta),
       );
     }
+    if (data.containsKey('timed')) {
+      context.handle(
+        _timedMeta,
+        timed.isAcceptableOrUnknown(data['timed']!, _timedMeta),
+      );
+    }
     return context;
   }
 
@@ -2727,6 +2746,10 @@ class $WorkoutExercisesTable extends WorkoutExercises
         DriftSqlType.string,
         data['${effectivePrefix}note'],
       ),
+      timed: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}timed'],
+      ),
     );
   }
 
@@ -2779,6 +2802,10 @@ class WorkoutExercise extends DataClass implements Insertable<WorkoutExercise> {
 
   /// Fixed note shown every session, such as "Rack on hole 12".
   final String? note;
+
+  /// Sets by time (reps are seconds) or by reps. Null follows the exercise
+  /// (`Exercise.timed`, such as the plank).
+  final bool? timed;
   const WorkoutExercise({
     required this.id,
     required this.workoutId,
@@ -2797,6 +2824,7 @@ class WorkoutExercise extends DataClass implements Insertable<WorkoutExercise> {
     this.incrementUnit,
     this.volumeStep,
     this.note,
+    this.timed,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2844,6 +2872,9 @@ class WorkoutExercise extends DataClass implements Insertable<WorkoutExercise> {
     if (!nullToAbsent || note != null) {
       map['note'] = Variable<String>(note);
     }
+    if (!nullToAbsent || timed != null) {
+      map['timed'] = Variable<bool>(timed);
+    }
     return map;
   }
 
@@ -2886,6 +2917,9 @@ class WorkoutExercise extends DataClass implements Insertable<WorkoutExercise> {
           ? const Value.absent()
           : Value(volumeStep),
       note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+      timed: timed == null && nullToAbsent
+          ? const Value.absent()
+          : Value(timed),
     );
   }
 
@@ -2912,6 +2946,7 @@ class WorkoutExercise extends DataClass implements Insertable<WorkoutExercise> {
       incrementUnit: serializer.fromJson<String?>(json['incrementUnit']),
       volumeStep: serializer.fromJson<int?>(json['volumeStep']),
       note: serializer.fromJson<String?>(json['note']),
+      timed: serializer.fromJson<bool?>(json['timed']),
     );
   }
   @override
@@ -2935,6 +2970,7 @@ class WorkoutExercise extends DataClass implements Insertable<WorkoutExercise> {
       'incrementUnit': serializer.toJson<String?>(incrementUnit),
       'volumeStep': serializer.toJson<int?>(volumeStep),
       'note': serializer.toJson<String?>(note),
+      'timed': serializer.toJson<bool?>(timed),
     };
   }
 
@@ -2956,6 +2992,7 @@ class WorkoutExercise extends DataClass implements Insertable<WorkoutExercise> {
     Value<String?> incrementUnit = const Value.absent(),
     Value<int?> volumeStep = const Value.absent(),
     Value<String?> note = const Value.absent(),
+    Value<bool?> timed = const Value.absent(),
   }) => WorkoutExercise(
     id: id ?? this.id,
     workoutId: workoutId ?? this.workoutId,
@@ -2986,6 +3023,7 @@ class WorkoutExercise extends DataClass implements Insertable<WorkoutExercise> {
         : this.incrementUnit,
     volumeStep: volumeStep.present ? volumeStep.value : this.volumeStep,
     note: note.present ? note.value : this.note,
+    timed: timed.present ? timed.value : this.timed,
   );
   WorkoutExercise copyWithCompanion(WorkoutExercisesCompanion data) {
     return WorkoutExercise(
@@ -3022,6 +3060,7 @@ class WorkoutExercise extends DataClass implements Insertable<WorkoutExercise> {
           ? data.volumeStep.value
           : this.volumeStep,
       note: data.note.present ? data.note.value : this.note,
+      timed: data.timed.present ? data.timed.value : this.timed,
     );
   }
 
@@ -3044,7 +3083,8 @@ class WorkoutExercise extends DataClass implements Insertable<WorkoutExercise> {
           ..write('incrementAmount: $incrementAmount, ')
           ..write('incrementUnit: $incrementUnit, ')
           ..write('volumeStep: $volumeStep, ')
-          ..write('note: $note')
+          ..write('note: $note, ')
+          ..write('timed: $timed')
           ..write(')'))
         .toString();
   }
@@ -3068,6 +3108,7 @@ class WorkoutExercise extends DataClass implements Insertable<WorkoutExercise> {
     incrementUnit,
     volumeStep,
     note,
+    timed,
   );
   @override
   bool operator ==(Object other) =>
@@ -3089,7 +3130,8 @@ class WorkoutExercise extends DataClass implements Insertable<WorkoutExercise> {
           other.incrementAmount == this.incrementAmount &&
           other.incrementUnit == this.incrementUnit &&
           other.volumeStep == this.volumeStep &&
-          other.note == this.note);
+          other.note == this.note &&
+          other.timed == this.timed);
 }
 
 class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExercise> {
@@ -3110,6 +3152,7 @@ class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExercise> {
   final Value<String?> incrementUnit;
   final Value<int?> volumeStep;
   final Value<String?> note;
+  final Value<bool?> timed;
   const WorkoutExercisesCompanion({
     this.id = const Value.absent(),
     this.workoutId = const Value.absent(),
@@ -3128,6 +3171,7 @@ class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExercise> {
     this.incrementUnit = const Value.absent(),
     this.volumeStep = const Value.absent(),
     this.note = const Value.absent(),
+    this.timed = const Value.absent(),
   });
   WorkoutExercisesCompanion.insert({
     this.id = const Value.absent(),
@@ -3147,6 +3191,7 @@ class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExercise> {
     this.incrementUnit = const Value.absent(),
     this.volumeStep = const Value.absent(),
     this.note = const Value.absent(),
+    this.timed = const Value.absent(),
   }) : workoutId = Value(workoutId),
        position = Value(position),
        sets = Value(sets),
@@ -3170,6 +3215,7 @@ class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExercise> {
     Expression<String>? incrementUnit,
     Expression<int>? volumeStep,
     Expression<String>? note,
+    Expression<bool>? timed,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -3189,6 +3235,7 @@ class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExercise> {
       if (incrementUnit != null) 'increment_unit': incrementUnit,
       if (volumeStep != null) 'volume_step': volumeStep,
       if (note != null) 'note': note,
+      if (timed != null) 'timed': timed,
     });
   }
 
@@ -3210,6 +3257,7 @@ class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExercise> {
     Value<String?>? incrementUnit,
     Value<int?>? volumeStep,
     Value<String?>? note,
+    Value<bool?>? timed,
   }) {
     return WorkoutExercisesCompanion(
       id: id ?? this.id,
@@ -3229,6 +3277,7 @@ class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExercise> {
       incrementUnit: incrementUnit ?? this.incrementUnit,
       volumeStep: volumeStep ?? this.volumeStep,
       note: note ?? this.note,
+      timed: timed ?? this.timed,
     );
   }
 
@@ -3288,6 +3337,9 @@ class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExercise> {
     if (note.present) {
       map['note'] = Variable<String>(note.value);
     }
+    if (timed.present) {
+      map['timed'] = Variable<bool>(timed.value);
+    }
     return map;
   }
 
@@ -3310,7 +3362,8 @@ class WorkoutExercisesCompanion extends UpdateCompanion<WorkoutExercise> {
           ..write('incrementAmount: $incrementAmount, ')
           ..write('incrementUnit: $incrementUnit, ')
           ..write('volumeStep: $volumeStep, ')
-          ..write('note: $note')
+          ..write('note: $note, ')
+          ..write('timed: $timed')
           ..write(')'))
         .toString();
   }
@@ -5204,6 +5257,21 @@ class $SetLogsTable extends SetLogs with TableInfo<$SetLogsTable, SetLog> {
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _isTimedMeta = const VerificationMeta(
+    'isTimed',
+  );
+  @override
+  late final GeneratedColumn<bool> isTimed = GeneratedColumn<bool>(
+    'is_timed',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_timed" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   static const VerificationMeta _rpeMeta = const VerificationMeta('rpe');
   @override
   late final GeneratedColumn<double> rpe = GeneratedColumn<double>(
@@ -5258,6 +5326,7 @@ class $SetLogsTable extends SetLogs with TableInfo<$SetLogsTable, SetLog> {
     durationUnit,
     isWarmup,
     isDrop,
+    isTimed,
     rpe,
     completedAt,
     repsMin,
@@ -5347,6 +5416,12 @@ class $SetLogsTable extends SetLogs with TableInfo<$SetLogsTable, SetLog> {
         isDrop.isAcceptableOrUnknown(data['is_drop']!, _isDropMeta),
       );
     }
+    if (data.containsKey('is_timed')) {
+      context.handle(
+        _isTimedMeta,
+        isTimed.isAcceptableOrUnknown(data['is_timed']!, _isTimedMeta),
+      );
+    }
     if (data.containsKey('rpe')) {
       context.handle(
         _rpeMeta,
@@ -5423,6 +5498,10 @@ class $SetLogsTable extends SetLogs with TableInfo<$SetLogsTable, SetLog> {
         DriftSqlType.bool,
         data['${effectivePrefix}is_drop'],
       )!,
+      isTimed: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_timed'],
+      )!,
       rpe: attachedDatabase.typeMapping.read(
         DriftSqlType.double,
         data['${effectivePrefix}rpe'],
@@ -5468,6 +5547,9 @@ class SetLog extends DataClass implements Insertable<SetLog> {
   /// Drop sets count for volume, not for progression or records.
   final bool isDrop;
 
+  /// Done by time: [reps] are the seconds held.
+  final bool isTimed;
+
   /// How hard the set felt, 1 to 10. Advanced mode only.
   final double? rpe;
 
@@ -5489,6 +5571,7 @@ class SetLog extends DataClass implements Insertable<SetLog> {
     this.durationUnit,
     required this.isWarmup,
     required this.isDrop,
+    required this.isTimed,
     this.rpe,
     this.completedAt,
     this.repsMin,
@@ -5515,6 +5598,7 @@ class SetLog extends DataClass implements Insertable<SetLog> {
     }
     map['is_warmup'] = Variable<bool>(isWarmup);
     map['is_drop'] = Variable<bool>(isDrop);
+    map['is_timed'] = Variable<bool>(isTimed);
     if (!nullToAbsent || rpe != null) {
       map['rpe'] = Variable<double>(rpe);
     }
@@ -5550,6 +5634,7 @@ class SetLog extends DataClass implements Insertable<SetLog> {
           : Value(durationUnit),
       isWarmup: Value(isWarmup),
       isDrop: Value(isDrop),
+      isTimed: Value(isTimed),
       rpe: rpe == null && nullToAbsent ? const Value.absent() : Value(rpe),
       completedAt: completedAt == null && nullToAbsent
           ? const Value.absent()
@@ -5579,6 +5664,7 @@ class SetLog extends DataClass implements Insertable<SetLog> {
       durationUnit: serializer.fromJson<String?>(json['durationUnit']),
       isWarmup: serializer.fromJson<bool>(json['isWarmup']),
       isDrop: serializer.fromJson<bool>(json['isDrop']),
+      isTimed: serializer.fromJson<bool>(json['isTimed']),
       rpe: serializer.fromJson<double?>(json['rpe']),
       completedAt: serializer.fromJson<DateTime?>(json['completedAt']),
       repsMin: serializer.fromJson<int?>(json['repsMin']),
@@ -5599,6 +5685,7 @@ class SetLog extends DataClass implements Insertable<SetLog> {
       'durationUnit': serializer.toJson<String?>(durationUnit),
       'isWarmup': serializer.toJson<bool>(isWarmup),
       'isDrop': serializer.toJson<bool>(isDrop),
+      'isTimed': serializer.toJson<bool>(isTimed),
       'rpe': serializer.toJson<double?>(rpe),
       'completedAt': serializer.toJson<DateTime?>(completedAt),
       'repsMin': serializer.toJson<int?>(repsMin),
@@ -5617,6 +5704,7 @@ class SetLog extends DataClass implements Insertable<SetLog> {
     Value<String?> durationUnit = const Value.absent(),
     bool? isWarmup,
     bool? isDrop,
+    bool? isTimed,
     Value<double?> rpe = const Value.absent(),
     Value<DateTime?> completedAt = const Value.absent(),
     Value<int?> repsMin = const Value.absent(),
@@ -5634,6 +5722,7 @@ class SetLog extends DataClass implements Insertable<SetLog> {
     durationUnit: durationUnit.present ? durationUnit.value : this.durationUnit,
     isWarmup: isWarmup ?? this.isWarmup,
     isDrop: isDrop ?? this.isDrop,
+    isTimed: isTimed ?? this.isTimed,
     rpe: rpe.present ? rpe.value : this.rpe,
     completedAt: completedAt.present ? completedAt.value : this.completedAt,
     repsMin: repsMin.present ? repsMin.value : this.repsMin,
@@ -5657,6 +5746,7 @@ class SetLog extends DataClass implements Insertable<SetLog> {
           : this.durationUnit,
       isWarmup: data.isWarmup.present ? data.isWarmup.value : this.isWarmup,
       isDrop: data.isDrop.present ? data.isDrop.value : this.isDrop,
+      isTimed: data.isTimed.present ? data.isTimed.value : this.isTimed,
       rpe: data.rpe.present ? data.rpe.value : this.rpe,
       completedAt: data.completedAt.present
           ? data.completedAt.value
@@ -5679,6 +5769,7 @@ class SetLog extends DataClass implements Insertable<SetLog> {
           ..write('durationUnit: $durationUnit, ')
           ..write('isWarmup: $isWarmup, ')
           ..write('isDrop: $isDrop, ')
+          ..write('isTimed: $isTimed, ')
           ..write('rpe: $rpe, ')
           ..write('completedAt: $completedAt, ')
           ..write('repsMin: $repsMin, ')
@@ -5699,6 +5790,7 @@ class SetLog extends DataClass implements Insertable<SetLog> {
     durationUnit,
     isWarmup,
     isDrop,
+    isTimed,
     rpe,
     completedAt,
     repsMin,
@@ -5718,6 +5810,7 @@ class SetLog extends DataClass implements Insertable<SetLog> {
           other.durationUnit == this.durationUnit &&
           other.isWarmup == this.isWarmup &&
           other.isDrop == this.isDrop &&
+          other.isTimed == this.isTimed &&
           other.rpe == this.rpe &&
           other.completedAt == this.completedAt &&
           other.repsMin == this.repsMin &&
@@ -5735,6 +5828,7 @@ class SetLogsCompanion extends UpdateCompanion<SetLog> {
   final Value<String?> durationUnit;
   final Value<bool> isWarmup;
   final Value<bool> isDrop;
+  final Value<bool> isTimed;
   final Value<double?> rpe;
   final Value<DateTime?> completedAt;
   final Value<int?> repsMin;
@@ -5750,6 +5844,7 @@ class SetLogsCompanion extends UpdateCompanion<SetLog> {
     this.durationUnit = const Value.absent(),
     this.isWarmup = const Value.absent(),
     this.isDrop = const Value.absent(),
+    this.isTimed = const Value.absent(),
     this.rpe = const Value.absent(),
     this.completedAt = const Value.absent(),
     this.repsMin = const Value.absent(),
@@ -5766,6 +5861,7 @@ class SetLogsCompanion extends UpdateCompanion<SetLog> {
     this.durationUnit = const Value.absent(),
     this.isWarmup = const Value.absent(),
     this.isDrop = const Value.absent(),
+    this.isTimed = const Value.absent(),
     this.rpe = const Value.absent(),
     this.completedAt = const Value.absent(),
     this.repsMin = const Value.absent(),
@@ -5784,6 +5880,7 @@ class SetLogsCompanion extends UpdateCompanion<SetLog> {
     Expression<String>? durationUnit,
     Expression<bool>? isWarmup,
     Expression<bool>? isDrop,
+    Expression<bool>? isTimed,
     Expression<double>? rpe,
     Expression<DateTime>? completedAt,
     Expression<int>? repsMin,
@@ -5800,6 +5897,7 @@ class SetLogsCompanion extends UpdateCompanion<SetLog> {
       if (durationUnit != null) 'duration_unit': durationUnit,
       if (isWarmup != null) 'is_warmup': isWarmup,
       if (isDrop != null) 'is_drop': isDrop,
+      if (isTimed != null) 'is_timed': isTimed,
       if (rpe != null) 'rpe': rpe,
       if (completedAt != null) 'completed_at': completedAt,
       if (repsMin != null) 'reps_min': repsMin,
@@ -5818,6 +5916,7 @@ class SetLogsCompanion extends UpdateCompanion<SetLog> {
     Value<String?>? durationUnit,
     Value<bool>? isWarmup,
     Value<bool>? isDrop,
+    Value<bool>? isTimed,
     Value<double?>? rpe,
     Value<DateTime?>? completedAt,
     Value<int?>? repsMin,
@@ -5834,6 +5933,7 @@ class SetLogsCompanion extends UpdateCompanion<SetLog> {
       durationUnit: durationUnit ?? this.durationUnit,
       isWarmup: isWarmup ?? this.isWarmup,
       isDrop: isDrop ?? this.isDrop,
+      isTimed: isTimed ?? this.isTimed,
       rpe: rpe ?? this.rpe,
       completedAt: completedAt ?? this.completedAt,
       repsMin: repsMin ?? this.repsMin,
@@ -5874,6 +5974,9 @@ class SetLogsCompanion extends UpdateCompanion<SetLog> {
     if (isDrop.present) {
       map['is_drop'] = Variable<bool>(isDrop.value);
     }
+    if (isTimed.present) {
+      map['is_timed'] = Variable<bool>(isTimed.value);
+    }
     if (rpe.present) {
       map['rpe'] = Variable<double>(rpe.value);
     }
@@ -5902,6 +6005,7 @@ class SetLogsCompanion extends UpdateCompanion<SetLog> {
           ..write('durationUnit: $durationUnit, ')
           ..write('isWarmup: $isWarmup, ')
           ..write('isDrop: $isDrop, ')
+          ..write('isTimed: $isTimed, ')
           ..write('rpe: $rpe, ')
           ..write('completedAt: $completedAt, ')
           ..write('repsMin: $repsMin, ')
@@ -12769,6 +12873,7 @@ typedef $$WorkoutExercisesTableCreateCompanionBuilder =
       Value<String?> incrementUnit,
       Value<int?> volumeStep,
       Value<String?> note,
+      Value<bool?> timed,
     });
 typedef $$WorkoutExercisesTableUpdateCompanionBuilder =
     WorkoutExercisesCompanion Function({
@@ -12789,6 +12894,7 @@ typedef $$WorkoutExercisesTableUpdateCompanionBuilder =
       Value<String?> incrementUnit,
       Value<int?> volumeStep,
       Value<String?> note,
+      Value<bool?> timed,
     });
 
 final class $$WorkoutExercisesTableReferences
@@ -12957,6 +13063,11 @@ class $$WorkoutExercisesTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<bool> get timed => $composableBuilder(
+    column: $table.timed,
+    builder: (column) => ColumnFilters(column),
+  );
+
   $$WorkoutsTableFilterComposer get workoutId {
     final $$WorkoutsTableFilterComposer composer = $composerBuilder(
       composer: this,
@@ -13121,6 +13232,11 @@ class $$WorkoutExercisesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get timed => $composableBuilder(
+    column: $table.timed,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$WorkoutsTableOrderingComposer get workoutId {
     final $$WorkoutsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -13217,6 +13333,9 @@ class $$WorkoutExercisesTableAnnotationComposer
 
   GeneratedColumn<String> get note =>
       $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<bool> get timed =>
+      $composableBuilder(column: $table.timed, builder: (column) => column);
 
   $$WorkoutsTableAnnotationComposer get workoutId {
     final $$WorkoutsTableAnnotationComposer composer = $composerBuilder(
@@ -13345,6 +13464,7 @@ class $$WorkoutExercisesTableTableManager
                 Value<String?> incrementUnit = const Value.absent(),
                 Value<int?> volumeStep = const Value.absent(),
                 Value<String?> note = const Value.absent(),
+                Value<bool?> timed = const Value.absent(),
               }) => WorkoutExercisesCompanion(
                 id: id,
                 workoutId: workoutId,
@@ -13363,6 +13483,7 @@ class $$WorkoutExercisesTableTableManager
                 incrementUnit: incrementUnit,
                 volumeStep: volumeStep,
                 note: note,
+                timed: timed,
               ),
           createCompanionCallback:
               ({
@@ -13383,6 +13504,7 @@ class $$WorkoutExercisesTableTableManager
                 Value<String?> incrementUnit = const Value.absent(),
                 Value<int?> volumeStep = const Value.absent(),
                 Value<String?> note = const Value.absent(),
+                Value<bool?> timed = const Value.absent(),
               }) => WorkoutExercisesCompanion.insert(
                 id: id,
                 workoutId: workoutId,
@@ -13401,6 +13523,7 @@ class $$WorkoutExercisesTableTableManager
                 incrementUnit: incrementUnit,
                 volumeStep: volumeStep,
                 note: note,
+                timed: timed,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -15708,6 +15831,7 @@ typedef $$SetLogsTableCreateCompanionBuilder = SetLogsCompanion Function({
   Value<String?> durationUnit,
   Value<bool> isWarmup,
   Value<bool> isDrop,
+  Value<bool> isTimed,
   Value<double?> rpe,
   Value<DateTime?> completedAt,
   Value<int?> repsMin,
@@ -15724,6 +15848,7 @@ typedef $$SetLogsTableUpdateCompanionBuilder = SetLogsCompanion Function({
   Value<String?> durationUnit,
   Value<bool> isWarmup,
   Value<bool> isDrop,
+  Value<bool> isTimed,
   Value<double?> rpe,
   Value<DateTime?> completedAt,
   Value<int?> repsMin,
@@ -15804,6 +15929,11 @@ class $$SetLogsTableFilterComposer
 
   ColumnFilters<bool> get isDrop => $composableBuilder(
     column: $table.isDrop,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isTimed => $composableBuilder(
+    column: $table.isTimed,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -15905,6 +16035,11 @@ class $$SetLogsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get isTimed => $composableBuilder(
+    column: $table.isTimed,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<double> get rpe => $composableBuilder(
     column: $table.rpe,
     builder: (column) => ColumnOrderings(column),
@@ -15989,6 +16124,9 @@ class $$SetLogsTableAnnotationComposer
   GeneratedColumn<bool> get isDrop =>
       $composableBuilder(column: $table.isDrop, builder: (column) => column);
 
+  GeneratedColumn<bool> get isTimed =>
+      $composableBuilder(column: $table.isTimed, builder: (column) => column);
+
   GeneratedColumn<double> get rpe =>
       $composableBuilder(column: $table.rpe, builder: (column) => column);
 
@@ -16065,6 +16203,7 @@ class $$SetLogsTableTableManager
                 Value<String?> durationUnit = const Value.absent(),
                 Value<bool> isWarmup = const Value.absent(),
                 Value<bool> isDrop = const Value.absent(),
+                Value<bool> isTimed = const Value.absent(),
                 Value<double?> rpe = const Value.absent(),
                 Value<DateTime?> completedAt = const Value.absent(),
                 Value<int?> repsMin = const Value.absent(),
@@ -16080,6 +16219,7 @@ class $$SetLogsTableTableManager
                 durationUnit: durationUnit,
                 isWarmup: isWarmup,
                 isDrop: isDrop,
+                isTimed: isTimed,
                 rpe: rpe,
                 completedAt: completedAt,
                 repsMin: repsMin,
@@ -16097,6 +16237,7 @@ class $$SetLogsTableTableManager
                 Value<String?> durationUnit = const Value.absent(),
                 Value<bool> isWarmup = const Value.absent(),
                 Value<bool> isDrop = const Value.absent(),
+                Value<bool> isTimed = const Value.absent(),
                 Value<double?> rpe = const Value.absent(),
                 Value<DateTime?> completedAt = const Value.absent(),
                 Value<int?> repsMin = const Value.absent(),
@@ -16112,6 +16253,7 @@ class $$SetLogsTableTableManager
                 durationUnit: durationUnit,
                 isWarmup: isWarmup,
                 isDrop: isDrop,
+                isTimed: isTimed,
                 rpe: rpe,
                 completedAt: completedAt,
                 repsMin: repsMin,

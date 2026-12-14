@@ -784,6 +784,10 @@ void main() {
     expect(find.byKey(const Key('planned-set-bench_press-4')), findsOneWidget);
 
     // One set becomes a rep range.
+    await tester.ensureVisible(
+      find.byKey(const Key('planned-set-bench_press-4')),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('planned-set-bench_press-4')));
     await tester.pumpAndSettle();
     expect(_field('Weight (kg)'), findsOneWidget);

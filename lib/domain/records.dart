@@ -18,6 +18,7 @@ class LiftSet {
     this.routineId,
     this.setIndex = 0,
     this.bodyweightKg,
+    this.timed = false,
   });
 
   /// Day the set was logged, at midnight.
@@ -35,19 +36,27 @@ class LiftSet {
   /// set's [weightKg] is then the ballast (or minus the assistance).
   final double? bodyweightKg;
 
-  /// Counts for records: a positive weight (ballast for bodyweight lifts).
-  bool get counts => !warmup && !drop && reps > 0 && weightKg > 0;
+  /// Held for time: [reps] are seconds. Only the longest hold is a record,
+  /// and it moves no volume.
+  final bool timed;
+
+  /// Counts for records: a positive weight (ballast for bodyweight lifts),
+  /// or any hold for timed sets.
+  bool get counts => !warmup && !drop && reps > 0 && (timed || weightKg > 0);
 
   /// A work set with reps, whatever its weight.
   bool get isWork => !warmup && !drop && reps > 0;
 
   /// Counts for volume: also bodyweight sets once the body weight is known.
   bool get countsForVolume =>
-      !warmup && reps > 0 && (bodyweightKg != null || weightKg > 0);
+      !timed && !warmup && reps > 0 && (bodyweightKg != null || weightKg > 0);
 
   /// Weight × reps. Bodyweight lifts move the body plus ballast, or minus
   /// assistance, when the body weight is known.
   double get volume {
+    if (timed) {
+      return 0;
+    }
     final body = bodyweightKg;
     if (body == null) {
       return weightKg * reps;
@@ -70,7 +79,7 @@ double? epley(double weightKg, int reps) {
 }
 
 /// What a set can beat.
-enum RecordKind { estimatedMax, heaviest, bestSet, repMax }
+enum RecordKind { estimatedMax, heaviest, bestSet, repMax, longestHold }
 
 /// A record a set beat, with the value it had before (null for none).
 class RecordBreak {
@@ -92,7 +101,11 @@ class ExerciseRecords {
     this.bestByReps = const {},
     this.lastRecordDay,
     this.sessions = 0,
+    this.longestHold,
   });
+
+  /// Longest timed set, in seconds.
+  final int? longestHold;
 
   final double? estimatedMax;
   final double? heaviest;
@@ -109,12 +122,27 @@ class ExerciseRecords {
   /// Days with work sets.
   final int sessions;
 
-  bool get isEmpty => heaviest == null;
+  bool get isEmpty => heaviest == null && longestHold == null;
 
   /// What [set] beats over these records. An empty list for a tie, a
   /// warm-up, or a first set ever (no record to beat yet).
   List<RecordBreak> beatenBy(LiftSet set) {
     if (!set.counts || isEmpty) {
+      return const [];
+    }
+    if (set.timed) {
+      final hold = longestHold;
+      return hold == null || set.reps <= hold
+          ? const []
+          : [
+              RecordBreak(
+                RecordKind.longestHold,
+                set.reps.toDouble(),
+                hold.toDouble(),
+              ),
+            ];
+    }
+    if (heaviest == null) {
       return const [];
     }
     final broken = <RecordBreak>[];
@@ -153,6 +181,19 @@ class ExerciseRecords {
       return this;
     }
     final beaten = beatenBy(set).isNotEmpty || isEmpty;
+    if (set.timed) {
+      return ExerciseRecords(
+        estimatedMax: estimatedMax,
+        heaviest: heaviest,
+        bestSet: bestSet,
+        bestByReps: bestByReps,
+        lastRecordDay: beaten ? set.day : lastRecordDay,
+        sessions: sessions,
+        longestHold: longestHold == null || set.reps > longestHold!
+            ? set.reps
+            : longestHold,
+      );
+    }
     final estimate = epley(set.weightKg, set.reps);
     return ExerciseRecords(
       estimatedMax: estimate == null
@@ -173,6 +214,7 @@ class ExerciseRecords {
       },
       lastRecordDay: beaten ? set.day : lastRecordDay,
       sessions: sessions,
+      longestHold: longestHold,
     );
   }
 }
@@ -199,6 +241,7 @@ ExerciseRecords recordsOf(Iterable<LiftSet> sets) {
     bestByReps: records.bestByReps,
     lastRecordDay: records.lastRecordDay,
     sessions: days.length,
+    longestHold: records.longestHold,
   );
 }
 

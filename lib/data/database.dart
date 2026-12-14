@@ -149,6 +149,10 @@ class WorkoutExercises extends Table {
   /// Fixed note shown every session, such as "Rack on hole 12".
   TextColumn get note => text().nullable()();
 
+  /// Sets by time (reps are seconds) or by reps. Null follows the exercise
+  /// (`Exercise.timed`, such as the plank).
+  BoolColumn get timed => boolean().nullable()();
+
   @override
   List<Set<Column<Object>>> get uniqueKeys => [
     {workoutId, exercise},
@@ -309,6 +313,9 @@ class SetLogs extends Table {
   /// Drop sets count for volume, not for progression or records.
   BoolColumn get isDrop => boolean().withDefault(const Constant(false))();
 
+  /// Done by time: [reps] are the seconds held.
+  BoolColumn get isTimed => boolean().withDefault(const Constant(false))();
+
   /// How hard the set felt, 1 to 10. Advanced mode only.
   RealColumn get rpe => real().nullable()();
 
@@ -464,7 +471,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 26;
+  int get schemaVersion => 27;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -636,6 +643,22 @@ class AppDatabase extends _$AppDatabase {
             await migrator.addColumn(table, column);
           }
         }
+      }
+      if (from < 27) {
+        for (final (TableInfo table, GeneratedColumn column) in [
+          (workoutExercises, workoutExercises.timed),
+          (setLogs, setLogs.isTimed),
+        ]) {
+          if (!await _hasColumn(table.actualTableName, column.name)) {
+            await migrator.addColumn(table, column);
+          }
+        }
+        // Sets of exercises held for time were already seconds.
+        await customStatement(
+          "UPDATE set_logs SET is_timed = 1 WHERE exercise_log_id IN "
+          "(SELECT id FROM exercise_logs WHERE exercise IN "
+          "(${Exercise.catalog.where((e) => e.timed).map((e) => "'${e.storageKey}'").join(',')}))",
+        );
       }
     },
     beforeOpen: (details) async {

@@ -137,10 +137,13 @@ class TemplateLoggedSet {
     this.durationUnit,
     this.warmup = false,
     this.drop = false,
+    this.timed = false,
     this.rpe,
     this.completedAt,
   });
 
+  /// Held for time: [reps] are seconds.
+  final bool timed;
   final int setIndex;
   final DateTime? completedAt;
   final int reps;
@@ -460,6 +463,7 @@ Map<String, Object?> _toMap(TemplateFile file) {
                 'sets': exercise.sets,
                 'reps': exercise.reps,
                 'repsMax': ?exercise.repsMax,
+                'timed': ?exercise.exercise.timedOverride,
                 'note': ?exercise.note,
                 'group': ?exercise.groupId,
                 'groupRestSeconds': ?exercise.groupRestSeconds,
@@ -527,6 +531,7 @@ Map<String, Object?> _historyToMap(TemplateHistory history) {
                       'durationUnit': ?set.durationUnit,
                       if (set.warmup) 'warmup': true,
                       if (set.drop) 'drop': true,
+                      if (set.timed) 'timed': true,
                       'rpe': ?set.rpe,
                       'completedAt': ?set.completedAt?.toIso8601String(),
                     },
@@ -621,6 +626,7 @@ TemplateHistory _history(Map<String, Object?> map) {
                           durationUnit: set['durationUnit'] as String?,
                           warmup: set['warmup'] == true,
                           drop: set['drop'] == true,
+                          timed: set['timed'] == true,
                           rpe: _double(set['rpe']),
                           completedAt: _time(set['completedAt']),
                         ),
@@ -812,8 +818,11 @@ int? _joggingSeconds(Map<String, Object?> exercise) {
 TemplateExercise _exercise(Map<String, Object?> exercise) {
   final intervals = exercise['intervals'];
   final customSets = exercise['customSets'];
+  final base = Exercise.fromStorage(exercise['exercise'] as String? ?? '');
   return TemplateExercise(
-    exercise: Exercise.fromStorage(exercise['exercise'] as String? ?? ''),
+    exercise: exercise['timed'] is bool
+        ? base.asTimed(exercise['timed']! as bool)
+        : base,
     sets: exercise['sets'] is int ? exercise['sets']! as int : 1,
     reps: exercise['reps'] is int ? exercise['reps']! as int : 1,
     repsMax: exercise['repsMax'] is int ? exercise['repsMax']! as int : null,

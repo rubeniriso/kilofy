@@ -128,6 +128,7 @@ Map<String, dynamic> preferencesToJson({
   'restSound': restAlerts.sound,
   'restVibration': restAlerts.vibration,
   'restWarnings': (restAlerts.warnings.toList()..sort()),
+  'holdPrepSeconds': restAlerts.prepSeconds,
 };
 
 /// Applies what [preferencesToJson] wrote. Unknown values are skipped.
@@ -154,6 +155,9 @@ void applyPreferences(
   }
   if (data['restVibration'] case final bool vibration) {
     restAlerts.setVibration(vibration);
+  }
+  if (data['holdPrepSeconds'] case final int seconds) {
+    restAlerts.setPrepSeconds(seconds);
   }
   if (data['restWarnings'] case final List<dynamic> warnings) {
     final wanted = warnings.whereType<int>().toSet();

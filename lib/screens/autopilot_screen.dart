@@ -15,7 +15,6 @@ import 'package:gym_app/widgets/exercise_picker.dart';
 import 'package:gym_app/theme.dart';
 import 'package:gym_app/widgets/adjust_next_sheet.dart';
 import 'package:gym_app/widgets/extra_rest_icon.dart';
-import 'package:gym_app/widgets/hold_countdown.dart';
 import 'package:gym_app/widgets/superset_header.dart';
 import 'package:gym_app/widgets/rep_range.dart';
 import 'package:gym_app/widgets/strength_set_row.dart';
@@ -176,13 +175,6 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
   }
 
   /// A timed set ended: keep the seconds held, then rest.
-  Future<void> _finishHold(AutopilotStep step, int held) async {
-    if (held != step.displayReps) {
-      await _controller.editSet(step, step.displayKg, held, rpe: step.rpe);
-    }
-    await _controller.finishSet();
-  }
-
   Future<void> _edit(AutopilotStep step) async {
     final following = _controller.followingSets(step);
     final edited = await editStrengthSet(
@@ -712,13 +704,7 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
               AutopilotPhase.perform
                   when session.current.exercise.timed &&
                       !session.current.done =>
-                HoldCountdownButton(
-                  key: ValueKey(
-                    'hold-${session.steps.indexOf(session.current)}',
-                  ),
-                  seconds: session.current.displayReps,
-                  onFinished: (held) => _finishHold(session.current, held),
-                ),
+                _holdButtons(session),
               AutopilotPhase.perform
                   when session.current.group != null &&
                       session.current.restSeconds == 0 &&
@@ -732,9 +718,17 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
                 onPressed: _controller.finishSet,
                 child: Text(s.text('Next')),
               ),
-              AutopilotPhase.rest when !session.restOver => FilledButton.tonal(
-                onPressed: _controller.skipRest,
-                child: Text(s.text('Skip')),
+              AutopilotPhase.rest when !session.restOver => Row(
+                children: [
+                  _pauseButton(session, 'autopilot'),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FilledButton.tonal(
+                      onPressed: _controller.skipRest,
+                      child: Text(s.text('Skip')),
+                    ),
+                  ),
+                ],
               ),
               AutopilotPhase.rest => FilledButton.icon(
                 key: const Key('autopilot-next-set'),
@@ -770,6 +764,72 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
         ),
       ],
     );
+  }
+
+  /// Pause or resume for everything that counts down.
+  Widget _pauseButton(AutopilotSession session, String prefix) {
+    final s = context.s;
+    final paused = session.paused;
+    return IconButton.filledTonal(
+      key: Key(paused ? '$prefix-resume' : '$prefix-pause'),
+      tooltip: s.text(paused ? 'Resume' : 'Pause'),
+      onPressed: paused ? _controller.resume : _controller.pause,
+      icon: Icon(paused ? Icons.play_arrow : Icons.pause),
+    );
+  }
+
+  /// Start, pause and finish of a timed set.
+  Widget _holdButtons(AutopilotSession session) {
+    final s = context.s;
+    if (session.preparing) {
+      return Row(
+        children: [
+          _pauseButton(session, 'hold'),
+          const SizedBox(width: 8),
+          Expanded(
+            child: FilledButton.tonalIcon(
+              key: const Key('hold-go'),
+              onPressed: _controller.startHoldNow,
+              icon: const Icon(Icons.play_arrow),
+              label: Text(s.holdStart(session.current.displayReps)),
+            ),
+          ),
+        ],
+      );
+    }
+    if (!session.holding) {
+      return FilledButton.icon(
+        key: const Key('hold-start'),
+        onPressed: _controller.beginHold,
+        icon: const Icon(Icons.timer_outlined),
+        label: Text(s.holdStart(session.current.displayReps)),
+      );
+    }
+    return Row(
+      children: [
+        _pauseButton(session, 'hold'),
+        const SizedBox(width: 8),
+        Expanded(
+          child: FilledButton.tonalIcon(
+            key: const Key('hold-stop'),
+            onPressed: _controller.finishHold,
+            icon: const Icon(Icons.stop),
+            label: Text(
+              s.holdLeft(_secondsLeft(session.holdRemaining)),
+              key: const Key('hold-left'),
+              style: const TextStyle(
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  static int _secondsLeft(Duration left) {
+    final ms = left.inMilliseconds;
+    return ms <= 0 ? 0 : (ms + 999) ~/ 1000;
   }
 
   /// Puts the autopilot tick beside the main button while sets remain.
@@ -896,6 +956,34 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
           ),
         ),
       ),
+      // A timed set shows its countdown big while it runs.
+      if (step.exercise.timed && (session.holding || session.preparing)) ...[
+        const SizedBox(height: 20),
+        Text(
+          session.preparing
+              ? s.holdPrep(_secondsLeft(session.prepRemaining))
+              : formatRestClock(
+                  session.holdRemaining.isNegative
+                      ? Duration.zero
+                      : session.holdRemaining,
+                ),
+          key: const Key('hold-clock'),
+          textAlign: TextAlign.center,
+          style: theme.textTheme.displayLarge?.copyWith(
+            fontWeight: FontWeight.w600,
+            color: session.paused
+                ? theme.colorScheme.onSurfaceVariant
+                : theme.colorScheme.primary,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+        if (session.paused)
+          Text(
+            s.text('Paused'),
+            key: const Key('hold-paused'),
+            textAlign: TextAlign.center,
+          ),
+      ],
       // Slide or step the reps done; timed sets count seconds on their own.
       if (!step.exercise.timed) ...[
         const SizedBox(height: 20),

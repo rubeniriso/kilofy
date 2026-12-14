@@ -1125,7 +1125,9 @@ class GymRepository {
         for (final exercise in exercises)
           WorkoutExerciseDetails(
             id: exercise.id,
-            exercise: exercise.exercise,
+            exercise: exercise.exercise.asTimed(
+              exercise.timed ?? exercise.exercise.timed,
+            ),
             sets: exercise.sets,
             reps: exercise.reps,
             repsMax: exercise.repsMax,
@@ -1211,6 +1213,7 @@ class GymRepository {
             reps: reps,
             repsMax: Value(top),
             exercise: exercise,
+            timed: Value(exercise.timedOverride),
             targetWeightKg: Value(targets.weightKg),
             targetMinutes: Value(targets.seconds),
             targetSpeedKmh: Value(targets.speedKmh),
@@ -1731,6 +1734,36 @@ class GymRepository {
     if (updated == 0) {
       throw ArgumentError('That routine is gone.');
     }
+  }
+
+  /// Makes workout exercise [id] held for time ([timed]) or done for reps.
+  /// Its reps are then seconds. Only strength exercises can be timed.
+  Future<void> setExerciseTimed(int id, bool timed) async {
+    final row = await (_db.select(
+      _db.workoutExercises,
+    )..where((row) => row.id.equals(id))).getSingleOrNull();
+    if (row == null) {
+      throw ArgumentError('That exercise is gone.');
+    }
+    if (row.exercise.kind != ExerciseKind.strength) {
+      throw ArgumentError('Only strength exercises can be timed.');
+    }
+    await _db.transaction(() async {
+      await (_db.update(
+        _db.workoutExercises,
+      )..where((row) => row.id.equals(id))).write(
+        WorkoutExercisesCompanion(
+          timed: Value(row.exercise.asTimed(timed).timedOverride),
+          // A hold has a length, not a rep range.
+          repsMax: timed ? const Value(null) : const Value.absent(),
+        ),
+      );
+      if (timed) {
+        await (_db.update(_db.workoutSetTargets)
+              ..where((row) => row.workoutExerciseId.equals(id)))
+            .write(const WorkoutSetTargetsCompanion(repsMax: Value(null)));
+      }
+    });
   }
 
   /// Default rest between one exercise and the next.
@@ -2846,6 +2879,7 @@ class GymRepository {
                   durationUnit: set.durationUnit,
                   warmup: set.isWarmup,
                   drop: set.isDrop,
+                  timed: set.isTimed,
                   rpe: set.rpe,
                   completedAt: set.completedAt,
                 ),
@@ -2991,6 +3025,7 @@ class GymRepository {
                   durationUnit: Value(set.durationUnit),
                   isWarmup: Value(set.warmup),
                   isDrop: Value(set.drop),
+                  isTimed: Value(set.timed || lift.exercise.timed),
                   rpe: Value(set.rpe),
                   completedAt: Value(set.completedAt),
                 ),
@@ -3445,11 +3480,11 @@ class GymRepository {
         );
     var chosen = mode ?? ProgressionMode.fromStorage(routine.progressionMode);
     var volumeRules = volume ?? _volumeOf(routine);
-    if (exercise.isBodyweight &&
+    if ((exercise.isBodyweight || exercise.timed) &&
         (chosen == ProgressionMode.linearWeight ||
             chosen == ProgressionMode.wave)) {
-      // Bodyweight lifts add reps (or seconds) up to the top of the range,
-      // then ballast. See `bodyweightVolume`.
+      // Bodyweight lifts add reps up to the top of the range, then
+      // ballast; timed sets add seconds. See `bodyweightVolume`.
       chosen = ProgressionMode.linearVolume;
       volumeRules = bodyweightVolume(exercise, volumeRules.maxReps);
     }
@@ -3593,6 +3628,7 @@ class GymRepository {
                       setIndex: index,
                       reps: lift.reps[index],
                       isWarmup: Value(index < lift.warmupCount),
+                      isTimed: Value(lift.exercise.timed),
                       weightKg: Value(
                         lift.setWeights != null &&
                                 index < lift.setWeights!.length &&
@@ -3715,6 +3751,7 @@ class GymRepository {
               weightKg: Value(cleanWeight),
               isWarmup: Value(warmup),
               isDrop: Value(drop && !warmup),
+              isTimed: Value(exercise.timed),
               rpe: Value(cleanRpe),
               repsMin: Value(aimed?.min),
               repsMax: Value(aimed?.max),
@@ -4516,7 +4553,7 @@ class GymRepository {
       final rests = base ?? strength.firstOrNull;
       final first = work.firstOrNull ?? entry.sets.firstOrNull;
       final planned = PrescribedExercise(
-        exercise: entry.exercise,
+        exercise: same ? base.exercise : entry.exercise,
         sets: work.length,
         reps: base?.reps ?? first?.reps ?? 0,
         repsMax: base?.repsMax ?? first?.repsMax,
@@ -5661,7 +5698,9 @@ class GymRepository {
     switch (exercise.kind) {
       case ExerciseKind.strength:
         return LoggedLift(
-          exercise: exercise,
+          exercise: sets.isEmpty
+              ? exercise
+              : exercise.asTimed(sets.any((set) => set.isTimed)),
           weightKg: weightKg,
           reps: [for (final set in sets) set.reps],
           setWeights: [for (final set in sets) set.weightKg],

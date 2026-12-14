@@ -88,6 +88,9 @@ extension StatsStrings on AppStrings {
         '$name · ${es ? 'mejor serie' : 'best set'} '
             '${weightWhole(broken.value)}'
             '${before == null ? '' : ' ${was(weightWhole(before))}'}',
+      RecordKind.longestHold =>
+        '$name · ${es ? 'más tiempo' : 'longest hold'} ${broken.value.round()} s'
+            '${before == null ? '' : ' ${was('${before.round()} s')}'}',
     };
   }
 
