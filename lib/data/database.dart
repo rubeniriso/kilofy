@@ -364,6 +364,55 @@ class NextAdjustments extends Table {
   IntColumn get deltaReps => integer().withDefault(const Constant(0))();
 }
 
+/// The strength part of one day's workout when it no longer matches the
+/// routine: sets or exercises added or removed, swaps, warm-ups added on
+/// the fly. Train and the log both read it, so a change made in one shows
+/// in the other. Only rows for the day's workout count.
+@DataClassName('DayPlanRow')
+class DayPlanExercises extends Table {
+  IntColumn get routineId => integer()();
+
+  /// YYYY-MM-DD.
+  TextColumn get day => text()();
+  IntColumn get workoutId => integer()();
+  IntColumn get position => integer()();
+  TextColumn get exercise => text().map(const ExerciseConverter())();
+
+  /// Storage key of the workout's exercise this one stands for. Null for
+  /// an exercise added that day.
+  TextColumn get origin => text().nullable()();
+
+  /// Superset or circuit, as on `workout_exercises`.
+  IntColumn get groupId => integer().nullable()();
+
+  /// The sets, warm-ups first, as a JSON list. See `DayPlanSet`.
+  TextColumn get sets => text()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {routineId, day, position};
+}
+
+/// Changes made to one day's workout, newest last, so they can be undone.
+/// Each row keeps the day as it was before the change.
+@DataClassName('DayHistoryRow')
+class DayHistory extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get routineId => integer()();
+
+  /// YYYY-MM-DD.
+  TextColumn get day => text()();
+
+  /// What the change did, as an English key the UI translates.
+  TextColumn get label => text()();
+
+  /// Exercise the change was about, if any.
+  TextColumn get detail => text().withDefault(const Constant(''))();
+  DateTimeColumn get at => dateTime()();
+
+  /// The strength logs and the day plan before the change, as JSON.
+  TextColumn get snapshot => text()();
+}
+
 @DriftDatabase(
   tables: [
     AppSettings,
@@ -384,6 +433,8 @@ class NextAdjustments extends Table {
     ScheduleAdjustments,
     NextAdjustments,
     SessionNotes,
+    DayPlanExercises,
+    DayHistory,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -398,7 +449,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 24;
+  int get schemaVersion => 25;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -554,6 +605,10 @@ class AppDatabase extends _$AppDatabase {
       if (from < 24) {
         await migrator.addColumn(setLogs, setLogs.repsMin);
         await migrator.addColumn(setLogs, setLogs.repsMax);
+      }
+      if (from < 25) {
+        await migrator.createTable(dayPlanExercises);
+        await migrator.createTable(dayHistory);
       }
     },
     beforeOpen: (details) async {

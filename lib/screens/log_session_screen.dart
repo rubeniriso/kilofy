@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:gym_app/autopilot/autopilot_controller.dart';
+import 'package:gym_app/data/gym_repository.dart';
 import 'package:gym_app/domain/dates.dart';
+import 'package:gym_app/domain/day_plan.dart';
 import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/progression.dart';
@@ -18,6 +21,7 @@ import 'package:gym_app/widgets/rep_range.dart';
 import 'package:gym_app/widgets/strength_set_row.dart';
 import 'package:gym_app/widgets/swap_workout.dart';
 import 'package:gym_app/widgets/ui.dart';
+import 'package:gym_app/widgets/workout_changes.dart';
 
 class LogSessionScreen extends ConsumerStatefulWidget {
   const LogSessionScreen({super.key, this.routineId, this.day});
@@ -307,13 +311,29 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
                     ],
                   ],
                 ),
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: SwapWorkoutButton(
-                    routineId: form.routineId,
-                    day: form.day,
-                    onSwapped: _load,
-                  ),
+                Row(
+                  children: [
+                    SwapWorkoutButton(
+                      routineId: form.routineId,
+                      day: form.day,
+                      onSwapped: _load,
+                    ),
+                    const Spacer(),
+                    if (hasStrength) ...[
+                      IconButton(
+                        key: const Key('log-undo'),
+                        tooltip: s.text('Undo last change'),
+                        onPressed: () => _undo(form),
+                        icon: const Icon(Icons.undo),
+                      ),
+                      IconButton(
+                        key: const Key('log-history'),
+                        tooltip: s.text('Changes today'),
+                        onPressed: () => _history(form),
+                        icon: const Icon(Icons.history),
+                      ),
+                    ],
+                  ],
                 ),
                 if (_pastDay) ...[
                   const SizedBox(height: 8),
@@ -396,6 +416,17 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
                       ),
                   ],
                 ),
+                if (hasStrength) ...[
+                  Center(
+                    child: TextButton.icon(
+                      key: const Key('log-add-exercise'),
+                      onPressed: () => _addExercise(form),
+                      icon: const Icon(Icons.playlist_add),
+                      label: Text(s.text('Add exercise')),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 if (hasStrength && done > 0) ...[
                   Center(
                     child: OutlinedButton.icon(
@@ -489,29 +520,366 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
     final taken = {
       for (final exercise in form.exercises) _currentExercise(exercise),
     };
-    taken.remove(_currentExercise(seed));
+    final from = _currentExercise(seed);
+    taken.remove(from);
+    final catalog = await ref.read(exerciseCatalogProvider.future);
+    if (!mounted) {
+      return;
+    }
     final options = [
-      for (final exercise in Exercise.catalog)
+      for (final exercise in catalog)
         if (exercise.kind == seed.exercise.kind && !taken.contains(exercise))
           exercise,
     ];
     final picked = await showExercisePicker(
       context,
       options,
-      title: context.s.exerciseName(_currentExercise(seed)),
-      initialGroup: _currentExercise(seed).muscleGroup,
+      title: context.s.exerciseName(from),
+      initialGroup: from.muscleGroup,
     );
+    if (!mounted || picked == null || picked == from) {
+      return;
+    }
+    final toRoutine = await confirmSwap(context, from, picked);
+    if (!mounted || toRoutine == null) {
+      return;
+    }
+    await _restructure(
+      form,
+      'Swapped exercise',
+      picked,
+      (plan) {
+        final at = _entryOf(plan, from);
+        final entry = plan[at];
+        final drafts = _sets[seed.exercise] ?? const <_SetDraft>[];
+        // Sets already logged stay with the old exercise; the rest go to
+        // the new one.
+        final kept = drafts.lastIndexWhere((draft) => draft.done) + 1;
+        if (kept == 0) {
+          plan[at] = entry.copyWith(exercise: picked);
+          return;
+        }
+        if (kept >= entry.sets.length) {
+          return;
+        }
+        plan
+          ..[at] = entry.copyWith(sets: entry.sets.sublist(0, kept))
+          ..insert(
+            at + 1,
+            DayPlanExercise(
+              exercise: picked,
+              origin: entry.origin,
+              groupId: entry.groupId,
+              sets: entry.sets.sublist(kept),
+            ),
+          );
+      },
+      routine: toRoutine
+          ? (repository) => repository.replaceWorkoutExercise(
+              workoutId: form.workoutId,
+              from: from,
+              to: picked,
+            )
+          : null,
+    );
+  }
+
+  /// The day's plan as the log shows it now, pending edits included.
+  List<DayPlanExercise> _planFromDrafts(LogFormData form) {
+    return [
+      for (final seed in _ordered(form))
+        DayPlanExercise(
+          exercise: _currentExercise(seed),
+          origin: seed.origin,
+          groupId: seed.groupId,
+          sets: [
+            for (final draft in _sets[seed.exercise] ?? const <_SetDraft>[])
+              PlannedSet(
+                reps: draft.done ? draft.placeholderReps : draft.displayReps,
+                repsMax: draft.warmup ? null : draft.range?.max,
+                weightKg: draft.done ? draft.placeholderKg : draft.displayKg,
+                warmup: draft.warmup,
+              ),
+          ],
+        ),
+    ];
+  }
+
+  int _entryOf(List<DayPlanExercise> plan, Exercise exercise) =>
+      plan.indexWhere((entry) => entry.exercise == exercise);
+
+  /// Changes the structure of the day: [change] edits the plan, which is
+  /// saved with [before] run against the log first and [routine] against
+  /// the routine after, as one change of the day's history. Then the log
+  /// and Train reload.
+  Future<void> _restructure(
+    LogFormData form,
+    String label,
+    Exercise? exercise,
+    void Function(List<DayPlanExercise> plan) change, {
+    Future<void> Function(GymRepository repository)? before,
+    Future<void> Function(GymRepository repository)? routine,
+  }) async {
+    final plan = _planFromDrafts(form);
+    change(plan);
+    try {
+      await ref.mutate(
+        (repository) => repository.recordDayChange(
+          routineId: form.routineId,
+          day: form.day,
+          label: label,
+          exercise: exercise,
+          action: () async {
+            await before?.call(repository);
+            await repository.saveDayPlan(
+              routineId: form.routineId,
+              day: form.day,
+              workoutId: form.workoutId,
+              plan: plan,
+            );
+            await routine?.call(repository);
+          },
+        ),
+      );
+    } on ArgumentError catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() => _error = context.s.errorMessage(error));
+      return;
+    }
+    await _afterChange();
+  }
+
+  /// Reloads the log and the running workout after a change.
+  Future<void> _afterChange() async {
+    await ref.read(autopilotProvider.notifier).reload();
+    if (mounted) {
+      await _load();
+    }
+  }
+
+  /// Runs [action] as one change of the day's history.
+  Future<void> _record(
+    LogFormData form,
+    String label,
+    Exercise exercise,
+    Future<void> Function(GymRepository repository) action,
+  ) {
+    return ref.mutate(
+      (repository) => repository.recordDayChange(
+        routineId: form.routineId,
+        day: form.day,
+        label: label,
+        exercise: exercise,
+        action: () => action(repository),
+      ),
+    );
+  }
+
+  Future<void> _addSet(LogFormData form, LogExerciseSeed seed) async {
+    final exercise = _currentExercise(seed);
+    final kind = await askSetKind(context, exercise);
+    if (!mounted || kind == null) {
+      return;
+    }
+    final warmup = kind == AddedSetKind.warmup;
+    final drafts = _sets[seed.exercise] ?? const <_SetDraft>[];
+    final like = drafts.lastWhere(
+      (draft) => draft.warmup == warmup,
+      orElse: () => drafts.isEmpty ? _SetDraft.empty() : drafts.last,
+    );
+    final edited = await editStrengthSet(
+      context,
+      weightKg: warmup && !like.warmup
+          ? (like.displayKg / 2 / 2.5).round() * 2.5
+          : like.displayKg,
+      reps: like.displayReps,
+      title: warmup ? 'Add warm-up' : 'Add set',
+      exercise: exercise,
+    );
+    if (!mounted || edited == null) {
+      return;
+    }
+    final at = warmup
+        ? drafts.where((draft) => draft.warmup).length
+        : drafts.length;
+    await _restructure(
+      form,
+      warmup ? 'Added warm-up' : 'Added set',
+      exercise,
+      (plan) {
+        final entry = _entryOf(plan, exercise);
+        plan[entry] = plan[entry].copyWith(
+          sets: [...plan[entry].sets]
+            ..insert(
+              at,
+              PlannedSet(
+                reps: edited.reps,
+                repsMax: warmup ? null : like.range?.max,
+                weightKg: edited.weightKg,
+                warmup: warmup,
+              ),
+            ),
+        );
+      },
+      before: warmup
+          ? (repository) => repository.openSetSlot(
+              routineId: form.routineId,
+              loggedOn: form.day,
+              exercise: exercise,
+              setIndex: at,
+            )
+          : null,
+    );
+  }
+
+  Future<void> _addExercise(LogFormData form) async {
+    final taken = {
+      for (final exercise in form.exercises) _currentExercise(exercise),
+    };
+    final catalog = await ref.read(exerciseCatalogProvider.future);
+    if (!mounted) {
+      return;
+    }
+    final picked = await showExercisePicker(context, [
+      for (final exercise in catalog)
+        if (exercise.kind == ExerciseKind.strength && !taken.contains(exercise))
+          exercise,
+    ]);
     if (!mounted || picked == null) {
       return;
     }
-    setState(() {
-      if (picked == seed.exercise) {
-        _swapped.remove(seed.exercise);
-      } else {
-        _swapped[seed.exercise] = picked;
+    final repository = await ref.read(repositoryProvider.future);
+    final last = await repository.lastLoggedWeight(picked);
+    if (!mounted) {
+      return;
+    }
+    final added = await askNewExercise(
+      context,
+      picked,
+      weightKg: last ?? 0,
+      askPlace: false,
+    );
+    if (!mounted || added == null) {
+      return;
+    }
+    await _restructure(
+      form,
+      'Added exercise',
+      picked,
+      (plan) => plan.add(
+        DayPlanExercise(
+          exercise: picked,
+          origin: null,
+          sets: [
+            for (var index = 0; index < added.sets; index++)
+              PlannedSet(reps: added.reps, weightKg: added.weightKg),
+          ],
+        ),
+      ),
+      routine: added.toRoutine
+          ? (repository) => repository.addExercise(
+              workoutId: form.workoutId,
+              exercise: picked,
+              sets: added.sets,
+              reps: added.reps,
+              targetWeightKg: added.weightKg,
+            )
+          : null,
+    );
+  }
+
+  Future<void> _undo(LogFormData form, {int? id}) async {
+    final repository = await ref.read(repositoryProvider.future);
+    final undone = await repository.undoDayChange(
+      routineId: form.routineId,
+      day: form.day,
+      id: id,
+    );
+    ref.read(dataRevisionProvider.notifier).bump();
+    await _afterChange();
+    if (!mounted) {
+      return;
+    }
+    final s = context.s;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            undone == null
+                ? s.text('Nothing to undo yet.')
+                : '${s.text('Undone.')} ${s.text(undone.label)}',
+          ),
+        ),
+      );
+  }
+
+  Future<void> _history(LogFormData form) async {
+    final repository = await ref.read(repositoryProvider.future);
+    final changes = await repository.dayHistory(form.routineId, form.day);
+    if (!mounted) {
+      return;
+    }
+    final picked = await showDayHistory(context, changes);
+    if (!mounted || picked == null) {
+      return;
+    }
+    await _undo(form, id: picked.id);
+  }
+
+  /// Turns a done work set into a warm-up, or back. A done work set asks
+  /// whether to keep the planned number of work sets.
+  Future<void> _toggleWarmup(
+    LogFormData form,
+    LogExerciseSeed seed,
+    int index,
+  ) async {
+    final drafts = _sets[seed.exercise]!;
+    final draft = drafts[index];
+    final exercise = _currentExercise(seed);
+    var keep = false;
+    if (!draft.warmup) {
+      final choice = await askWarmupChoice(
+        context,
+        drafts.where((other) => !other.warmup).length,
+      );
+      if (!mounted || choice == null) {
+        return;
       }
-      _error = null;
-    });
+      keep = choice == WarmupChoice.keepWorkSets;
+    }
+    await _restructure(
+      form,
+      draft.warmup ? 'Marked as work set' : 'Marked as warm-up',
+      exercise,
+      (plan) {
+        final entry = _entryOf(plan, exercise);
+        final sets = [...plan[entry].sets];
+        final set = sets[index].copyWith(warmup: !draft.warmup);
+        sets[index] = set;
+        if (keep) {
+          final work = sets.lastWhere(
+            (other) => !other.warmup,
+            orElse: () => set,
+          );
+          sets.add(
+            work.copyWith(warmup: false, weightKg: () => draft.displayKg),
+          );
+        }
+        plan[entry] = plan[entry].copyWith(sets: sets);
+      },
+      before: draft.done
+          ? (repository) => repository.setLoggedWarmup(
+              routineId: form.routineId,
+              loggedOn: form.day,
+              exercise: exercise,
+              setIndex: index,
+              warmup: !draft.warmup,
+            )
+          : null,
+    );
   }
 
   Future<void> _editSet(
@@ -536,12 +904,17 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
       canDelete: true,
       showPlates: _currentExercise(seed).equipment == Equipment.barbell,
       exercise: _currentExercise(seed),
+      warmup: draft.warmup,
     );
     if (!mounted || edited == null) {
       return;
     }
     if (edited.deleted) {
       await _deleteSet(form, seed, index);
+      return;
+    }
+    if (edited.toggledWarmup) {
+      await _toggleWarmup(form, seed, index);
       return;
     }
     setState(() {
@@ -570,29 +943,24 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
     LogExerciseSeed seed,
     int index,
   ) async {
-    try {
-      await ref.mutate(
-        (repository) => repository.deleteStrengthSet(
-          routineId: form.routineId,
-          loggedOn: form.day,
-          exercise: _currentExercise(seed),
-          setIndex: index,
-        ),
-      );
-    } on ArgumentError catch (error) {
-      if (!mounted) {
-        return;
-      }
-      setState(() => _error = context.s.errorMessage(error));
-      return;
-    }
-    if (!mounted) {
-      return;
-    }
-    setState(() {
-      _sets[seed.exercise]!.removeAt(index);
-      _error = null;
-    });
+    final exercise = _currentExercise(seed);
+    await _restructure(
+      form,
+      'Removed set',
+      exercise,
+      (plan) {
+        final entry = _entryOf(plan, exercise);
+        plan[entry] = plan[entry].copyWith(
+          sets: [...plan[entry].sets]..removeAt(index),
+        );
+      },
+      before: (repository) => repository.deleteStrengthSet(
+        routineId: form.routineId,
+        loggedOn: form.day,
+        exercise: exercise,
+        setIndex: index,
+      ),
+    );
   }
 
   Future<void> _toggleSet(
@@ -603,7 +971,10 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
     final draft = _sets[seed.exercise]![index];
     if (draft.done) {
       try {
-        await ref.mutate(
+        await _record(
+          form,
+          'Cleared set',
+          _currentExercise(seed),
           (repository) => repository.clearStrengthSet(
             routineId: form.routineId,
             loggedOn: form.day,
@@ -625,6 +996,7 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
         draft.done = false;
         _error = null;
       });
+      await ref.read(autopilotProvider.notifier).reload();
       return;
     }
     final range = draft.range;
@@ -658,7 +1030,10 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
   ) async {
     final draft = _sets[seed.exercise]![index];
     try {
-      await ref.mutate(
+      await _record(
+        form,
+        draft.done ? 'Edited set' : 'Logged set',
+        _currentExercise(seed),
         (repository) => repository.saveStrengthSet(
           routineId: form.routineId,
           loggedOn: form.day,
@@ -691,6 +1066,7 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
       draft.reps ??= draft.placeholderReps;
       _error = null;
     });
+    await ref.read(autopilotProvider.notifier).reload();
   }
 
   LoggedLift? _readLift(LogExerciseSeed exercise) {
@@ -774,6 +1150,15 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
                       : drafts[index].range,
                 ),
             ],
+          ),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              key: Key('log-add-set-${exercise.exercise.storageKey}'),
+              onPressed: () => _addSet(form, exercise),
+              icon: const Icon(Icons.add, size: 18),
+              label: Text(s.text('Add set')),
+            ),
           ),
           ExerciseAids(
             routineId: form.routineId,
@@ -859,6 +1244,14 @@ Widget _numberField({
 }
 
 class _SetDraft {
+  _SetDraft.empty()
+    : placeholderKg = 0,
+      placeholderReps = 5,
+      range = null,
+      warmup = false,
+      done = false,
+      edited = false;
+
   _SetDraft.fromSeed(StrengthSet set)
     : placeholderKg = set.placeholderKg,
       placeholderReps = set.placeholderReps,

@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 import 'package:gym_app/data/database.dart';
 import 'package:gym_app/domain/dates.dart';
+import 'package:gym_app/domain/day_plan.dart';
 import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/program_templates.dart';
@@ -226,6 +229,12 @@ class GymRepository {
       )..where((row) => row.routineId.equals(id))).go();
       await (_db.delete(
         _db.sessionNotes,
+      )..where((row) => row.routineId.equals(id))).go();
+      await (_db.delete(
+        _db.dayPlanExercises,
+      )..where((row) => row.routineId.equals(id))).go();
+      await (_db.delete(
+        _db.dayHistory,
       )..where((row) => row.routineId.equals(id))).go();
 
       final workouts = await (_db.select(
@@ -1236,6 +1245,75 @@ class GymRepository {
       )..where((row) => row.workoutExerciseId.equals(id))).go();
       await _writeIntervals(id, sprint);
     });
+  }
+
+  /// Puts [to] in place of [from] in [workoutId], keeping its sets, reps
+  /// and rests. The weight starts from the last time [to] was logged, if it
+  /// ever was.
+  Future<void> replaceWorkoutExercise({
+    required int workoutId,
+    required Exercise from,
+    required Exercise to,
+  }) async {
+    if (from == to) {
+      return;
+    }
+    await _ensureCustom(to);
+    final row =
+        await (_db.select(_db.workoutExercises)..where(
+              (row) =>
+                  row.workoutId.equals(workoutId) &
+                  row.exercise.equalsValue(from),
+            ))
+            .getSingleOrNull();
+    if (row == null) {
+      return;
+    }
+    final taken =
+        await (_db.select(_db.workoutExercises)..where(
+              (row) =>
+                  row.workoutId.equals(workoutId) &
+                  row.exercise.equalsValue(to),
+            ))
+            .getSingleOrNull();
+    if (taken != null) {
+      throw ArgumentError('That exercise is already in this workout.');
+    }
+    final last = await lastLoggedWeight(to);
+    await (_db.update(
+      _db.workoutExercises,
+    )..where((other) => other.id.equals(row.id))).write(
+      WorkoutExercisesCompanion(
+        exercise: Value(to),
+        targetWeightKg: last == null ? const Value.absent() : Value(last),
+      ),
+    );
+    if (last != null) {
+      // Per-set weights belonged to the old exercise.
+      await (_db.update(_db.workoutSetTargets)..where(
+            (target) =>
+                target.workoutExerciseId.equals(row.id) &
+                target.isWarmup.equals(false),
+          ))
+          .write(WorkoutSetTargetsCompanion(weightKg: Value(last)));
+    }
+  }
+
+  /// Weight of the last work set of [exercise] ever logged, in any routine.
+  Future<double?> lastLoggedWeight(Exercise exercise) async {
+    final row = await _db
+        .customSelect(
+          'SELECT sl.weight_kg AS weight '
+          'FROM set_logs sl '
+          'INNER JOIN exercise_logs el ON el.id = sl.exercise_log_id '
+          'INNER JOIN sessions s ON s.id = el.session_id '
+          'WHERE el.exercise = ? AND sl.is_warmup = 0 '
+          'AND sl.weight_kg IS NOT NULL '
+          'ORDER BY s.logged_on DESC, sl.set_index DESC LIMIT 1',
+          variables: [Variable.withString(exercise.storageKey)],
+        )
+        .getSingleOrNull();
+    return row?.read<double?>('weight');
   }
 
   Future<void> updateExercise({
@@ -4333,6 +4411,18 @@ class GymRepository {
       return null;
     }
     final logs = await sessionLifts(routineId, day);
+    final plan = await dayPlan(routineId, day, workoutId: today.workoutId);
+    if (plan != null) {
+      return LogFormData(
+        routineId: routineId,
+        workoutId: today.workoutId,
+        trainingSlotId: today.trainingSlotId,
+        day: day,
+        workoutName: today.workoutName,
+        updating: logs.isNotEmpty,
+        exercises: _planSeeds(today.exercises, plan, logs),
+      );
+    }
     final assigned = _assignLogs(today.exercises, logs);
     return LogFormData(
       routineId: routineId,
@@ -4353,6 +4443,484 @@ class GymRepository {
                 : null,
           ),
       ],
+    );
+  }
+
+  /// The log form of a day with its own plan: the plan's exercises and
+  /// sets, each with the rests and progression of the workout exercise it
+  /// stands for, and what was logged for it.
+  List<LogExerciseSeed> _planSeeds(
+    List<PrescribedExercise> prescribed,
+    List<DayPlanExercise> plan,
+    List<LoggedLift> logs,
+  ) {
+    final unused = [...logs];
+    LoggedLift? take(Exercise exercise) {
+      final at = unused.indexWhere((lift) => lift.exercise == exercise);
+      return at < 0 ? null : unused.removeAt(at);
+    }
+
+    final strength = [
+      for (final exercise in prescribed)
+        if (exercise.exercise.kind == ExerciseKind.strength) exercise,
+    ];
+    final seeds = <LogExerciseSeed>[];
+    for (final entry in plan) {
+      PrescribedExercise? base;
+      for (final exercise in prescribed) {
+        if (exercise.exercise.storageKey == entry.origin) {
+          base = exercise;
+          break;
+        }
+      }
+      if (entry.exercise.kind != ExerciseKind.strength) {
+        if (base != null) {
+          seeds.add(_seedExercise(base, take(base.exercise)));
+        }
+        continue;
+      }
+      final work = [
+        for (final set in entry.sets)
+          if (!set.warmup) set,
+      ];
+      final same = base != null && base.exercise == entry.exercise;
+      final rests = base ?? strength.firstOrNull;
+      final first = work.firstOrNull ?? entry.sets.firstOrNull;
+      final planned = PrescribedExercise(
+        exercise: entry.exercise,
+        sets: work.length,
+        reps: base?.reps ?? first?.reps ?? 0,
+        repsMax: base?.repsMax ?? first?.repsMax,
+        weightKg: work.lastOrNull?.weightKg ?? base?.weightKg,
+        restSeconds: rests?.restSeconds ?? defaultRestSeconds,
+        exerciseRestSeconds:
+            rests?.exerciseRestSeconds ?? defaultExerciseRestSeconds,
+        previousKg: same ? base.previousKg : null,
+        previousReps: same ? base.previousReps : null,
+        plannedSets: entry.sets,
+        groupId: entry.groupId,
+        groupRestSeconds: base?.groupRestSeconds,
+        planReps: base?.planReps ?? first?.reps,
+      );
+      seeds.add(
+        _seedExercise(
+          planned,
+          take(entry.exercise),
+          origin: entry.origin,
+          added: entry.origin == null,
+        ),
+      );
+    }
+    return seeds;
+  }
+
+  /// The day's own plan of [routineId] on [day], or null when the day
+  /// follows the routine. With [workoutId], a plan saved for another
+  /// workout (the day was swapped since) counts as none.
+  Future<List<DayPlanExercise>?> dayPlan(
+    int routineId,
+    DateTime day, {
+    int? workoutId,
+  }) async {
+    final rows =
+        await (_db.select(_db.dayPlanExercises)
+              ..where(
+                (row) =>
+                    row.routineId.equals(routineId) &
+                    row.day.equals(formatIsoDate(day)),
+              )
+              ..orderBy([(row) => OrderingTerm.asc(row.position)]))
+            .get();
+    if (rows.isEmpty ||
+        (workoutId != null && rows.any((row) => row.workoutId != workoutId))) {
+      return null;
+    }
+    return [
+      for (final row in rows)
+        DayPlanExercise(
+          exercise: row.exercise,
+          origin: row.origin,
+          groupId: row.groupId,
+          sets: DayPlanExercise.decodeSets(row.sets),
+        ),
+    ];
+  }
+
+  /// Saves [plan] as the structure of [workoutId] on [day], for this day
+  /// only. The routine is left alone.
+  Future<void> saveDayPlan({
+    required int routineId,
+    required DateTime day,
+    required int workoutId,
+    required List<DayPlanExercise> plan,
+  }) {
+    final iso = formatIsoDate(day);
+    final seen = <Exercise>{};
+    for (final entry in plan) {
+      if (!seen.add(entry.exercise)) {
+        throw ArgumentError('Each exercise is logged once.');
+      }
+    }
+    return _db.transaction(() async {
+      for (final entry in plan) {
+        await _ensureCustom(entry.exercise);
+      }
+      await (_db.delete(_db.dayPlanExercises)..where(
+            (row) => row.routineId.equals(routineId) & row.day.equals(iso),
+          ))
+          .go();
+      for (final (position, entry) in plan.indexed) {
+        await _db
+            .into(_db.dayPlanExercises)
+            .insert(
+              DayPlanExercisesCompanion.insert(
+                routineId: routineId,
+                day: iso,
+                workoutId: workoutId,
+                position: position,
+                exercise: entry.exercise,
+                origin: Value(entry.origin),
+                groupId: Value(entry.groupId),
+                sets: DayPlanExercise.encodeSets(entry.sets),
+              ),
+            );
+      }
+    });
+  }
+
+  /// Most changes a day keeps to undo.
+  static const dayHistoryLimit = 100;
+
+  /// Runs [action], a change to the workout of [routineId] on [day], and
+  /// keeps the day as it was before it so [undoDayChange] can bring it
+  /// back. [label] says what the change did and [exercise] what it was
+  /// about. Nothing is kept when [action] throws.
+  Future<T> recordDayChange<T>({
+    required int routineId,
+    required DateTime day,
+    required String label,
+    Exercise? exercise,
+    required Future<T> Function() action,
+  }) async {
+    final iso = formatIsoDate(day);
+    final snapshot = await _daySnapshot(routineId, iso);
+    final id = await _db
+        .into(_db.dayHistory)
+        .insert(
+          DayHistoryCompanion.insert(
+            routineId: routineId,
+            day: iso,
+            label: label,
+            detail: Value(exercise?.storageKey ?? ''),
+            at: DateTime.now(),
+            snapshot: snapshot,
+          ),
+        );
+    try {
+      final result = await action();
+      final old =
+          await (_db.select(_db.dayHistory)
+                ..where(
+                  (row) =>
+                      row.routineId.equals(routineId) & row.day.equals(iso),
+                )
+                ..orderBy([(row) => OrderingTerm.desc(row.id)])
+                ..limit(1, offset: dayHistoryLimit))
+              .getSingleOrNull();
+      if (old != null) {
+        await (_db.delete(_db.dayHistory)..where(
+              (row) =>
+                  row.routineId.equals(routineId) &
+                  row.day.equals(iso) &
+                  row.id.isSmallerOrEqualValue(old.id),
+            ))
+            .go();
+      }
+      return result;
+    } catch (_) {
+      await (_db.delete(
+        _db.dayHistory,
+      )..where((row) => row.id.equals(id))).go();
+      rethrow;
+    }
+  }
+
+  /// Changes made to the workout of [routineId] on [day], newest first.
+  Future<List<DayChange>> dayHistory(int routineId, DateTime day) async {
+    final rows =
+        await (_db.select(_db.dayHistory)
+              ..where(
+                (row) =>
+                    row.routineId.equals(routineId) &
+                    row.day.equals(formatIsoDate(day)),
+              )
+              ..orderBy([(row) => OrderingTerm.desc(row.id)]))
+            .get();
+    return [
+      for (final row in rows)
+        DayChange(id: row.id, label: row.label, detail: row.detail, at: row.at),
+    ];
+  }
+
+  /// Undoes change [id] of [routineId] on [day] and every change after it:
+  /// the day's strength logs and plan go back to how they were before it.
+  /// Null [id] undoes the last change. Returns the change undone, or null
+  /// when there was nothing to undo.
+  Future<DayChange?> undoDayChange({
+    required int routineId,
+    required DateTime day,
+    int? id,
+  }) {
+    final iso = formatIsoDate(day);
+    return _db.transaction(() async {
+      final query = _db.select(_db.dayHistory)
+        ..where(
+          (row) =>
+              row.routineId.equals(routineId) &
+              row.day.equals(iso) &
+              (id == null ? const Constant(true) : row.id.equals(id)),
+        )
+        ..orderBy([(row) => OrderingTerm.desc(row.id)])
+        ..limit(1);
+      final row = await query.getSingleOrNull();
+      if (row == null) {
+        return null;
+      }
+      await _restoreDay(routineId, iso, row.snapshot);
+      await (_db.delete(_db.dayHistory)..where(
+            (other) =>
+                other.routineId.equals(routineId) &
+                other.day.equals(iso) &
+                other.id.isBiggerOrEqualValue(row.id),
+          ))
+          .go();
+      return DayChange(
+        id: row.id,
+        label: row.label,
+        detail: row.detail,
+        at: row.at,
+      );
+    });
+  }
+
+  /// The strength logs and plan of a day, as JSON.
+  Future<String> _daySnapshot(int routineId, String iso) async {
+    final plan =
+        await (_db.select(_db.dayPlanExercises)
+              ..where(
+                (row) => row.routineId.equals(routineId) & row.day.equals(iso),
+              )
+              ..orderBy([(row) => OrderingTerm.asc(row.position)]))
+            .get();
+    final session = await _sessionOn(routineId, iso);
+    final logs = <Map<String, Object?>>[];
+    if (session != null) {
+      final rows = await (_db.select(
+        _db.exerciseLogs,
+      )..where((row) => row.sessionId.equals(session.id))).get();
+      for (final log in rows) {
+        if (log.exercise.kind != ExerciseKind.strength) {
+          continue;
+        }
+        final sets = await (_db.select(
+          _db.setLogs,
+        )..where((row) => row.exerciseLogId.equals(log.id))).get();
+        logs.add({
+          'exercise': log.exercise.storageKey,
+          'weightKg': log.weightKg,
+          'targetReps': log.targetReps,
+          'sets': [for (final set in sets) set.toJson()],
+        });
+      }
+    }
+    return jsonEncode({
+      'plan': [
+        for (final row in plan)
+          {
+            'workoutId': row.workoutId,
+            'exercise': row.exercise.storageKey,
+            'origin': row.origin,
+            'groupId': row.groupId,
+            'sets': row.sets,
+          },
+      ],
+      'session': session == null
+          ? null
+          : {
+              'workoutId': session.workoutId,
+              'trainingSlotId': session.trainingSlotId,
+              'startedAt': session.startedAt?.millisecondsSinceEpoch,
+              'finishedAt': session.finishedAt?.millisecondsSinceEpoch,
+            },
+      'logs': logs,
+    });
+  }
+
+  /// Puts back a day saved by [_daySnapshot]. Cardio logs stay as they are.
+  Future<void> _restoreDay(int routineId, String iso, String text) async {
+    final data = jsonDecode(text) as Map<String, Object?>;
+    await (_db.delete(_db.dayPlanExercises)..where(
+          (row) => row.routineId.equals(routineId) & row.day.equals(iso),
+        ))
+        .go();
+    for (final (position, item) in (data['plan'] as List).indexed) {
+      final entry = item as Map<String, Object?>;
+      await _db
+          .into(_db.dayPlanExercises)
+          .insert(
+            DayPlanExercisesCompanion.insert(
+              routineId: routineId,
+              day: iso,
+              workoutId: entry['workoutId'] as int,
+              position: position,
+              exercise: Exercise.fromStorage(entry['exercise'] as String),
+              origin: Value(entry['origin'] as String?),
+              groupId: Value(entry['groupId'] as int?),
+              sets: entry['sets'] as String,
+            ),
+          );
+    }
+    var session = await _sessionOn(routineId, iso);
+    if (session != null) {
+      final rows = await (_db.select(
+        _db.exerciseLogs,
+      )..where((row) => row.sessionId.equals(session.id))).get();
+      for (final log in rows) {
+        if (log.exercise.kind != ExerciseKind.strength) {
+          continue;
+        }
+        await (_db.delete(
+          _db.setLogs,
+        )..where((row) => row.exerciseLogId.equals(log.id))).go();
+        await (_db.delete(
+          _db.exerciseLogs,
+        )..where((row) => row.id.equals(log.id))).go();
+      }
+    }
+    final saved = data['session'] as Map<String, Object?>?;
+    if (saved == null) {
+      if (session != null && !await _sessionHasLogs(session.id)) {
+        await (_db.delete(
+          _db.sessions,
+        )..where((row) => row.id.equals(session.id))).go();
+      }
+      return;
+    }
+    DateTime? time(Object? millis) =>
+        millis is int ? DateTime.fromMillisecondsSinceEpoch(millis) : null;
+    final values = SessionsCompanion(
+      workoutId: Value(saved['workoutId'] as int),
+      trainingSlotId: Value(saved['trainingSlotId'] as int?),
+      startedAt: Value(time(saved['startedAt'])),
+      finishedAt: Value(time(saved['finishedAt'])),
+    );
+    final int sessionId;
+    if (session == null) {
+      sessionId = await _db
+          .into(_db.sessions)
+          .insert(
+            values.copyWith(routineId: Value(routineId), loggedOn: Value(iso)),
+          );
+    } else {
+      sessionId = session.id;
+      await (_db.update(
+        _db.sessions,
+      )..where((row) => row.id.equals(sessionId))).write(values);
+    }
+    for (final item in data['logs'] as List) {
+      final log = item as Map<String, Object?>;
+      final logId = await _db
+          .into(_db.exerciseLogs)
+          .insert(
+            ExerciseLogsCompanion.insert(
+              sessionId: sessionId,
+              exercise: Exercise.fromStorage(log['exercise'] as String),
+              weightKg: (log['weightKg'] as num).toDouble(),
+              targetReps: Value(log['targetReps'] as int?),
+            ),
+          );
+      for (final set in log['sets'] as List) {
+        final row = SetLog.fromJson(set as Map<String, Object?>)
+            .copyWith(exerciseLogId: logId);
+        await _db
+            .into(_db.setLogs)
+            .insert(row.toCompanion(true).copyWith(id: const Value.absent()));
+      }
+    }
+  }
+
+  /// Turns logged set [setIndex] of [exercise] on [loggedOn] into a warm-up,
+  /// or back into a work set. A warm-up aims at no rep range.
+  Future<void> setLoggedWarmup({
+    required int routineId,
+    required DateTime loggedOn,
+    required Exercise exercise,
+    required int setIndex,
+    required bool warmup,
+  }) async {
+    final session = await _sessionOn(routineId, formatIsoDate(loggedOn));
+    if (session == null) {
+      return;
+    }
+    final log =
+        await (_db.select(_db.exerciseLogs)..where(
+              (row) =>
+                  row.sessionId.equals(session.id) &
+                  row.exercise.equalsValue(exercise),
+            ))
+            .getSingleOrNull();
+    if (log == null) {
+      return;
+    }
+    await (_db.update(_db.setLogs)..where(
+          (row) =>
+              row.exerciseLogId.equals(log.id) & row.setIndex.equals(setIndex),
+        ))
+        .write(
+          SetLogsCompanion(
+            isWarmup: Value(warmup),
+            rpe: warmup ? const Value(null) : const Value.absent(),
+            repsMin: warmup ? const Value(null) : const Value.absent(),
+            repsMax: warmup ? const Value(null) : const Value.absent(),
+          ),
+        );
+    await _refreshExerciseWeight(log.id);
+  }
+
+  /// Makes room for a set at [setIndex] of [exercise] on [loggedOn]: logged
+  /// sets from that place on move one down.
+  Future<void> openSetSlot({
+    required int routineId,
+    required DateTime loggedOn,
+    required Exercise exercise,
+    required int setIndex,
+  }) async {
+    final session = await _sessionOn(routineId, formatIsoDate(loggedOn));
+    if (session == null) {
+      return;
+    }
+    final log =
+        await (_db.select(_db.exerciseLogs)..where(
+              (row) =>
+                  row.sessionId.equals(session.id) &
+                  row.exercise.equalsValue(exercise),
+            ))
+            .getSingleOrNull();
+    if (log == null) {
+      return;
+    }
+    // Two steps so the unique (log, index) pairs never collide.
+    await _db.customUpdate(
+      'UPDATE set_logs SET set_index = -set_index - 1 '
+      'WHERE exercise_log_id = ? AND set_index >= ?',
+      variables: [Variable.withInt(log.id), Variable.withInt(setIndex)],
+      updates: {_db.setLogs},
+    );
+    await _db.customUpdate(
+      'UPDATE set_logs SET set_index = -set_index '
+      'WHERE exercise_log_id = ? AND set_index < 0',
+      variables: [Variable.withInt(log.id)],
+      updates: {_db.setLogs},
     );
   }
 
@@ -5109,11 +5677,15 @@ class GymRepository {
     PrescribedExercise exercise,
     LoggedLift? logged, {
     Exercise? substitute,
+    String? origin,
+    bool added = false,
   }) {
     final kind = exercise.exercise.kind;
     return LogExerciseSeed(
       exercise: exercise.exercise,
       substitute: substitute,
+      origin: origin,
+      added: added,
       sets: exercise.sets,
       targetReps: exercise.planReps,
       weightKg: kind == ExerciseKind.strength
@@ -5262,6 +5834,22 @@ class GymRepository {
             warmup: true,
           ),
         ...planned.skip(plannedWarmups),
+      ];
+    }
+    // Sets logged past the plan (added during the session) still show.
+    final last = slots.keys.fold(-1, (top, index) => index > top ? index : top);
+    if (last >= planned.length) {
+      planned = [
+        ...planned,
+        for (var index = planned.length; index <= last; index++)
+          PlannedSet(
+            reps: slots[index] == null
+                ? exercise.reps
+                : logged!.reps[slots[index]!],
+            weightKg: slots[index] == null
+                ? placeholder
+                : logged!.setWeights?.elementAtOrNull(slots[index]!),
+          ),
       ];
     }
     return [

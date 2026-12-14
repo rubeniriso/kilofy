@@ -78,14 +78,17 @@ Recorre el entreno serie a serie, también con la app en segundo plano.
 2. En cada serie: peso, reps, discos por lado, «la última vez», notas y récords. Se puede añadir un calentamiento, cambiar el ejercicio (swap filtrado por grupo muscular) o, en modo avanzado, marcar el RPE.
 3. *Next* abre el descanso con −/+ (5, 10, 30 s). Ahí se corrige la serie anterior. Al terminar, pasa sola a la siguiente; 💤+ da 30 s más si te has pasado.
 4. Se puede ir atrás y adelante por series hechas y reordenar los ejercicios pendientes desde el resumen.
-5. Una barra bajo la cabecera, con una pesa o un reloj, enseña la serie o el descanso en curso desde cualquier pantalla. La notificación hace lo mismo, con botones, y suena 5 s antes y al terminar el descanso.
-6. Al acabar, el resumen: duración, volumen, comparación con la última vez y récords batidos.
+5. El selector de reps se desliza (izquierda/derecha o arriba/abajo) con una vibración por paso; − / + siguen ahí.
+6. Editar sobre la marcha (menú ⋮): añadir series (efectivas o de calentamiento), quitar la serie en pantalla (o deslizarla en el resumen), añadir un ejercicio (después del actual o al final) y ver los cambios de hoy. El swap y el ejercicio añadido preguntan «Guardar en la rutina de ahora en adelante». Deshacer (↶) quita el último cambio; en el historial, tocar un cambio deshace hasta ahí.
+7. Convertir en calentamiento una serie ya hecha pregunta si mantener las series efectivas (añade una al final) o quedarse con una menos.
+8. Una barra bajo la cabecera, con una pesa o un reloj, enseña la serie o el descanso en curso desde cualquier pantalla. La notificación hace lo mismo, con botones, y suena 5 s antes y al terminar el descanso.
+9. Al acabar, el resumen: duración, volumen, comparación con la última vez y récords batidos.
 
 Los intervalos de sprint van con su cronómetro: 5 s de gracia, el primer intervalo es el calentamiento, el círculo se llena en el sentido de las agujas del reloj y enseña la velocidad y el intervalo (2/8).
 
 ## Registrar a mano
 
-Cada serie sale con el objetivo en gris. El lápiz cambia peso y reps; la casilla la marca hecha y la guarda sola (si no cambias nada, se guarda el objetivo). En series con rango, se apuntan las reps hechas y una barrita muestra dónde cae en el rango. *Change exercise* cambia un ejercicio solo en esa sesión. Se pueden registrar días pasados, no futuros.
+Cada serie sale con el objetivo en gris. El lápiz cambia peso y reps; la casilla la marca hecha y la guarda sola (si no cambias nada, se guarda el objetivo). En series con rango, se apuntan las reps hechas y una barrita muestra dónde cae en el rango. *Change exercise* cambia un ejercicio solo en esa sesión (o en la rutina, si se marca). Cada ejercicio tiene «Añadir serie» y abajo está «Añadir ejercicio»; la hoja de una serie la borra o la convierte en calentamiento. Deshacer e historial arriba. Todo lo que cambia aquí aparece en Entrenar, y al revés. Se pueden registrar días pasados, no futuros.
 
 ## Plantilla de 12 semanas
 

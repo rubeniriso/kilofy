@@ -4,6 +4,7 @@ import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gym_app/data/gym_repository.dart';
 import 'package:gym_app/domain/dates.dart';
+import 'package:gym_app/domain/day_plan.dart';
 import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/supersets.dart';
@@ -28,9 +29,18 @@ class AutopilotStep {
     this.weight,
     this.reps,
     this.rpe,
+    this.origin,
+    this.groupId,
   }) : edited = done;
 
   Exercise exercise;
+
+  /// Storage key of the workout exercise this set belongs to, even after a
+  /// swap. Null for an exercise added to the day.
+  String? origin;
+
+  /// Superset or circuit of the exercise, as in the workout.
+  int? groupId;
 
   /// Position among the logged sets of the exercise, warm-ups first. Moves
   /// when warm-ups are added in front of it.
@@ -41,9 +51,9 @@ class AutopilotStep {
   /// exercise, and how many work sets it has. See [renumberSteps].
   var number = 1;
   var workCount = 1;
-  final double placeholderKg;
-  final int placeholderReps;
-  final int restSeconds;
+  double placeholderKg;
+  int placeholderReps;
+  int restSeconds;
   final int targetReps;
 
   /// Warm-up sets do not count for progression. A set just done can be
@@ -54,7 +64,7 @@ class AutopilotStep {
   final int warmupCount;
 
   /// Top of the planned rep range. Null is a fixed rep count.
-  final int? placeholderRepsMax;
+  int? placeholderRepsMax;
 
   /// The range the set aimed at when it was logged. Wins over the plan.
   final RepRange? loggedRange;
@@ -214,7 +224,9 @@ class AutopilotSession {
       }
       steps.add(
         AutopilotStep(
-            exercise: exercise.exercise,
+            exercise: exercise.current,
+            origin: exercise.origin,
+            groupId: exercise.groupId,
             setIndex: index,
             setCount: exercise.sets,
             placeholderKg: set.placeholderKg,
@@ -535,6 +547,7 @@ class AutopilotController extends Notifier<AutopilotSession?> {
       ..removeRange(start, session.steps.length)
       ..addAll(groups.expand((group) => group));
     _emit();
+    unawaited(_savePlan(session));
   }
 
   void goToNextSet() {
@@ -575,51 +588,12 @@ class AutopilotController extends Notifier<AutopilotSession?> {
   /// Puts a warm-up set in front of the work sets of the current exercise,
   /// after any warm-ups it already has. It is logged as a warm-up, so it does
   /// not count for progression.
-  void addWarmup(double weightKg, int reps) {
+  Future<void> addWarmup(double weightKg, int reps) async {
     final session = state;
     if (session == null || !canAddWarmup) {
       return;
     }
-    final steps = session.steps;
-    final key = session.current.exercise.storageKey;
-    var at = session.index;
-    while (at < steps.length &&
-        steps[at].exercise.storageKey == key &&
-        steps[at].warmup) {
-      at++;
-    }
-    final before = at < steps.length && steps[at].exercise.storageKey == key
-        ? steps[at]
-        : steps[at - 1];
-    final setIndex = before.warmup ? before.setIndex + 1 : before.setIndex;
-    for (final step in steps) {
-      if (step.exercise.storageKey == key && step.setIndex >= setIndex) {
-        step.setIndex += 1;
-      }
-    }
-    steps.insert(
-      at,
-      AutopilotStep(
-        exercise: before.exercise,
-        setIndex: setIndex,
-        setCount: before.setCount,
-        placeholderKg: weightKg,
-        placeholderReps: reps,
-        restSeconds: before.warmup
-            ? before.restSeconds
-            : steps
-                  .firstWhere(
-                    (step) => step.exercise.storageKey == key && !step.warmup,
-                  )
-                  .restSeconds,
-        targetReps: before.targetReps,
-        warmup: true,
-        done: false,
-      ),
-    );
-    renumberSteps(steps);
-    session.error = null;
-    _emit();
+    await addSet(session.current, weightKg: weightKg, reps: reps, warmup: true);
   }
 
   /// Whether the current exercise can be swapped: the lifter is about to
@@ -632,8 +606,9 @@ class AutopilotController extends Notifier<AutopilotSession?> {
   }
 
   /// Does [exercise] instead of the current one for the sets of it still to
-  /// do in this session. Done sets and the routine stay as they are.
-  void swapExercise(Exercise exercise) {
+  /// do in this session. Done sets stay as they are. With [toRoutine] the
+  /// workout swaps it too, from now on.
+  Future<void> swapExercise(Exercise exercise, {bool toRoutine = false}) async {
     final session = state;
     if (session == null || !canSwap) {
       return;
@@ -643,31 +618,41 @@ class AutopilotController extends Notifier<AutopilotSession?> {
     if (from == exercise) {
       return;
     }
-    var end = session.index;
-    while (end < steps.length && steps[end].exercise == from) {
-      end++;
-    }
-    final moved = [
-      for (var index = session.index; index < end; index++)
-        if (!steps[index].done) steps[index],
-    ];
-    // The new exercise gets its own log: number its sets after any already
-    // logged for it today, warm-ups first.
-    var next = steps
-        .where((step) => step.exercise == exercise && step.done)
-        .length;
-    for (final step in moved.where((step) => step.warmup)) {
-      step.setIndex = next++;
-    }
-    for (final step in moved.where((step) => !step.warmup)) {
-      step.setIndex = next++;
-    }
-    for (final step in moved) {
-      step.exercise = exercise;
-    }
-    renumberSteps(steps);
-    session.error = null;
-    _emit();
+    await _restructure(
+      'Swapped exercise',
+      exercise,
+      () {
+        var end = session.index;
+        while (end < steps.length && steps[end].exercise == from) {
+          end++;
+        }
+        final moved = [
+          for (var index = session.index; index < end; index++)
+            if (!steps[index].done) steps[index],
+        ];
+        // The new exercise gets its own log: number its sets after any
+        // already logged for it today, warm-ups first.
+        var next = steps
+            .where((step) => step.exercise == exercise && step.done)
+            .length;
+        for (final step in moved.where((step) => step.warmup)) {
+          step.setIndex = next++;
+        }
+        for (final step in moved.where((step) => !step.warmup)) {
+          step.setIndex = next++;
+        }
+        for (final step in moved) {
+          step.exercise = exercise;
+        }
+      },
+      routine: toRoutine
+          ? (repository) => repository.replaceWorkoutExercise(
+              workoutId: session.form.workoutId,
+              from: from,
+              to: exercise,
+            )
+          : null,
+    );
   }
 
   /// Sets of the same exercise and kind (warm-up or work) after [step]
@@ -735,16 +720,17 @@ class AutopilotController extends Notifier<AutopilotSession?> {
     if (session == null || step.warmup == warmup) {
       return;
     }
-    step.warmup = warmup;
-    if (warmup) {
-      step.rpe = null;
-    }
-    renumberSteps(session.steps);
-    session.error = null;
-    _emit();
-    if (step.done) {
-      await logSet(step);
-    }
+    await _restructure(
+      warmup ? 'Marked as warm-up' : 'Marked as work set',
+      step.exercise,
+      () {
+        step.warmup = warmup;
+        if (warmup) {
+          step.rpe = null;
+        }
+      },
+      after: step.done ? () => _saveStep(session, step) : null,
+    );
   }
 
   /// Sets how hard [step] felt, keeping its weight and reps. Null clears it.
@@ -780,6 +766,8 @@ class AutopilotController extends Notifier<AutopilotSession?> {
         exercise: step.exercise,
         setIndex: step.setIndex,
       ),
+      label: 'Cleared set',
+      exercise: step.exercise,
     );
     step.done = false;
     session.error = null;
@@ -792,25 +780,11 @@ class AutopilotController extends Notifier<AutopilotSession?> {
     if (session == null) {
       return;
     }
-    final form = session.form;
     try {
       await _mutate(
-        (repository) => repository.saveStrengthSet(
-          routineId: form.routineId,
-          loggedOn: form.day,
-          workoutId: form.workoutId,
-          trainingSlotId: form.trainingSlotId,
-          exercise: step.exercise,
-          targetReps: step.targetReps,
-          setIndex: step.setIndex,
-          weightKg: step.displayKg,
-          reps: step.displayReps,
-          warmup: step.warmup,
-          rpe: step.rpe,
-          range: step.range,
-          completedAt: session.live ? clock.now() : null,
-          startedAt: session.startedAt,
-        ),
+        (repository) => _saveStepWith(repository, session, step),
+        label: step.done ? 'Edited set' : 'Logged set',
+        exercise: step.exercise,
       );
     } on ArgumentError catch (error) {
       session.error = error;
@@ -825,12 +799,461 @@ class AutopilotController extends Notifier<AutopilotSession?> {
     _emit();
   }
 
+  Future<void> _saveStep(AutopilotSession session, AutopilotStep step) =>
+      _mutate((repository) => _saveStepWith(repository, session, step));
+
+  Future<void> _saveStepWith(
+    GymRepository repository,
+    AutopilotSession session,
+    AutopilotStep step,
+  ) {
+    final form = session.form;
+    return repository.saveStrengthSet(
+      routineId: form.routineId,
+      loggedOn: form.day,
+      workoutId: form.workoutId,
+      trainingSlotId: form.trainingSlotId,
+      exercise: step.exercise,
+      targetReps: step.targetReps,
+      setIndex: step.setIndex,
+      weightKg: step.displayKg,
+      reps: step.displayReps,
+      warmup: step.warmup,
+      rpe: step.rpe,
+      range: step.range,
+      completedAt: session.live ? clock.now() : null,
+      startedAt: session.startedAt,
+    );
+  }
+
+  /// Runs [action] on the repository and reloads what screens show. With a
+  /// [label] the change goes in the day's history so it can be undone.
   Future<void> _mutate(
-    Future<void> Function(GymRepository repository) action,
-  ) async {
+    Future<void> Function(GymRepository repository) action, {
+    String? label,
+    Exercise? exercise,
+  }) async {
+    final session = state;
     final repository = await ref.read(repositoryProvider.future);
-    await action(repository);
+    if (label != null && session != null) {
+      await repository.recordDayChange(
+        routineId: session.form.routineId,
+        day: session.form.day,
+        label: label,
+        exercise: exercise,
+        action: () => action(repository),
+      );
+    } else {
+      await action(repository);
+    }
     ref.read(dataRevisionProvider.notifier).bump();
+  }
+
+  /// The sets of [session] as the day's own plan, with the cardio of the
+  /// workout where it was.
+  static List<DayPlanExercise> planOf(AutopilotSession session) {
+    final byExercise = <Exercise, List<AutopilotStep>>{};
+    for (final step in session.steps) {
+      byExercise.putIfAbsent(step.exercise, () => []).add(step);
+    }
+    final strength = [
+      for (final MapEntry(key: exercise, value: steps) in byExercise.entries)
+        DayPlanExercise(
+          exercise: exercise,
+          origin: steps.first.origin,
+          groupId: steps.first.groupId,
+          sets: [
+            for (final step in [
+              ...steps,
+            ]..sort((a, b) => a.setIndex.compareTo(b.setIndex)))
+              PlannedSet(
+                // A set still to do keeps what the lifter set for it.
+                reps: step.done ? step.placeholderReps : step.displayReps,
+                repsMax: step.warmup ? null : step.placeholderRepsMax,
+                weightKg: step.done ? step.placeholderKg : step.displayKg,
+                warmup: step.warmup,
+              ),
+          ],
+        ),
+    ];
+    final plan = [...strength];
+    for (final (index, exercise) in session.form.exercises.indexed) {
+      if (exercise.exercise.kind == ExerciseKind.strength) {
+        continue;
+      }
+      plan.insert(
+        index.clamp(0, plan.length),
+        DayPlanExercise(
+          exercise: exercise.exercise,
+          origin: exercise.origin,
+          sets: const [],
+        ),
+      );
+    }
+    return plan;
+  }
+
+  Future<void> _savePlan(AutopilotSession session) => _mutate(
+    (repository) => repository.saveDayPlan(
+      routineId: session.form.routineId,
+      day: session.form.day,
+      workoutId: session.form.workoutId,
+      plan: planOf(session),
+    ),
+  );
+
+  /// Changes the structure of the workout: [change] edits the steps, then
+  /// the day's plan is saved (with [before] and [after] run against the
+  /// log around it, and [routine] against the routine) as one change of
+  /// the day's history.
+  Future<void> _restructure(
+    String label,
+    Exercise? exercise,
+    void Function() change, {
+    Future<void> Function(GymRepository repository)? before,
+    Future<void> Function()? after,
+    Future<void> Function(GymRepository repository)? routine,
+  }) async {
+    final session = state;
+    if (session == null) {
+      return;
+    }
+    try {
+      await _mutate(
+        (repository) async {
+          await before?.call(repository);
+          change();
+          renumberSteps(session.steps);
+          await repository.saveDayPlan(
+            routineId: session.form.routineId,
+            day: session.form.day,
+            workoutId: session.form.workoutId,
+            plan: planOf(session),
+          );
+          await routine?.call(repository);
+        },
+        label: label,
+        exercise: exercise,
+      );
+      session.error = null;
+    } on ArgumentError catch (error) {
+      session.error = error;
+    }
+    _emit();
+    await after?.call();
+  }
+
+  /// Removes [step] from today's workout. A done set leaves the log too,
+  /// and the sets after it move up.
+  Future<void> removeStep(AutopilotStep step) async {
+    final session = state;
+    if (session == null || !session.steps.contains(step)) {
+      return;
+    }
+    final form = session.form;
+    await _restructure(
+      'Removed set',
+      step.exercise,
+      before: step.done
+          ? (repository) => repository.deleteStrengthSet(
+              routineId: form.routineId,
+              loggedOn: form.day,
+              exercise: step.exercise,
+              setIndex: step.setIndex,
+            )
+          : null,
+      () {
+        final at = session.steps.indexOf(step);
+        session.steps.removeAt(at);
+        for (final other in session.steps) {
+          if (other.exercise == step.exercise &&
+              other.setIndex > step.setIndex) {
+            other.setIndex -= 1;
+          }
+        }
+        if (at < session.index) {
+          session.index -= 1;
+        }
+        session.viewIndex = null;
+        if (session.steps.isEmpty) {
+          session.phase = AutopilotPhase.finished;
+          session.index = 0;
+        } else if (session.index >= session.steps.length) {
+          session.phase = AutopilotPhase.finished;
+          session.index = session.steps.length - 1;
+        } else if (at == session.index &&
+            session.phase == AutopilotPhase.perform &&
+            session.current.done) {
+          // The set on screen went: show the first one still to do.
+          final open = session.steps.indexWhere((other) => !other.done);
+          if (open < 0) {
+            session.phase = AutopilotPhase.finished;
+          } else {
+            session.index = open;
+          }
+        }
+      },
+    );
+  }
+
+  /// Adds a set to the exercise of [like], with its weight and reps
+  /// unless given. A warm-up goes after the exercise's warm-ups, before its
+  /// work sets; a work set goes after the last one.
+  Future<void> addSet(
+    AutopilotStep like, {
+    double? weightKg,
+    int? reps,
+    bool warmup = false,
+  }) async {
+    final session = state;
+    if (session == null) {
+      return;
+    }
+    final steps = session.steps;
+    final exercise = like.exercise;
+    final mine = [
+      for (final step in steps)
+        if (step.exercise == exercise) step,
+    ];
+    final works = [
+      for (final step in mine)
+        if (!step.warmup) step,
+    ];
+    final warmups = [
+      for (final step in mine)
+        if (step.warmup) step,
+    ];
+    final last = (warmup ? warmups.lastOrNull : works.lastOrNull) ?? like;
+    final setIndex = warmup ? warmups.length : mine.length;
+    final form = session.form;
+    await _restructure(
+      warmup ? 'Added warm-up' : 'Added set',
+      exercise,
+      before: warmup
+          ? (repository) => repository.openSetSlot(
+              routineId: form.routineId,
+              loggedOn: form.day,
+              exercise: exercise,
+              setIndex: setIndex,
+            )
+          : null,
+      () {
+        for (final step in mine) {
+          if (step.setIndex >= setIndex) {
+            step.setIndex += 1;
+          }
+        }
+        // In the list: right after the last set of the same kind, or before
+        // the first work set for a first warm-up.
+        var at = warmup && warmups.isEmpty
+            ? steps.indexOf(works.firstOrNull ?? like)
+            : steps.indexOf(last) + 1;
+        // Never behind the set on screen.
+        if (at <= session.index && session.phase != AutopilotPhase.finished) {
+          final behind =
+              session.phase == AutopilotPhase.rest || steps[session.index].done;
+          at = behind ? session.index + 1 : session.index;
+        }
+        final added = AutopilotStep(
+          exercise: exercise,
+          origin: like.origin,
+          groupId: like.groupId,
+          setIndex: setIndex,
+          setCount: like.setCount,
+          placeholderKg: weightKg ?? last.displayKg,
+          placeholderReps: reps ?? last.displayReps,
+          placeholderRepsMax: warmup ? null : last.placeholderRepsMax,
+          restSeconds: warmup
+              ? (warmups.lastOrNull?.restSeconds ??
+                    works.firstOrNull?.restSeconds ??
+                    like.restSeconds)
+              : last.restSeconds,
+          targetReps: like.targetReps,
+          warmup: warmup,
+          done: false,
+        )..group = like.group;
+        if (!warmup && works.length > 1) {
+          // The old last set now rests like the sets in between; the new
+          // one takes the rest before the next exercise.
+          last.restSeconds = works[works.length - 2].restSeconds;
+        }
+        steps.insert(at.clamp(0, steps.length), added);
+        if (session.phase == AutopilotPhase.finished) {
+          session
+            ..phase = AutopilotPhase.perform
+            ..index = steps.indexOf(added);
+        }
+      },
+    );
+  }
+
+  /// Adds [exercise] to today's workout with [sets] sets of [reps] at
+  /// [weightKg]: right after the current exercise, or at the end with
+  /// [atEnd]. It goes outside any superset. With [toRoutine] the workout
+  /// gets it too, from now on.
+  Future<void> addExercise(
+    Exercise exercise, {
+    required int sets,
+    required int reps,
+    required double weightKg,
+    bool atEnd = false,
+    bool toRoutine = false,
+  }) async {
+    final session = state;
+    if (session == null ||
+        sets < 1 ||
+        session.steps.any((step) => step.exercise == exercise)) {
+      return;
+    }
+    final steps = session.steps;
+    final rest = steps.isEmpty
+        ? defaultRestSeconds
+        : steps
+              .firstWhere((step) => !step.warmup, orElse: () => steps.first)
+              .restSeconds;
+    await _restructure(
+      'Added exercise',
+      exercise,
+      () {
+        var at = steps.length;
+        if (!atEnd && session.phase != AutopilotPhase.finished) {
+          at = firstMovableStep;
+        }
+        steps.insertAll(at, [
+          for (var index = 0; index < sets; index++)
+            AutopilotStep(
+              exercise: exercise,
+              setIndex: index,
+              setCount: sets,
+              placeholderKg: weightKg,
+              placeholderReps: reps,
+              restSeconds: index == sets - 1
+                  ? defaultExerciseRestSeconds
+                  : rest,
+              targetReps: reps,
+              done: false,
+            ),
+        ]);
+        if (session.phase == AutopilotPhase.finished) {
+          session
+            ..phase = AutopilotPhase.perform
+            ..index = at;
+        }
+      },
+      routine: toRoutine
+          ? (repository) => repository.addExercise(
+              workoutId: session.form.workoutId,
+              exercise: exercise,
+              sets: sets,
+              reps: reps,
+              targetWeightKg: weightKg,
+            )
+          : null,
+    );
+  }
+
+  /// Turns a done work set into a warm-up and keeps the planned number of
+  /// work sets: a work set like it is added at the end of the exercise.
+  Future<void> warmupKeepingWorkSets(AutopilotStep step) async {
+    final session = state;
+    if (session == null || step.warmup) {
+      return;
+    }
+    await setWarmup(step, true);
+    await addSet(step, weightKg: step.displayKg, reps: step.placeholderReps);
+  }
+
+  /// Undoes the last change to today's workout, or every change back to
+  /// change [id]. Returns the change undone.
+  Future<DayChange?> undo({int? id}) async {
+    final session = state;
+    if (session == null) {
+      return null;
+    }
+    final repository = await ref.read(repositoryProvider.future);
+    final undone = await repository.undoDayChange(
+      routineId: session.form.routineId,
+      day: session.form.day,
+      id: id,
+    );
+    if (undone != null) {
+      await reload();
+      ref.read(dataRevisionProvider.notifier).bump();
+    }
+    return undone;
+  }
+
+  /// Rebuilds the workout from the log and the day's plan, after a change
+  /// made elsewhere (the log screen, undo). The set on screen and the rest
+  /// keep going where they can.
+  Future<void> reload() async {
+    final session = state;
+    if (session == null) {
+      return;
+    }
+    final repository = await ref.read(repositoryProvider.future);
+    final form = await repository.loadLogForm(
+      ref.read(clockProvider)(),
+      routineId: session.form.routineId,
+      day: session.form.day,
+    );
+    if (state != session) {
+      return;
+    }
+    if (form == null) {
+      end();
+      return;
+    }
+    String key(AutopilotStep step) =>
+        '${step.exercise.storageKey}/${step.setIndex}';
+    final old = {for (final step in session.steps) key(step): step};
+    final current = session.steps.isEmpty ? null : key(session.current);
+    final steps = AutopilotSession.stepsFor(form);
+    for (final step in steps) {
+      final before = old[key(step)];
+      if (before != null && !step.done && before.edited && !before.done) {
+        step
+          ..weight = before.weight
+          ..reps = before.reps
+          ..rpe = before.rpe
+          ..edited = true;
+      }
+    }
+    final next =
+        AutopilotSession(form: form, routineId: session.routineId, steps: steps)
+          ..autopilot = session.autopilot
+          ..startedAt = session.startedAt
+          ..restBudget = session.restBudget
+          .._restStartedAt = session._restStartedAt
+          ..canExtendRest = session.canExtendRest;
+    final kept = steps.indexWhere((step) => key(step) == current);
+    final open = steps.indexWhere((step) => !step.done);
+    if (steps.isEmpty) {
+      next.phase = AutopilotPhase.finished;
+    } else if (session.phase == AutopilotPhase.rest && kept >= 0) {
+      next
+        ..phase = AutopilotPhase.rest
+        ..index = kept;
+    } else if (session.phase == AutopilotPhase.perform &&
+        kept >= 0 &&
+        !steps[kept].done) {
+      next
+        ..phase = AutopilotPhase.perform
+        ..index = kept;
+    } else if (open >= 0) {
+      next
+        ..phase = AutopilotPhase.perform
+        ..index = open;
+    } else {
+      next
+        ..phase = AutopilotPhase.finished
+        ..index = steps.length - 1;
+    }
+    if (next.phase != AutopilotPhase.rest) {
+      next._restStartedAt = null;
+      _stopTicker();
+    }
+    state = next;
   }
 
   void _startTicker() {

@@ -344,6 +344,16 @@ class AppStrings {
 
   String setNumber(int number) => es ? 'Serie $number' : 'Set $number';
 
+  /// "Keep 5 work sets".
+  String keepWorkSets(int count) => es
+      ? 'Mantener $count ${count == 1 ? 'serie efectiva' : 'series efectivas'}'
+      : 'Keep $count work ${count == 1 ? 'set' : 'sets'}';
+
+  /// "Stay with 4 work sets".
+  String stayWithWorkSets(int count) => es
+      ? 'Quedarme con $count ${count == 1 ? 'serie efectiva' : 'series efectivas'}'
+      : 'Stay with $count work ${count == 1 ? 'set' : 'sets'}';
+
   /// `Set 2 of 5`, or `Warm-up 1` for a warm-up.
   String plannedSetOf({
     required bool warmup,
@@ -741,6 +751,34 @@ const _exerciseEs = <String, String>{
 };
 
 const _es = <String, String>{
+  'Work set': 'Serie efectiva',
+  'After the last set, like it.': 'Después de la última, igual que ella.',
+  'Before the work sets.': 'Antes de las series efectivas.',
+  'Save in the routine from now on':
+      'Guardar en la rutina de ahora en adelante',
+  'Swap': 'Cambiar',
+  'At the end': 'Al final',
+  'Remove this set?': '¿Quitar esta serie?',
+  'Make it a warm-up': 'Convertir en calentamiento',
+  'Make it a work set': 'Convertir en serie efectiva',
+  'Adds a work set at the end.': 'Añade una serie efectiva al final.',
+  'Changes today': 'Cambios de hoy',
+  'Nothing to undo yet.': 'Aún no hay nada que deshacer.',
+  'Tap a change to undo it and everything after it.':
+      'Toca un cambio para deshacerlo junto con todo lo posterior.',
+  'Undo last change': 'Deshacer el último cambio',
+  'Logged set': 'Serie registrada',
+  'Edited set': 'Serie editada',
+  'Cleared set': 'Serie desmarcada',
+  'Removed set': 'Serie quitada',
+  'Added set': 'Serie añadida',
+  'Added warm-up': 'Calentamiento añadido',
+  'Added exercise': 'Ejercicio añadido',
+  'Swapped exercise': 'Ejercicio cambiado',
+  'Marked as warm-up': 'Marcada como calentamiento',
+  'Marked as work set': 'Marcada como serie efectiva',
+  'Reordered exercises': 'Ejercicios reordenados',
+  'Undone.': 'Deshecho.',
   'Shift the plan': 'Desplazar la rutina',
   "Can't train today": 'Hoy no puedo entrenar',
   'The week starts on': 'La semana empieza el',
