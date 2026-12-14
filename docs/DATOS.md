@@ -117,6 +117,8 @@ erDiagram
 | `set_logs` | Cada serie: reps, peso, velocidad/duración para cardio, calentamiento, drop (`is_drop`: cuenta para volumen, no para progresión ni récords), por tiempo (`is_timed`: reps en segundos, récord = el más largo, sin volumen), RPE, hora del tick y el rango de reps al que apuntaba |
 | `session_notes` | Nota de la sesión (`exercise = ''`) o de un ejercicio, por día |
 | `day_plan_exercises` | Plan propio de un día cuando su estructura cambió (series o ejercicios añadidos o quitados, swaps, calentamientos sobre la marcha). Una fila por ejercicio en orden, con `origin` (el ejercicio del entreno al que sustituye, vacío si se añadió) y `sets` en JSON (`r`, `x` = reps máx., `w` = kg, `k: "w"` calentamiento o `"d"` drop, `p` = % del drop). Solo cuenta si `workout_id` es el entreno del día. Entrenar y el registro lo leen y escriben los dos |
+| `equipment_items` | Equipos del usuario: nombre, tipo base (`barbell`, `cable`, `dumbbell`, `none`), notas e incremento propio en kg |
+| `exercise_equipment` | Con qué equipos se puede hacer cada ejercicio (clave del ejercicio + equipo) |
 | `day_history` | Cambios hechos al entreno de un día, para deshacer: cada fila guarda en `snapshot` (JSON) los registros de fuerza y el plan del día de antes del cambio. Máximo 100 por día |
 
 ### Ejercicios
@@ -145,6 +147,7 @@ Cada cambio de esquema sube `schemaVersion` y añade un bloque `if (from < N)` e
 | 25 | Plan propio del día y su historial de cambios |
 | 26 | Dropsets: `is_drop` en `set_logs` y `workout_set_targets`, más `drop_percent` (peso del drop como % de la serie madre) |
 | 27 | Series por tiempo: `workout_exercises.timed` (null = lo que diga el catálogo, p. ej. la plancha) y `set_logs.is_timed` (reps = segundos; marca las planchas ya registradas) |
+| 28 | Equipos: tablas `equipment_items` y `exercise_equipment`, `equipment_id` en `set_logs` (equipo de la serie) y en `workout_exercises` (equipo por defecto) |
 
 Varias ramas en paralelo suelen chocar en el número de versión: al rebasar, renumerar.
 

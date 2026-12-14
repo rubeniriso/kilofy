@@ -89,7 +89,7 @@ Preguntar antes de añadir dependencias.
 ## Capas
 
 1. **Dominio** (`lib/domain/`). Dart puro, sin Flutter ni base de datos. Aquí está todo lo que se puede equivocar: progresión, calendario, entrenos saltados, récords, discos, superseries, unidades, plantillas y el formato de exportación. Se prueba con tests unitarios.
-2. **Datos** (`lib/data/`). `database.dart` define las tablas Drift y las migraciones; `database.g.dart` es generado. `GymRepository` es la única puerta a la base: lee, escribe y arma los modelos de vista (`HomeData`, `TodayView`, `PlanDay`, `LogFormData`…). `stats_queries.dart` añade las consultas de estadísticas como extensión.
+2. **Datos** (`lib/data/`). `database.dart` define las tablas Drift y las migraciones; `database.g.dart` es generado. `GymRepository` es la única puerta a la base: lee, escribe y arma los modelos de vista (`HomeData`, `TodayView`, `PlanDay`, `LogFormData`…). `stats_queries.dart` añade las consultas de estadísticas como extensión, y `equipment_queries.dart` las de los equipos del usuario.
 3. **Estado** (`lib/providers.dart`, Riverpod 3). `databaseProvider` abre `gym.sqlite` (en tests, una base en memoria). Cada pantalla lee un `FutureProvider` que observa `dataRevisionProvider`: tras cualquier escritura se llama a `bump()` y todo lo visible se recarga. `clockProvider` da la hora, y los tests la fijan.
 4. **UI** (`lib/screens/`, `lib/widgets/`). Material 3, temas claro y oscuro. Todas las rutas se envuelven en `AppShell` (barra, menú lateral y la cabecera de Entrenar).
 

@@ -1128,6 +1128,7 @@ class GymRepository {
             exercise: exercise.exercise.asTimed(
               exercise.timed ?? exercise.exercise.timed,
             ),
+            equipmentId: exercise.equipmentId,
             sets: exercise.sets,
             reps: exercise.reps,
             repsMax: exercise.repsMax,
@@ -3468,6 +3469,7 @@ class GymRepository {
     VolumeSettings? volume,
     PreviousPerformance? previous,
     bool previousLoaded = false,
+    int? equipmentId,
   }) async {
     final routine = await (_db.select(
       _db.routines,
@@ -3497,6 +3499,7 @@ class GymRepository {
             exercise: exercise,
             beforeIso: formatIsoDate(day),
             targetReps: matchReps,
+            equipmentId: equipmentId,
           );
     final deload = _deloadOf(routine);
     final linear = strategy is LinearWeightProgression;
@@ -3506,6 +3509,7 @@ class GymRepository {
             exercise: exercise,
             beforeIso: formatIsoDate(day),
             targetReps: matchReps,
+            equipmentId: equipmentId,
             limit: deload.after,
           )
         : <PreviousPerformance>[?last];
@@ -3694,6 +3698,7 @@ class GymRepository {
     RepRange? range,
     DateTime? completedAt,
     DateTime? startedAt,
+    int? equipmentId,
   }) {
     final cleanRpe = _cleanRpe(rpe);
     final aimed = warmup || drop ? null : range;
@@ -3752,6 +3757,7 @@ class GymRepository {
               isWarmup: Value(warmup),
               isDrop: Value(drop && !warmup),
               isTimed: Value(exercise.timed),
+              equipmentId: Value(equipmentId),
               rpe: Value(cleanRpe),
               repsMin: Value(aimed?.min),
               repsMax: Value(aimed?.max),
@@ -4567,6 +4573,7 @@ class GymRepository {
         groupId: entry.groupId,
         groupRestSeconds: base?.groupRestSeconds,
         planReps: base?.planReps ?? first?.reps,
+        equipmentId: same ? base.equipmentId : null,
       );
       seeds.add(
         _seedExercise(
@@ -5242,14 +5249,21 @@ class GymRepository {
     final exerciseRest =
         workout.exerciseRestSeconds ?? routine.exerciseRestSeconds;
     final exercises = <PrescribedExercise>[];
+    final itemSteps = {
+      for (final item in await _db.select(_db.equipmentItems).get())
+        if (item.incrementKg != null) item.id: item.incrementKg!,
+    };
     for (final exercise in workout.exercises) {
       final strength = exercise.exercise.kind == ExerciseKind.strength;
+      final equipment = exercise.equipmentId;
+      final itemStep = itemSteps[equipment];
       final previous = strength
           ? await _previousLog(
               routineId: routine.id,
               exercise: exercise.exercise,
               beforeIso: formatIsoDate(day),
               targetReps: exercise.reps,
+              equipmentId: equipment,
             )
           : null;
       final suggested = strength
@@ -5261,7 +5275,14 @@ class GymRepository {
               reps: exercise.reps,
               matchReps: exercise.reps,
               targetWeightKg: exercise.targetWeightKg,
-              increment: exercise.increment ?? routine.increment,
+              increment:
+                  exercise.increment ??
+                  (itemStep == null
+                      ? routine.increment
+                      : WeightIncrement(
+                          unit: IncrementUnit.kilograms,
+                          amount: itemStep,
+                        )),
               mode: routine.progressionMode,
               volume: VolumeSettings(
                 target: routine.volume.target,
@@ -5270,6 +5291,7 @@ class GymRepository {
               ),
               previous: previous,
               previousLoaded: true,
+              equipmentId: equipment,
             )
           : null;
       final change = suggested == null
@@ -5293,6 +5315,7 @@ class GymRepository {
           deloadFromKg: adjusted ? null : suggested?.deloadFromKg,
           groupId: exercise.groupId,
           groupRestSeconds: exercise.groupRestSeconds,
+          equipmentId: equipment,
           previousKg: previous?.weightKg,
           previousReps: previous?.totalReps,
           weightKg: next?.weightKg,
@@ -5537,24 +5560,29 @@ class GymRepository {
     required Exercise exercise,
     required String beforeIso,
     int? targetReps,
+    int? equipmentId,
   }) async {
     final logs = await _recentLogs(
       routineId: routineId,
       exercise: exercise,
       beforeIso: beforeIso,
       targetReps: targetReps,
+      equipmentId: equipmentId,
       limit: 1,
     );
     return logs.isEmpty ? null : logs.first;
   }
 
   /// Up to [limit] logged sessions of one lift before [beforeIso], newest
-  /// first. Sessions with only warm-ups are left out.
+  /// first. Sessions with only warm-ups are left out. With [equipmentId],
+  /// sessions done with another equipment item are left out too (untagged
+  /// ones count).
   Future<List<PreviousPerformance>> _recentLogs({
     required int routineId,
     required Exercise exercise,
     required String beforeIso,
     int? targetReps,
+    int? equipmentId,
     required int limit,
   }) async {
     final rows = await _db
@@ -5568,6 +5596,7 @@ class GymRepository {
             AND el.exercise = ?
             AND s.logged_on < ?
             ${targetReps == null ? '' : 'AND (el.target_reps = ? OR el.target_reps IS NULL)'}
+            ${equipmentId == null ? '' : 'AND NOT EXISTS (SELECT 1 FROM set_logs other WHERE other.exercise_log_id = el.id AND other.equipment_id IS NOT NULL AND other.equipment_id != ?)'}
           GROUP BY el.id
           HAVING COUNT(sl.id) = 0
             OR SUM(sl.is_warmup = 0 AND sl.is_drop = 0) > 0
@@ -5579,6 +5608,7 @@ class GymRepository {
             Variable.withString(exercise.storageKey),
             Variable.withString(beforeIso),
             if (targetReps != null) Variable.withInt(targetReps),
+            if (equipmentId != null) Variable.withInt(equipmentId),
             Variable.withInt(limit),
           ],
         )
@@ -5706,6 +5736,7 @@ class GymRepository {
           setWeights: [for (final set in sets) set.weightKg],
           setRpe: [for (final set in sets) set.rpe],
           setIndexes: [for (final set in sets) set.setIndex],
+          setEquipment: [for (final set in sets) set.equipmentId],
           setRanges: [
             for (final set in sets)
               set.repsMin == null
@@ -5787,6 +5818,7 @@ class GymRepository {
       repsMax: exercise.repsMax,
       previousKg: substitute == null ? exercise.previousKg : null,
       previousReps: substitute == null ? exercise.previousReps : null,
+      equipmentId: logged?.equipmentId ?? exercise.equipmentId,
     );
   }
 
@@ -5951,6 +5983,9 @@ class GymRepository {
       loggedReps: done ? logged.reps[position] : null,
       loggedRpe: done ? logged.setRpe?.elementAtOrNull(position) : null,
       loggedRange: done ? logged.setRanges?.elementAtOrNull(position) : null,
+      loggedEquipmentId: done
+          ? logged.setEquipment?.elementAtOrNull(position)
+          : null,
     );
   }
 

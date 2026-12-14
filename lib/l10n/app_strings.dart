@@ -529,6 +529,9 @@ class AppStrings {
     return es ? 'hasta las $clock' : 'until $clock';
   }
 
+  String deleteEquipmentTitle(String name) =>
+      es ? '¿Borrar $name?' : 'Delete $name?';
+
   /// "Get ready · 3".
   String holdPrep(int seconds) =>
       es ? 'Prepárate · $seconds' : 'Get ready · $seconds';
@@ -1262,6 +1265,20 @@ const _es = <String, String>{
   'Assistance': 'Asistencia',
   'Seconds': 'Segundos',
   'Time': 'Tiempo',
+  'No specific equipment': 'Sin equipo concreto',
+  'New equipment': 'Nuevo equipo',
+  'Manage equipment': 'Gestionar equipos',
+  'Edit equipment': 'Editar equipo',
+  'Inside cable': 'Polea de dentro',
+  'My equipment': 'Mis equipos',
+  'No equipment yet.': 'Aún no hay equipos.',
+  'Sets logged with it keep their weights and lose the tag.':
+      'Las series registradas con él conservan su peso y pierden la etiqueta.',
+  'Enter a weight increment.': 'Escribe un incremento de peso.',
+  'Equipment for this exercise': 'Equipos de este ejercicio',
+  'Changed equipment': 'Equipo cambiado',
+  'Machines that weigh differently, like the inside and the outside cable. Choose them per set in Train to follow each one apart.': 'Máquinas que pesan distinto, como la polea de dentro y la de fuera. Elígelas por serie en Entrenar para seguir cada una por separado.',
+  'Notes': 'Notas',
   'Get ready before timed sets': 'Preparación antes de series por tiempo',
   'Timed set': 'Serie por tiempo',
   'Set ends in {s} s': 'La serie acaba en {s} s',

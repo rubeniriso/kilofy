@@ -14,7 +14,7 @@ import 'package:gym_app/widgets/plate_view.dart';
 final lastTimeProvider =
     FutureProvider.family<
       LastTime?,
-      ({String exerciseKey, int? targetReps, String iso})
+      ({String exerciseKey, int? targetReps, String iso, int? equipmentId})
     >((ref, key) async {
       ref.watch(dataRevisionProvider);
       final repository = await ref.watch(repositoryProvider.future);
@@ -22,6 +22,7 @@ final lastTimeProvider =
         Exercise.fromStorage(key.exerciseKey),
         targetReps: key.targetReps,
         before: parseIsoDate(key.iso),
+        equipmentId: key.equipmentId,
       );
     });
 
@@ -66,8 +67,11 @@ class ExerciseAids extends ConsumerWidget {
     required this.exercise,
     this.targetReps,
     this.weightKg,
+    this.equipmentId,
   });
 
+  /// "Last time" shows the last session with this equipment item.
+  final int? equipmentId;
   final int routineId;
   final int workoutId;
   final DateTime day;
@@ -89,6 +93,7 @@ class ExerciseAids extends ConsumerWidget {
             exerciseKey: exercise.storageKey,
             targetReps: targetReps,
             iso: iso,
+            equipmentId: equipmentId,
           )),
         )
         .value;

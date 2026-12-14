@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gym_app/autopilot/autopilot_controller.dart';
+import 'package:gym_app/data/equipment_queries.dart';
 import 'package:gym_app/data/gym_repository.dart';
 import 'package:gym_app/domain/dates.dart';
 import 'package:gym_app/domain/day_plan.dart';
@@ -15,6 +16,7 @@ import 'package:gym_app/providers.dart';
 import 'package:gym_app/widgets/adjust_next_sheet.dart';
 import 'package:gym_app/screens/sprint_timer_screen.dart';
 import 'package:gym_app/widgets/duration_picker.dart';
+import 'package:gym_app/widgets/equipment_picker.dart';
 import 'package:gym_app/widgets/exercise_aids.dart';
 import 'package:gym_app/widgets/exercise_picker.dart';
 import 'package:gym_app/widgets/rep_range.dart';
@@ -112,7 +114,11 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
     switch (exercise.exercise.kind) {
       case ExerciseKind.strength:
         _sets[exercise.exercise] = [
-          for (final set in exercise.strengthSets) _SetDraft.fromSeed(set),
+          for (final set in exercise.strengthSets)
+            _SetDraft.fromSeed(set)
+              ..equipmentId = set.done
+                  ? set.loggedEquipmentId
+                  : exercise.equipmentId,
         ];
       case ExerciseKind.jogging:
         final speed = exercise.speedKmh;
@@ -678,6 +684,66 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
     );
   }
 
+  /// The equipment item of the exercise: of its last set that has one.
+  int? _equipmentOf(LogExerciseSeed seed) {
+    final drafts = _sets[seed.exercise] ?? const <_SetDraft>[];
+    for (final draft in drafts.reversed) {
+      if (draft.equipmentId != null) {
+        return draft.equipmentId;
+      }
+    }
+    return null;
+  }
+
+  /// Changes the equipment of every set of [seed]. Open sets take their
+  /// weight from the last time with that item.
+  Future<void> _pickEquipment(LogFormData form, LogExerciseSeed seed) async {
+    final exercise = _currentExercise(seed);
+    final current = _equipmentOf(seed);
+    final choice = await pickEquipment(
+      context,
+      ref,
+      exercise,
+      current: current,
+    );
+    if (choice == null || !mounted || choice.id == current) {
+      return;
+    }
+    final id = choice.id;
+    final repository = await ref.read(repositoryProvider.future);
+    final weight = id == null
+        ? null
+        : await repository.lastWeightWith(
+            exercise,
+            id,
+            beforeIso: formatIsoDate(form.day),
+          );
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      for (final draft in _sets[seed.exercise] ?? const <_SetDraft>[]) {
+        draft.equipmentId = id;
+        if (weight != null && !draft.done && !draft.warmup && !draft.drop) {
+          draft
+            ..weight = weight
+            ..edited = true;
+        }
+      }
+    });
+    await _record(
+      form,
+      'Changed equipment',
+      exercise,
+      (repository) => repository.setLoggedEquipment(
+        routineId: form.routineId,
+        loggedOn: form.day,
+        exercise: exercise,
+        id: id,
+      ),
+    );
+  }
+
   Future<void> _addSet(LogFormData form, LogExerciseSeed seed) async {
     final exercise = _currentExercise(seed);
     final kind = await askSetKind(context, exercise);
@@ -1062,6 +1128,7 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
           drop: draft.drop,
           range: draft.range,
           completedAt: _pastDay ? null : ref.read(clockProvider)(),
+          equipmentId: draft.equipmentId,
         ),
       );
     } on ArgumentError catch (error) {
@@ -1168,11 +1235,32 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
           ),
           Align(
             alignment: AlignmentDirectional.centerStart,
-            child: TextButton.icon(
-              key: Key('log-add-set-${exercise.exercise.storageKey}'),
-              onPressed: () => _addSet(form, exercise),
-              icon: const Icon(Icons.add, size: 18),
-              label: Text(s.text('Add set')),
+            child: Wrap(
+              spacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                TextButton.icon(
+                  key: Key('log-add-set-${exercise.exercise.storageKey}'),
+                  onPressed: () => _addSet(form, exercise),
+                  icon: const Icon(Icons.add, size: 18),
+                  label: Text(s.text('Add set')),
+                ),
+                TextButton.icon(
+                  key: Key('log-equipment-${exercise.exercise.storageKey}'),
+                  onPressed: () => _pickEquipment(form, exercise),
+                  icon: const Icon(
+                    Icons.precision_manufacturing_outlined,
+                    size: 18,
+                  ),
+                  label: Text(
+                    equipmentName(
+                          ref.watch(equipmentItemsProvider).value,
+                          _equipmentOf(exercise),
+                        ) ??
+                        s.text('Equipment'),
+                  ),
+                ),
+              ],
             ),
           ),
           ExerciseAids(
@@ -1181,6 +1269,7 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
             day: form.day,
             exercise: _currentExercise(exercise),
             targetReps: exercise.targetReps,
+            equipmentId: _equipmentOf(exercise),
           ),
         ];
       case ExerciseKind.jogging:
@@ -1294,6 +1383,9 @@ class _SetDraft {
   double? rpe;
   bool done;
   bool edited;
+
+  /// Equipment item the set is done with.
+  int? equipmentId;
 
   double get displayKg => weight ?? placeholderKg;
   int get displayReps => reps ?? placeholderReps;
