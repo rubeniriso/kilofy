@@ -7,6 +7,7 @@ import 'package:gym_app/theme.dart';
 import 'package:gym_app/widgets/bottom_sheet.dart';
 import 'package:gym_app/widgets/rep_range.dart';
 import 'package:gym_app/widgets/strength_set_row.dart';
+import 'package:gym_app/widgets/workout_changes.dart';
 
 enum StepStatus { done, current, pending }
 
@@ -47,9 +48,17 @@ List<SummaryGroup> summaryGroups(List<AutopilotStep> steps) {
 /// The workout plan: every exercise with its sets, weights, reps and rest.
 /// With [currentIndex], marks sets done, current and pending.
 class AutopilotSummary extends StatelessWidget {
-  const AutopilotSummary({super.key, required this.steps, this.currentIndex});
+  const AutopilotSummary({
+    super.key,
+    required this.steps,
+    this.currentIndex,
+    this.onRemove,
+  });
 
   final List<AutopilotStep> steps;
+
+  /// See [SummaryCapsule.onRemove].
+  final Future<void> Function(AutopilotStep step)? onRemove;
 
   /// The set the autopilot is on, or null before it starts.
   final int? currentIndex;
@@ -75,6 +84,7 @@ class AutopilotSummary extends StatelessWidget {
             group: group,
             statusOf: (offset) =>
                 _status(group.start + offset, group.steps[offset]),
+            onRemove: onRemove,
           ),
           const SizedBox(height: 10),
         ],
@@ -90,10 +100,14 @@ class SummaryCapsule extends StatelessWidget {
     required this.group,
     required this.statusOf,
     this.trailing,
+    this.onRemove,
   });
 
   final SummaryGroup group;
   final StepStatus Function(int offset) statusOf;
+
+  /// Swiping a set away asks this to remove it. Null keeps sets fixed.
+  final Future<void> Function(AutopilotStep step)? onRemove;
 
   /// Shown at the end of the header, such as a drag handle.
   final Widget? trailing;
@@ -155,7 +169,34 @@ class SummaryCapsule extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           for (var offset = 0; offset < group.steps.length; offset++)
-            _SetLine(step: group.steps[offset], status: statuses[offset]),
+            if (onRemove == null)
+              _SetLine(step: group.steps[offset], status: statuses[offset])
+            else
+              Dismissible(
+                key: ValueKey(group.steps[offset]),
+                direction: DismissDirection.endToStart,
+                background: Container(
+                  alignment: Alignment.centerRight,
+                  padding: const EdgeInsets.only(right: 12),
+                  decoration: BoxDecoration(
+                    color: scheme.errorContainer,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(
+                    Icons.delete_outline,
+                    color: scheme.onErrorContainer,
+                  ),
+                ),
+                // The session rebuilds the list itself once the set goes.
+                confirmDismiss: (_) async {
+                  await onRemove!(group.steps[offset]);
+                  return false;
+                },
+                child: _SetLine(
+                  step: group.steps[offset],
+                  status: statuses[offset],
+                ),
+              ),
         ],
       ),
     );
@@ -302,8 +343,19 @@ List<Widget> _sheetBody(
   final pending = summaryGroups(session.steps.sublist(start));
   final theme = Theme.of(context);
   final s = context.s;
+  Future<void> remove(AutopilotStep step) async {
+    final sure = await confirmRemoveSet(
+      context,
+      '${s.exerciseName(step.exercise)} · ${stepTitle(s, step)}',
+    );
+    if (sure) {
+      await controller.removeStep(step);
+    }
+  }
+
   return [
     AutopilotSummary(
+      onRemove: remove,
       steps: fixed,
       currentIndex: session.phase == AutopilotPhase.finished
           ? null
@@ -342,6 +394,7 @@ List<Widget> _sheetBody(
                 statusOf: (offset) => pending[index].steps[offset].done
                     ? StepStatus.done
                     : StepStatus.pending,
+                onRemove: remove,
                 trailing: pending.length > 1
                     ? ReorderableDragStartListener(
                         index: index,

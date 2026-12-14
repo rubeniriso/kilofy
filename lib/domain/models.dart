@@ -785,9 +785,23 @@ class LogExerciseSeed {
     this.previousReps,
     this.groupId,
     this.groupRestSeconds,
-  });
+    String? origin,
+    this.added = false,
+  }) : _origin = origin;
 
   final Exercise exercise;
+
+  final String? _origin;
+
+  /// Storage key of the workout's exercise this one stands for. Null for an
+  /// exercise added to the day.
+  String? get origin => added ? null : (_origin ?? exercise.storageKey);
+
+  /// Added to this day only; the workout does not have it.
+  final bool added;
+
+  /// The exercise actually done: [substitute] when there is one.
+  Exercise get current => substitute ?? exercise;
 
   /// Superset or circuit, as on [PrescribedExercise].
   final int? groupId;

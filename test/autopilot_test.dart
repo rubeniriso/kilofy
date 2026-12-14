@@ -341,7 +341,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
     await tester.tap(find.byKey(const Key('autopilot-mark-warmup')));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const Key('warmup-fewer-sets')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Warm-up 1'), findsOneWidget);
 
     await tester.tap(find.text('Skip'));
@@ -845,6 +848,8 @@ void main() {
     await tester.tap(find.byKey(const Key('muscle-legs')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('exercise-front_squat')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('swap-confirm')));
     await tester.pumpAndSettle();
 
     expect(find.text('Front Squat'), findsOneWidget);

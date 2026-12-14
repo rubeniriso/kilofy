@@ -388,6 +388,9 @@ typedef EditedSet = ({
   double? rpe,
   bool applyToFollowing,
   bool deleted,
+
+  /// The lifter asked to turn the set into a warm-up, or back.
+  bool toggledWarmup,
 });
 
 /// Edits one set in a sheet from the bottom. With [askRpe] it also takes
@@ -403,6 +406,7 @@ Future<EditedSet?> editStrengthSet(
   bool canDelete = false,
   bool showPlates = false,
   Exercise? exercise,
+  bool? warmup,
 }) {
   return showAppBottomSheet<EditedSet>(
     context: context,
@@ -417,6 +421,7 @@ Future<EditedSet?> editStrengthSet(
       askRpe: askRpe,
       following: following,
       canDelete: canDelete,
+      warmup: warmup,
       showPlates: showPlates,
       bodyweight: exercise?.isBodyweight ?? false,
       timed: exercise?.timed ?? false,
@@ -435,10 +440,15 @@ class _EditSetSheet extends StatefulWidget {
     this.askRpe = false,
     this.following = 0,
     this.canDelete = false,
+    this.warmup,
     this.showPlates = false,
     this.bodyweight = false,
     this.timed = false,
   });
+
+  /// Whether the set is a warm-up. Non-null shows a button to turn it into
+  /// the other kind.
+  final bool? warmup;
 
   /// The weight is ballast or assistance, picked with [LoadModeSelector].
   final bool bodyweight;
@@ -542,6 +552,7 @@ class _EditSetSheetState extends State<_EditSetSheet> {
       rpe: widget.askRpe ? rpe : widget.rpe,
       applyToFollowing: widget.following > 0 && _applyToFollowing,
       deleted: false,
+      toggledWarmup: false,
     ));
   }
 
@@ -574,6 +585,7 @@ class _EditSetSheetState extends State<_EditSetSheet> {
       rpe: widget.rpe,
       applyToFollowing: false,
       deleted: true,
+      toggledWarmup: false,
     ));
   }
 
@@ -740,6 +752,26 @@ class _EditSetSheetState extends State<_EditSetSheet> {
                         );
                 },
               ),
+            if (widget.warmup != null) ...[
+              OutlinedButton.icon(
+                key: const Key('edit-set-warmup'),
+                onPressed: () => Navigator.pop(context, (
+                  weightKg: widget.weightKg,
+                  reps: widget.reps,
+                  rpe: widget.rpe,
+                  applyToFollowing: false,
+                  deleted: false,
+                  toggledWarmup: true,
+                )),
+                icon: const Icon(Icons.local_fire_department_outlined),
+                label: Text(
+                  s.text(
+                    widget.warmup! ? 'Make it a work set' : 'Make it a warm-up',
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
             FilledButton(
               key: const Key('edit-set-save'),
               onPressed: _submit,

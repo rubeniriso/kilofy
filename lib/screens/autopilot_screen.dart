@@ -20,6 +20,7 @@ import 'package:gym_app/widgets/superset_header.dart';
 import 'package:gym_app/widgets/rep_range.dart';
 import 'package:gym_app/widgets/strength_set_row.dart';
 import 'package:gym_app/widgets/plate_view.dart';
+import 'package:gym_app/widgets/workout_changes.dart';
 
 /// Fling speed, in logical pixels per second, that turns the set.
 const _swipeVelocity = 250.0;
@@ -250,7 +251,210 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
     if (!mounted || picked == null) {
       return;
     }
-    _controller.swapExercise(picked);
+    final toRoutine = await confirmSwap(context, step.exercise, picked);
+    if (!mounted || toRoutine == null) {
+      return;
+    }
+    await _controller.swapExercise(picked, toRoutine: toRoutine);
+  }
+
+  /// The set on screen: the one looked at, or else the live one.
+  AutopilotStep? _shownStep(AutopilotSession session) {
+    if (session.steps.isEmpty) {
+      return null;
+    }
+    final viewing = session.viewIndex;
+    return viewing != null ? session.steps[viewing] : session.current;
+  }
+
+  Widget _moreMenu(AutopilotSession session) {
+    final s = context.s;
+    final shown = _shownStep(session);
+    return PopupMenuButton<String>(
+      key: const Key('autopilot-more'),
+      tooltip: s.text('More'),
+      onSelected: (value) => switch (value) {
+        'add-set' => _addSet(shown!),
+        'remove-set' => _removeSet(shown!),
+        'add-exercise' => _addExercise(),
+        _ => _history(),
+      },
+      itemBuilder: (context) => [
+        if (shown != null) ...[
+          PopupMenuItem(
+            key: const Key('autopilot-add-set'),
+            value: 'add-set',
+            child: ListTile(
+              leading: const Icon(Icons.add),
+              title: Text(s.text('Add set')),
+            ),
+          ),
+          PopupMenuItem(
+            key: const Key('autopilot-remove-set'),
+            value: 'remove-set',
+            child: ListTile(
+              leading: const Icon(Icons.remove),
+              title: Text(s.text('Remove set')),
+            ),
+          ),
+        ],
+        PopupMenuItem(
+          key: const Key('autopilot-add-exercise'),
+          value: 'add-exercise',
+          child: ListTile(
+            leading: const Icon(Icons.playlist_add),
+            title: Text(s.text('Add exercise')),
+          ),
+        ),
+        PopupMenuItem(
+          key: const Key('autopilot-history'),
+          value: 'history',
+          child: ListTile(
+            leading: const Icon(Icons.history),
+            title: Text(s.text('Changes today')),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _addSet(AutopilotStep step) async {
+    final kind = await askSetKind(context, step.exercise);
+    if (!mounted || kind == null) {
+      return;
+    }
+    final warmup = kind == AddedSetKind.warmup;
+    final edited = await editStrengthSet(
+      context,
+      weightKg: warmup
+          ? (step.displayKg / 2 / 2.5).round() * 2.5
+          : step.displayKg,
+      reps: step.displayReps,
+      title: warmup ? 'Add warm-up' : 'Add set',
+      exercise: step.exercise,
+    );
+    if (!mounted || edited == null) {
+      return;
+    }
+    await _controller.addSet(
+      step,
+      weightKg: edited.weightKg,
+      reps: edited.reps,
+      warmup: warmup,
+    );
+  }
+
+  Future<void> _removeSet(AutopilotStep step) async {
+    final s = context.s;
+    final sure = await confirmRemoveSet(
+      context,
+      '${s.exerciseName(step.exercise)} · ${stepTitle(s, step)}',
+    );
+    if (!mounted || !sure) {
+      return;
+    }
+    await _controller.removeStep(step);
+    _offerUndo();
+  }
+
+  Future<void> _addExercise() async {
+    final session = ref.read(autopilotProvider);
+    if (session == null) {
+      return;
+    }
+    final catalog = await ref.read(exerciseCatalogProvider.future);
+    if (!mounted) {
+      return;
+    }
+    final taken = {for (final step in session.steps) step.exercise};
+    final picked = await showExercisePicker(context, [
+      for (final exercise in catalog)
+        if (exercise.kind == ExerciseKind.strength && !taken.contains(exercise))
+          exercise,
+    ]);
+    if (!mounted || picked == null) {
+      return;
+    }
+    final repository = await ref.read(repositoryProvider.future);
+    final last = await repository.lastLoggedWeight(picked);
+    if (!mounted) {
+      return;
+    }
+    final added = await askNewExercise(
+      context,
+      picked,
+      weightKg: last ?? 0,
+      askPlace: session.phase != AutopilotPhase.finished,
+    );
+    if (!mounted || added == null) {
+      return;
+    }
+    await _controller.addExercise(
+      picked,
+      sets: added.sets,
+      reps: added.reps,
+      weightKg: added.weightKg,
+      atEnd: added.atEnd,
+      toRoutine: added.toRoutine,
+    );
+  }
+
+  Future<void> _history() async {
+    final session = ref.read(autopilotProvider);
+    if (session == null) {
+      return;
+    }
+    final repository = await ref.read(repositoryProvider.future);
+    final changes = await repository.dayHistory(
+      session.form.routineId,
+      session.form.day,
+    );
+    if (!mounted) {
+      return;
+    }
+    final picked = await showDayHistory(context, changes);
+    if (!mounted || picked == null) {
+      return;
+    }
+    await _undo(id: picked.id);
+  }
+
+  Future<void> _undo({int? id}) async {
+    final undone = await _controller.undo(id: id);
+    if (!mounted) {
+      return;
+    }
+    final s = context.s;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            undone == null
+                ? s.text('Nothing to undo yet.')
+                : '${s.text('Undone.')} ${s.text(undone.label)}',
+          ),
+        ),
+      );
+  }
+
+  /// A snackbar to take back the change just made.
+  void _offerUndo() {
+    if (!mounted) {
+      return;
+    }
+    final s = context.s;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(s.text('Removed set')),
+          action: SnackBarAction(
+            label: s.text('Undo'),
+            onPressed: () => _undo(),
+          ),
+        ),
+      );
   }
 
   Future<void> _end() async {
@@ -374,6 +578,13 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
+              IconButton(
+                key: const Key('autopilot-undo'),
+                tooltip: s.text('Undo last change'),
+                onPressed: () => _undo(),
+                icon: const Icon(Icons.undo),
+              ),
+              _moreMenu(session),
               IconButton(
                 key: const Key('autopilot-summary'),
                 tooltip: s.text('Summary'),
@@ -797,6 +1008,24 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
     ];
   }
 
+  /// Turns a set into a warm-up or back. A done work set asks whether to
+  /// keep the planned number of work sets.
+  Future<void> _toggleWarmup(AutopilotStep step) async {
+    if (step.warmup || !step.done) {
+      await _controller.setWarmup(step, !step.warmup);
+      return;
+    }
+    final choice = await askWarmupChoice(context, step.workCount);
+    if (!mounted || choice == null) {
+      return;
+    }
+    if (choice == WarmupChoice.keepWorkSets) {
+      await _controller.warmupKeepingWorkSets(step);
+    } else {
+      await _controller.setWarmup(step, true);
+    }
+  }
+
   bool _isRecord(AutopilotSession session, AutopilotStep step) {
     final form = session.form;
     final records = ref
@@ -962,9 +1191,7 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
         onEdit: () => _edit(confirming),
         onToggle: () => _controller.toggleSet(confirming),
         warmup: confirming.warmup,
-        onWarmup: resting
-            ? () => _controller.setWarmup(confirming, !confirming.warmup)
-            : null,
+        onWarmup: resting ? () => _toggleWarmup(confirming) : null,
       ),
       if (!confirming.warmup &&
           (ref.watch(advancedModeProvider).value ?? false)) ...[

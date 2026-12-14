@@ -179,6 +179,8 @@ Reglas que atraviesan todos los modos:
 - Calentamientos añadidos sobre la marcha se guardan antes de las series efectivas.
 - Ayudas en cada serie: discos por lado (`lib/domain/plates.dart`), «la última vez», notas del ejercicio y de la sesión, récords batidos.
 - Cada tick guarda la serie en `set_logs` con `completed_at`; la sesión guarda `started_at`/`finished_at` para el resumen.
+- **Entrenar y el registro son el mismo entreno.** Los cambios de estructura (añadir o quitar series, añadir ejercicios, swaps, calentamientos, convertir una serie hecha en calentamiento) se guardan como plan propio del día (`day_plan_exercises`); `loadLogForm` lo usa en lugar del entreno de la rutina, y `AutopilotController.reload()` reconstruye Entrenar tras un cambio hecho en el registro o al deshacer. «Guardar en la rutina de ahora en adelante» cambia además `workout_exercises`.
+- **Deshacer**: `GymRepository.recordDayChange` guarda el día tal como estaba antes de cada cambio (`day_history`) y `undoDayChange` lo restaura. Botón de deshacer e historial en Entrenar (menú ⋮) y en Editar registro.
 
 ### Avisos de descanso
 
