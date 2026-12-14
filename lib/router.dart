@@ -9,6 +9,7 @@ import 'package:gym_app/screens/create_template_screen.dart';
 import 'package:gym_app/screens/health_screen.dart';
 import 'package:gym_app/screens/new_routine_screen.dart';
 import 'package:gym_app/screens/day_screen.dart';
+import 'package:gym_app/screens/equipment_screen.dart';
 import 'package:gym_app/screens/exercise_history_screen.dart';
 import 'package:gym_app/screens/exercises_screen.dart';
 import 'package:gym_app/screens/home_screen.dart';
@@ -85,6 +86,16 @@ GoRouter createRouter(ThemeModeController themeMode, LocaleController locale) {
             themeMode: themeMode,
             locale: locale,
             child: const WeightsScreen(),
+          );
+        },
+      ),
+      GoRoute(
+        path: '/equipment',
+        builder: (context, state) {
+          return AppShell(
+            themeMode: themeMode,
+            locale: locale,
+            child: const EquipmentScreen(),
           );
         },
       ),

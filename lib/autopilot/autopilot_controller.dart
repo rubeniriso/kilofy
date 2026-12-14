@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:clock/clock.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gym_app/data/equipment_queries.dart';
 import 'package:gym_app/data/gym_repository.dart';
 import 'package:gym_app/domain/dates.dart';
 import 'package:gym_app/domain/day_plan.dart';
@@ -34,9 +35,13 @@ class AutopilotStep {
     this.rpe,
     this.origin,
     this.groupId,
+    this.equipmentId,
   }) : edited = done;
 
   Exercise exercise;
+
+  /// The user's equipment item the set is done with. Null for none.
+  int? equipmentId;
 
   /// Storage key of the workout exercise this set belongs to, even after a
   /// swap. Null for an exercise added to the day.
@@ -309,6 +314,9 @@ class AutopilotSession {
             weight: set.loggedKg,
             reps: set.loggedReps,
             rpe: set.loggedRpe,
+            equipmentId: set.done
+                ? set.loggedEquipmentId
+                : exercise.equipmentId,
           )
           ..group = grouped
               ? (
@@ -676,6 +684,45 @@ class AutopilotController extends Notifier<AutopilotSession?> {
       session.phase = AutopilotPhase.finished;
     }
     _emit();
+  }
+
+  /// Does [step] and the open sets of its exercise after it with equipment
+  /// item [id]. Their weight comes from the last time with that item.
+  Future<void> setEquipment(AutopilotStep step, int? id) async {
+    final session = state;
+    if (session == null || step.equipmentId == id) {
+      return;
+    }
+    final from = session.steps.indexOf(step);
+    final targets = [
+      for (final other in session.steps.skip(from < 0 ? 0 : from))
+        if (other.exercise == step.exercise && (!other.done || other == step))
+          other,
+    ];
+    double? weight;
+    if (id != null) {
+      final repository = await ref.read(repositoryProvider.future);
+      weight = await repository.lastWeightWith(
+        step.exercise,
+        id,
+        beforeIso: formatIsoDate(session.form.day),
+      );
+    }
+    if (state != session) {
+      return;
+    }
+    for (final other in targets) {
+      other.equipmentId = id;
+      if (weight != null && !other.done && !other.warmup && !other.drop) {
+        other
+          ..weight = weight
+          ..edited = true;
+      }
+    }
+    _emit();
+    if (step.done) {
+      await logSet(step);
+    }
   }
 
   /// Seconds of get-ready before an automatic timed set.
@@ -1090,6 +1137,7 @@ class AutopilotController extends Notifier<AutopilotSession?> {
       range: step.range,
       completedAt: session.live ? clock.now() : null,
       startedAt: session.startedAt,
+      equipmentId: step.equipmentId,
     );
   }
 
@@ -1341,6 +1389,7 @@ class AutopilotController extends Notifier<AutopilotSession?> {
           targetReps: like.targetReps,
           warmup: warmup,
           done: false,
+          equipmentId: like.equipmentId,
         )..group = like.group;
         if (!warmup && works.length > 1) {
           // The old last set now rests like the sets in between; the new
@@ -1406,6 +1455,7 @@ class AutopilotController extends Notifier<AutopilotSession?> {
           targetReps: like.targetReps,
           drop: true,
           done: false,
+          equipmentId: tail.equipmentId,
         )..group = like.group;
         tail.restSeconds = 0;
         var at = after + 1;
@@ -1554,6 +1604,9 @@ class AutopilotController extends Notifier<AutopilotSession?> {
           ..reps = before.reps
           ..rpe = before.rpe
           ..edited = true;
+      }
+      if (before != null && !step.done) {
+        step.equipmentId = before.equipmentId;
       }
     }
     final next =

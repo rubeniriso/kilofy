@@ -376,10 +376,14 @@ class WorkoutExerciseDetails {
     this.note,
     this.groupId,
     this.groupRestSeconds,
+    this.equipmentId,
   });
 
   final int id;
   final Exercise exercise;
+
+  /// The user's equipment item used by default. See `EquipmentItems`.
+  final int? equipmentId;
 
   /// Superset or circuit. See `WorkoutExercises.groupId`.
   final int? groupId;
@@ -474,10 +478,14 @@ class PrescribedExercise {
     this.deloadFromKg,
     this.groupId,
     this.groupRestSeconds,
+    this.equipmentId,
     int? planReps,
   }) : planReps = planReps ?? reps;
 
   final Exercise exercise;
+
+  /// Default equipment item of the workout exercise.
+  final int? equipmentId;
 
   /// Working sets. Warm-ups are not counted.
   final int sets;
@@ -755,9 +763,17 @@ class LoggedLift {
     this.speedKmh,
     this.durationSeconds,
     this.intervals = const [],
+    this.setEquipment,
   });
 
   final Exercise exercise;
+
+  /// Equipment item of each set, as logged. Null entries had none.
+  final List<int?>? setEquipment;
+
+  /// Equipment item of the last set logged with one.
+  int? get equipmentId =>
+      setEquipment?.lastWhere((id) => id != null, orElse: () => null);
 
   /// Weight of the last working set.
   final double weightKg;
@@ -811,7 +827,12 @@ class LogExerciseSeed {
     this.groupRestSeconds,
     String? origin,
     this.added = false,
+    this.equipmentId,
   }) : _origin = origin;
+
+  /// Equipment item the sets are done with: as logged, else the workout's
+  /// default. Null for none.
+  final int? equipmentId;
 
   final Exercise exercise;
 
@@ -876,8 +897,11 @@ class StrengthSet {
     this.loggedReps,
     this.loggedRpe,
     this.loggedRange,
+    this.loggedEquipmentId,
   });
 
+  /// Equipment item the set was logged with.
+  final int? loggedEquipmentId;
   final double placeholderKg;
   final int placeholderReps;
 

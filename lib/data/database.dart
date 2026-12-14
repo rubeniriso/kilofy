@@ -153,6 +153,10 @@ class WorkoutExercises extends Table {
   /// (`Exercise.timed`, such as the plank).
   BoolColumn get timed => boolean().nullable()();
 
+  /// The user's equipment item this exercise is done with by default.
+  /// Progression reads the history of that item.
+  IntColumn get equipmentId => integer().nullable()();
+
   @override
   List<Set<Column<Object>>> get uniqueKeys => [
     {workoutId, exercise},
@@ -316,6 +320,9 @@ class SetLogs extends Table {
   /// Done by time: [reps] are the seconds held.
   BoolColumn get isTimed => boolean().withDefault(const Constant(false))();
 
+  /// The user's equipment item the set was done with. Null for none.
+  IntColumn get equipmentId => integer().nullable()();
+
   /// How hard the set felt, 1 to 10. Advanced mode only.
   RealColumn get rpe => real().nullable()();
 
@@ -326,6 +333,32 @@ class SetLogs extends Table {
   /// plan changes later. Empty for a fixed rep count and for warm-ups.
   IntColumn get repsMin => integer().nullable()();
   IntColumn get repsMax => integer().nullable()();
+}
+
+/// A piece of equipment of the user's gym, such as "Inside cable". Two
+/// items of one kind can weigh differently, so sets keep which one was used.
+@DataClassName('EquipmentItemRow')
+class EquipmentItems extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text()();
+
+  /// Storage key of the base [Equipment] kind.
+  TextColumn get base => text()();
+  TextColumn get notes => text().nullable()();
+
+  /// Weight step of this item, such as a cable stack's plates. Null uses
+  /// the routine increment.
+  RealColumn get incrementKg => real().nullable()();
+}
+
+/// Which equipment items an exercise can be done with.
+@DataClassName('ExerciseEquipmentRow')
+class ExerciseEquipment extends Table {
+  TextColumn get exercise => text().map(const ExerciseConverter())();
+  IntColumn get equipmentId => integer().references(EquipmentItems, #id)();
+
+  @override
+  Set<Column<Object>> get primaryKey => {exercise, equipmentId};
 }
 
 /// A note on the workout of [day], or on one [exercise] in it. The day is
@@ -452,6 +485,8 @@ class DayHistory extends Table {
     SessionNotes,
     DayPlanExercises,
     DayHistory,
+    EquipmentItems,
+    ExerciseEquipment,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -471,7 +506,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 27;
+  int get schemaVersion => 28;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -659,6 +694,18 @@ class AppDatabase extends _$AppDatabase {
           "(SELECT id FROM exercise_logs WHERE exercise IN "
           "(${Exercise.catalog.where((e) => e.timed).map((e) => "'${e.storageKey}'").join(',')}))",
         );
+      }
+      if (from < 28) {
+        await migrator.createTable(equipmentItems);
+        await migrator.createTable(exerciseEquipment);
+        for (final (TableInfo table, GeneratedColumn column) in [
+          (workoutExercises, workoutExercises.equipmentId),
+          (setLogs, setLogs.equipmentId),
+        ]) {
+          if (!await _hasColumn(table.actualTableName, column.name)) {
+            await migrator.addColumn(table, column);
+          }
+        }
       }
     },
     beforeOpen: (details) async {

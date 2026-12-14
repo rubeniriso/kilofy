@@ -77,7 +77,7 @@ extension StatsQueries on GymRepository {
           '''
       SELECT s.routine_id, s.id AS session_id, s.workout_id, s.logged_on,
              el.exercise, el.target_reps, sl.set_index, sl.reps,
-             sl.weight_kg, sl.is_warmup, sl.is_drop, sl.is_timed, sl.completed_at,
+             sl.weight_kg, sl.is_warmup, sl.is_drop, sl.is_timed, sl.equipment_id, sl.completed_at,
              (SELECT bw.weight_kg FROM body_weights bw
               WHERE bw.day <= s.logged_on
               ORDER BY bw.day DESC LIMIT 1) AS body_kg
@@ -117,6 +117,7 @@ extension StatsQueries on GymRepository {
             warmup: row.read<bool>('is_warmup'),
             drop: row.read<bool>('is_drop'),
             timed: row.read<bool>('is_timed'),
+            equipmentId: row.readNullable<int>('equipment_id'),
             routineId: row.read<int>('routine_id'),
             setIndex: row.read<int>('set_index'),
             bodyweightKg: found.isBodyweight
@@ -353,14 +354,16 @@ extension StatsQueries on GymRepository {
   }
 
   /// The last session of [exercise] before [before] in any routine, with
-  /// the same rep target when [targetReps] is given.
+  /// the same rep target when [targetReps] is given. With [equipmentId],
+  /// the last one with that equipment item, else the last untagged one.
   Future<LastTime?> lastTime(
     Exercise exercise, {
     int? targetReps,
     required DateTime before,
+    int? equipmentId,
   }) async {
     final day = dateOnly(before);
-    final rows = (await loggedSets(exercise: exercise))
+    var rows = (await loggedSets(exercise: exercise))
         .where(
           (row) =>
               row.set.day.isBefore(day) &&
@@ -369,6 +372,18 @@ extension StatsQueries on GymRepository {
                   row.targetReps == targetReps),
         )
         .toList();
+    if (equipmentId != null) {
+      final same = [
+        for (final row in rows)
+          if (row.set.equipmentId == equipmentId) row,
+      ];
+      rows = same.isNotEmpty
+          ? same
+          : [
+              for (final row in rows)
+                if (row.set.equipmentId == null) row,
+            ];
+    }
     if (rows.isEmpty) {
       return null;
     }

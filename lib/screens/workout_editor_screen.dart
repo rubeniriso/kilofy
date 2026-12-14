@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gym_app/data/equipment_queries.dart';
 import 'package:gym_app/data/gym_repository.dart';
 import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/models.dart';
@@ -14,6 +15,7 @@ import 'package:gym_app/providers.dart';
 import 'package:gym_app/theme.dart';
 import 'package:gym_app/widgets/database_view.dart';
 import 'package:gym_app/widgets/duration_picker.dart';
+import 'package:gym_app/widgets/equipment_picker.dart';
 import 'package:gym_app/widgets/exercise_creator.dart';
 import 'package:gym_app/widgets/exercise_picker.dart';
 import 'package:gym_app/widgets/exercise_target_sheet.dart';
@@ -784,6 +786,7 @@ class _ExerciseCapsuleState extends State<_ExerciseCapsule> {
           spacing: 16,
           runSpacing: 8,
           children: [
+            _DefaultEquipmentChip(exercise: exercise),
             DurationField(
               label: s.text('Rest'),
               seconds: exercise.restSeconds,
@@ -1303,6 +1306,42 @@ class _Stepper extends StatelessWidget {
           icon: const Icon(Icons.add),
         ),
       ],
+    );
+  }
+}
+
+/// The equipment item an exercise uses by default. Tap to change it.
+class _DefaultEquipmentChip extends ConsumerWidget {
+  const _DefaultEquipmentChip({required this.exercise});
+
+  final WorkoutExerciseDetails exercise;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = context.s;
+    final name = equipmentName(
+      ref.watch(equipmentItemsProvider).value,
+      exercise.equipmentId,
+    );
+    return ActionChip(
+      key: Key('default-equipment-${exercise.exercise.storageKey}'),
+      avatar: const Icon(Icons.precision_manufacturing_outlined, size: 18),
+      label: Text(name ?? s.text('Equipment')),
+      onPressed: () async {
+        final choice = await pickEquipment(
+          context,
+          ref,
+          exercise.exercise,
+          current: exercise.equipmentId,
+        );
+        if (choice == null || choice.id == exercise.equipmentId) {
+          return;
+        }
+        await ref.mutate(
+          (repository) =>
+              repository.setDefaultEquipment(exercise.id, choice.id),
+        );
+      },
     );
   }
 }

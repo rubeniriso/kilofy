@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gym_app/data/equipment_queries.dart';
 import 'package:gym_app/data/stats_queries.dart';
+import 'package:gym_app/domain/equipment_item.dart';
 import 'package:gym_app/domain/dates.dart';
 import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/records.dart';
@@ -8,6 +10,7 @@ import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/l10n/train_strings.dart';
 import 'package:gym_app/providers.dart';
 import 'package:gym_app/widgets/database_view.dart';
+import 'package:gym_app/widgets/equipment_picker.dart';
 import 'package:gym_app/widgets/record_badge.dart';
 
 final exerciseHistoryProvider =
@@ -39,6 +42,38 @@ class _ExerciseHistoryScreenState extends ConsumerState<ExerciseHistoryScreen> {
   var _onlyCurrent = false;
   int? _reps;
 
+  /// Only sets done with this equipment item. Null shows them all.
+  int? _equipment;
+
+  Future<void> _toggleEquipment(
+    Exercise exercise,
+    Set<int> linked,
+    int id,
+    bool on,
+  ) async {
+    final next = {...linked};
+    on ? next.add(id) : next.remove(id);
+    await ref.mutate(
+      (repository) => repository.setEquipmentFor(exercise, next),
+    );
+  }
+
+  Future<void> _newEquipment(Exercise exercise) async {
+    final draft = await editEquipment(context, base: exercise.equipment);
+    if (draft == null || !mounted) {
+      return;
+    }
+    await ref.mutate(
+      (repository) => repository.createEquipment(
+        name: draft.name,
+        base: draft.base,
+        notes: draft.notes,
+        incrementKg: draft.incrementKg,
+        exercise: exercise,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = context.s;
@@ -54,11 +89,26 @@ class _ExerciseHistoryScreenState extends ConsumerState<ExerciseHistoryScreen> {
           for (final entry in all)
             if (entry.targetReps != null) entry.targetReps!,
         }.toList()..sort();
+        final items =
+            ref.watch(equipmentItemsProvider).value ?? const <EquipmentItem>[];
+        final linked = {
+          for (final item
+              in ref
+                      .watch(exerciseEquipmentProvider(widget.exerciseKey))
+                      .value ??
+                  const <EquipmentItem>[])
+            item.id,
+        };
+        final used = {
+          for (final entry in all)
+            for (final set in [...entry.sets, ...entry.warmups])
+              ?set.equipmentId,
+        };
         final entries = [
           for (final entry in all)
             if ((!_onlyCurrent || entry.routineId == current) &&
                 (_reps == null || entry.targetReps == _reps))
-              entry,
+              ?_withEquipment(entry, _equipment),
         ];
         final sets = [for (final entry in entries) ...entry.sets];
         final records = recordsOf(sets);
@@ -132,6 +182,47 @@ class _ExerciseHistoryScreenState extends ConsumerState<ExerciseHistoryScreen> {
                     onSelected: (value) =>
                         setState(() => _reps = value ? reps : null),
                   ),
+                for (final item in items)
+                  if (used.contains(item.id) || linked.contains(item.id))
+                    FilterChip(
+                      key: Key('history-equipment-${item.id}'),
+                      avatar: const Icon(
+                        Icons.precision_manufacturing_outlined,
+                        size: 18,
+                      ),
+                      label: Text(item.name),
+                      selected: _equipment == item.id,
+                      onSelected: (value) =>
+                          setState(() => _equipment = value ? item.id : null),
+                    ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              s.text('Equipment for this exercise'),
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final item in items)
+                  FilterChip(
+                    key: Key('exercise-equipment-${item.id}'),
+                    label: Text(item.name),
+                    selected: linked.contains(item.id),
+                    onSelected: (on) =>
+                        _toggleEquipment(exercise, linked, item.id, on),
+                  ),
+                ActionChip(
+                  key: const Key('exercise-equipment-new'),
+                  avatar: const Icon(Icons.add, size: 18),
+                  label: Text(s.text('New equipment')),
+                  onPressed: () => _newEquipment(exercise),
+                ),
               ],
             ),
             const SizedBox(height: 12),
@@ -190,6 +281,35 @@ class _ExerciseHistoryScreenState extends ConsumerState<ExerciseHistoryScreen> {
       },
     );
   }
+}
+
+/// [entry] with only the sets done with item [id], or null when it has
+/// none. A null [id] keeps every set.
+HistoryEntry? _withEquipment(HistoryEntry entry, int? id) {
+  if (id == null) {
+    return entry;
+  }
+  final sets = [
+    for (final set in entry.sets)
+      if (set.equipmentId == id) set,
+  ];
+  if (sets.isEmpty) {
+    return null;
+  }
+  return HistoryEntry(
+    day: entry.day,
+    routineId: entry.routineId,
+    routineName: entry.routineName,
+    workoutName: entry.workoutName,
+    targetReps: entry.targetReps,
+    sets: sets,
+    warmups: [
+      for (final set in entry.warmups)
+        if (set.equipmentId == id) set,
+    ],
+    record: entry.record,
+    note: entry.note,
+  );
 }
 
 class _HistoryRow extends StatelessWidget {

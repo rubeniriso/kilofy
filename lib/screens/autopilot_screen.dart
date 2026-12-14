@@ -10,6 +10,7 @@ import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/screens/session_summary_screen.dart';
 import 'package:gym_app/providers.dart';
 import 'package:gym_app/domain/exercise.dart';
+import 'package:gym_app/widgets/equipment_picker.dart';
 import 'package:gym_app/widgets/exercise_aids.dart';
 import 'package:gym_app/widgets/exercise_picker.dart';
 import 'package:gym_app/theme.dart';
@@ -865,6 +866,9 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
     final brightness = theme.brightness;
     final session = ref.read(autopilotProvider)!;
     final form = session.form;
+    final linkedEquipment =
+        ref.watch(exerciseEquipmentProvider(step.exercise.storageKey)).value ??
+        const [];
     return [
       if (step.group != null) ...[
         const SizedBox(height: 8),
@@ -1010,6 +1014,19 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
               icon: const ExtraRestIcon(),
               label: Text(s.extraRest(extraRestSeconds)),
             ),
+          if (linkedEquipment.isNotEmpty || step.equipmentId != null)
+            OutlinedButton.icon(
+              key: const Key('autopilot-equipment'),
+              onPressed: () => _pickEquipment(step),
+              icon: const Icon(Icons.precision_manufacturing_outlined),
+              label: Text(
+                equipmentName(
+                      ref.watch(equipmentItemsProvider).value,
+                      step.equipmentId,
+                    ) ??
+                    s.text('Equipment'),
+              ),
+            ),
           OutlinedButton.icon(
             key: const Key('autopilot-swap'),
             onPressed: () => _swap(step),
@@ -1037,8 +1054,22 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
         exercise: step.exercise,
         targetReps: step.targetReps,
         weightKg: step.displayKg,
+        equipmentId: step.equipmentId,
       ),
     ];
+  }
+
+  Future<void> _pickEquipment(AutopilotStep step) async {
+    final choice = await pickEquipment(
+      context,
+      ref,
+      step.exercise,
+      current: step.equipmentId,
+    );
+    if (choice == null || !mounted) {
+      return;
+    }
+    await _controller.setEquipment(step, choice.id);
   }
 
   /// A set the lifter moved to with the arrows: done sets can be fixed,

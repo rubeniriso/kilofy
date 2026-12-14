@@ -19,7 +19,11 @@ class LiftSet {
     this.setIndex = 0,
     this.bodyweightKg,
     this.timed = false,
+    this.equipmentId,
   });
+
+  /// The user's equipment item the set was done with. Null for none.
+  final int? equipmentId;
 
   /// Day the set was logged, at midnight.
   final DateTime day;
