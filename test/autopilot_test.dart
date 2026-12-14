@@ -585,6 +585,35 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('Train slides or steps the reps of a fixed set', (tester) async {
+    _usePhone(tester);
+    final database = await _seed(restSeconds: 90);
+    await _pump(tester, database, anchor);
+
+    await _openAutopilot(tester);
+    final ruler = find.byKey(const Key('rep-ruler'));
+    expect(ruler, findsOneWidget);
+    // − / + still step one rep.
+    await tester.tap(find.byKey(const Key('rep-ruler-plus')));
+    await tester.pump();
+    expect(find.text('20 kg × 6'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('rep-ruler-minus')));
+    await tester.pump();
+    expect(find.text('20 kg × 5'), findsOneWidget);
+    // Dragging the row left adds reps, dragging up adds them too.
+    final tick = tester.getSize(find.byKey(const Key('rep-ruler-5'))).width;
+    await tester.drag(ruler, Offset(-tick * 2.5, 0));
+    await tester.pump();
+    expect(find.text('20 kg × 7'), findsOneWidget);
+    await tester.drag(ruler, Offset(0, tick * 3.5));
+    await tester.pump();
+    expect(find.text('20 kg × 4'), findsOneWidget);
+    // Tapping a count next to it picks it.
+    await tester.tap(find.byKey(const Key('rep-ruler-5')));
+    await tester.pump();
+    expect(find.text('20 kg × 5'), findsOneWidget);
+  });
+
   testWidgets('a set can be deleted from the log after confirming', (
     tester,
   ) async {
