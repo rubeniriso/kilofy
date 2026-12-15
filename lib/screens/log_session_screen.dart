@@ -329,13 +329,35 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
                       IconButton(
                         key: const Key('log-undo'),
                         tooltip: s.text('Undo last change'),
-                        onPressed: () => _undo(form),
+                        onPressed:
+                            !(ref
+                                    .watch(
+                                      dayHasChangesProvider((
+                                        routineId: form.routineId,
+                                        iso: formatIsoDate(form.day),
+                                      )),
+                                    )
+                                    .value ??
+                                false)
+                            ? null
+                            : () => _undo(form),
                         icon: const Icon(Icons.undo),
                       ),
                       IconButton(
                         key: const Key('log-history'),
                         tooltip: s.text('Changes today'),
-                        onPressed: () => _history(form),
+                        onPressed:
+                            !(ref
+                                    .watch(
+                                      dayHasChangesProvider((
+                                        routineId: form.routineId,
+                                        iso: formatIsoDate(form.day),
+                                      )),
+                                    )
+                                    .value ??
+                                false)
+                            ? null
+                            : () => _history(form),
                         icon: const Icon(Icons.history),
                       ),
                     ],
@@ -1016,6 +1038,34 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
     }
   }
 
+  /// Moves a set to another place among the exercise's sets, with its log.
+  Future<void> _moveSet(
+    LogFormData form,
+    LogExerciseSeed seed,
+    int from,
+    int to,
+  ) async {
+    final exercise = _currentExercise(seed);
+    await _restructure(
+      form,
+      'Moved set',
+      exercise,
+      (plan) {
+        final entry = _entryOf(plan, exercise);
+        final sets = [...plan[entry].sets];
+        sets.insert(to, sets.removeAt(from));
+        plan[entry] = plan[entry].copyWith(sets: sets);
+      },
+      before: (repository) => repository.moveStrengthSet(
+        routineId: form.routineId,
+        loggedOn: form.day,
+        exercise: exercise,
+        from: from,
+        to: to,
+      ),
+    );
+  }
+
   /// Removes the set from this session. Logged sets after it move up.
   Future<void> _deleteSet(
     LogFormData form,
@@ -1210,6 +1260,8 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
             const <int>{};
         return [
           SetPillGrid(
+            onMove: (from, to) => _moveSet(form, exercise, from, to),
+            onEdit: (index) => _editSet(form, exercise, index),
             children: [
               for (var index = 0; index < drafts.length; index++)
                 SetPill(
@@ -1225,6 +1277,7 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
                   done: drafts[index].done,
                   record: drafts[index].done && records.contains(index),
                   onEdit: () => _editSet(form, exercise, index),
+                  editOnLongPress: false,
                   onToggle: () => _toggleSet(form, exercise, index),
                   exercise: _currentExercise(exercise),
                   range: _currentExercise(exercise).timed

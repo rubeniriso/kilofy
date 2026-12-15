@@ -7,6 +7,7 @@ import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/providers.dart';
 import 'package:gym_app/widgets/database_view.dart';
 import 'package:gym_app/widgets/month_pager.dart';
+import 'package:gym_app/widgets/skip_today.dart';
 
 class PlanSummary extends StatelessWidget {
   const PlanSummary({super.key, required this.routineId, required this.days});
@@ -206,14 +207,86 @@ class _PlanMonth extends ConsumerWidget {
   }
 }
 
-class _GridCell extends StatelessWidget {
+class _GridCell extends ConsumerWidget {
   const _GridCell({required this.routineId, required this.day});
 
   final int routineId;
   final PlanDay day;
 
+  /// A day whose workout can still be dragged, or that can take one.
+  bool _open(DateTime today) => !day.logged && !day.date.isBefore(today);
+
+  Future<void> _drop(BuildContext context, WidgetRef ref, PlanDay from) async {
+    final s = context.s;
+    final messenger = ScaffoldMessenger.of(context);
+    await adjustDays(
+      ref,
+      messenger,
+      message: s.movedTo(day.date),
+      undoLabel: s.text('Undo'),
+      action: (repository) => day.isRest
+          ? repository.moveWorkoutTo(
+              routineId: routineId,
+              from: from.date,
+              to: day.date,
+            )
+          : repository.rearrangeDays(
+              routineId: routineId,
+              days: [from.date, day.date],
+              sources: [day.date, from.date],
+            ),
+    );
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final today = dateOnly(ref.watch(clockProvider)());
+    final cell = _cell(context);
+    if (!_open(today) || day.needsWorkout) {
+      return cell;
+    }
+    return DragTarget<PlanDay>(
+      onWillAcceptWithDetails: (details) => details.data.date != day.date,
+      onAcceptWithDetails: (details) => _drop(context, ref, details.data),
+      builder: (context, candidates, rejected) {
+        final target = candidates.isEmpty
+            ? cell
+            : DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: Theme.of(context).colorScheme.primary,
+                    width: 2,
+                  ),
+                ),
+                child: cell,
+              );
+        if (day.isRest) {
+          return target;
+        }
+        return LayoutBuilder(
+          builder: (context, constraints) => LongPressDraggable<PlanDay>(
+            key: Key('plan-drag-${formatIsoDate(day.date)}'),
+            data: day,
+            hapticFeedbackOnStart: true,
+            feedback: SizedBox(
+              width: constraints.maxWidth,
+              height: constraints.maxHeight,
+              child: Material(
+                elevation: 6,
+                color: Colors.transparent,
+                child: cell,
+              ),
+            ),
+            childWhenDragging: Opacity(opacity: 0.3, child: cell),
+            child: target,
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _cell(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final color = day.isRest
         ? scheme.surfaceContainerHighest
@@ -227,6 +300,8 @@ class _GridCell extends StatelessWidget {
           : scheme.onSecondaryContainer,
     );
     return Tooltip(
+      // Long press drags the day; the tip shows on hover.
+      triggerMode: TooltipTriggerMode.manual,
       message: day.canLog
           ? (day.logged ? s.text('Edit log') : s.text('Log session'))
           : s.text('View'),

@@ -826,6 +826,7 @@ const _es = <String, String>{
   'Edited set': 'Serie editada',
   'Cleared set': 'Serie desmarcada',
   'Removed set': 'Serie quitada',
+  'Moved set': 'Serie movida',
   'Added set': 'Serie añadida',
   'Added warm-up': 'Calentamiento añadido',
   'Added exercise': 'Ejercicio añadido',

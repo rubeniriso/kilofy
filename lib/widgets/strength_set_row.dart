@@ -174,9 +174,20 @@ class StrengthSetRow extends StatelessWidget {
 
 /// Up to five set buttons per row, each the same width.
 class SetPillGrid extends StatelessWidget {
-  const SetPillGrid({super.key, required this.children});
+  const SetPillGrid({
+    super.key,
+    required this.children,
+    this.onMove,
+    this.onEdit,
+  });
 
   final List<Widget> children;
+
+  /// With it, a long press picks a pill up and dropping it on another moves
+  /// it there. Releasing it without a move calls [onEdit] instead, so the
+  /// pills should leave the long press to the grid.
+  final void Function(int from, int to)? onMove;
+  final void Function(int index)? onEdit;
 
   static const _gap = 8.0;
 
@@ -193,8 +204,60 @@ class SetPillGrid extends StatelessWidget {
           spacing: _gap,
           runSpacing: _gap,
           children: [
-            for (final child in children) SizedBox(width: width, child: child),
+            for (var index = 0; index < children.length; index++)
+              SizedBox(
+                width: width,
+                child: onMove == null
+                    ? children[index]
+                    : _movable(context, index, width),
+              ),
           ],
+        );
+      },
+    );
+  }
+}
+
+extension on SetPillGrid {
+  Widget _movable(BuildContext context, int index, double width) {
+    final child = children[index];
+    return DragTarget<int>(
+      key: Key('set-slot-$index'),
+      onWillAcceptWithDetails: (details) => details.data != index,
+      onAcceptWithDetails: (details) => onMove!(details.data, index),
+      builder: (context, candidates, rejected) {
+        final pill = LongPressDraggable<int>(
+          data: index,
+          hapticFeedbackOnStart: true,
+          feedback: SizedBox(
+            width: width,
+            child: Material(
+              elevation: 6,
+              color: Colors.transparent,
+              borderRadius: BorderRadius.circular(16),
+              child: child,
+            ),
+          ),
+          childWhenDragging: Opacity(opacity: 0.3, child: child),
+          onDragEnd: (details) {
+            if (!details.wasAccepted) {
+              onEdit?.call(index);
+            }
+          },
+          child: child,
+        );
+        if (candidates.isEmpty) {
+          return pill;
+        }
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: Theme.of(context).colorScheme.primary,
+              width: 2,
+            ),
+          ),
+          child: pill,
         );
       },
     );
@@ -220,7 +283,11 @@ class SetPill extends StatelessWidget {
     this.record = false,
     this.exercise,
     this.range,
+    this.editOnLongPress = true,
   });
+
+  /// False when a [SetPillGrid] with onMove handles the long press.
+  final bool editOnLongPress;
 
   /// The rep range the set aims at. A bar shows where the reps landed, and
   /// an open set shows the whole range.
@@ -306,7 +373,7 @@ class SetPill extends StatelessWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
           onTap: onToggle,
-          onLongPress: onEdit,
+          onLongPress: editOnLongPress ? onEdit : null,
           child: SizedBox(
             height: range == null ? 60 : 72,
             child: Stack(
