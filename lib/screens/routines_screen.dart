@@ -26,147 +26,45 @@ class RoutinesScreen extends ConsumerWidget {
     return DatabaseView(
       value: routines,
       builder: (context, items) {
-        return Stack(
-          children: [
-            if (items.isEmpty)
-              Center(child: Text(context.s.text('No routines yet.')))
-            else
-              ListView.separated(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 112),
-                itemCount: items.length + 1,
-                separatorBuilder: (context, index) =>
-                    SizedBox(height: index == 0 ? 16 : 12),
-                itemBuilder: (context, index) {
-                  if (index == 0) {
-                    final theme = Theme.of(context);
-                    return Text(
-                      context.s.text('Tap the star to make a routine current.'),
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    );
-                  }
-                  final item = items[index - 1];
-                  return item.isCurrent
-                      ? _CurrentRoutineCard(
-                          item: item,
-                          onDelete: () => _delete(context, ref, item.id),
-                        )
-                      : _RoutineCard(
-                          item: item,
-                          onMakeCurrent: () => ref.mutate(
-                            (repository) =>
-                                repository.setCurrentRoutine(item.id),
-                          ),
-                          onDelete: () => _delete(context, ref, item.id),
-                        );
-                },
-              ),
-            Positioned(
-              right: 20,
-              bottom: 24 + MediaQuery.paddingOf(context).bottom,
-              child: FloatingActionButton.extended(
-                tooltip: context.s.text('Create routine'),
-                onPressed: () => _openCreate(context, ref),
-                icon: const Icon(Icons.add),
-                label: Text(context.s.text('Create')),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Future<void> _openCreate(BuildContext context, WidgetRef ref) {
-    return showAppBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) {
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                title: Text(sheetContext.s.text('Empty routine')),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  unawaited(_createEmpty(context, ref));
-                },
-              ),
-              ListTile(
-                key: const ValueKey('create-from-template'),
-                title: Text(sheetContext.s.text('From a template')),
-                subtitle: Text(
-                  sheetContext.s.text(
-                    '5×5, 5/3/1, PPL, full body, upper/lower',
-                  ),
+        return ListView.separated(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+          itemCount: items.length + 2,
+          separatorBuilder: (context, index) =>
+              SizedBox(height: index == 0 ? 16 : 12),
+          itemBuilder: (context, index) {
+            if (index == 0) {
+              final theme = Theme.of(context);
+              return Text(
+                context.s.text(
+                  items.isEmpty
+                      ? 'No routines yet.'
+                      : 'Tap the star to make a routine current.',
                 ),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  context.push('/routines/new');
-                },
-              ),
-              ListTile(
-                title: Text(sheetContext.s.text('Import template')),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  unawaited(_import(context, ref));
-                },
-              ),
-            ],
-          ),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              );
+            }
+            if (index == items.length + 1) {
+              return const NewRoutineButton();
+            }
+            final item = items[index - 1];
+            return item.isCurrent
+                ? _CurrentRoutineCard(
+                    item: item,
+                    onDelete: () => _delete(context, ref, item.id),
+                  )
+                : _RoutineCard(
+                    item: item,
+                    onMakeCurrent: () => ref.mutate(
+                      (repository) => repository.setCurrentRoutine(item.id),
+                    ),
+                    onDelete: () => _delete(context, ref, item.id),
+                  );
+          },
         );
       },
     );
-  }
-
-  Future<void> _createEmpty(BuildContext context, WidgetRef ref) async {
-    final draft = await showDialog<_DraftRoutine>(
-      context: context,
-      builder: (context) => const _NewRoutineDialog(),
-    );
-    if (draft == null || !context.mounted) {
-      return;
-    }
-    await ref.mutate(
-      (repository) => repository.createRoutine(
-        draft.name,
-        kind: draft.kind,
-        patternStart: draft.kind == RoutineKind.customPattern
-            ? ref.read(clockProvider)()
-            : null,
-      ),
-    );
-  }
-
-  Future<void> _import(BuildContext context, WidgetRef ref) async {
-    final source = await showDialog<String>(
-      context: context,
-      builder: (context) => const _ImportDialog(),
-    );
-    if (source == null || !context.mounted) {
-      return;
-    }
-    try {
-      final id = await ref.mutate(
-        (repository) => repository.importRoutine(source),
-      );
-      if (!context.mounted) {
-        return;
-      }
-      context.push('/routines/$id');
-    } on FormatException {
-      if (!context.mounted) {
-        return;
-      }
-      _showMessage(context, context.s.text('That file is not a template.'));
-    } on ArgumentError catch (error) {
-      if (!context.mounted) {
-        return;
-      }
-      _showMessage(context, context.s.errorMessage(error));
-    }
   }
 
   Future<void> _delete(BuildContext context, WidgetRef ref, int id) async {
@@ -192,6 +90,117 @@ class RoutinesScreen extends ConsumerWidget {
       return;
     }
     await ref.mutate((repository) => repository.deleteRoutine(id));
+  }
+}
+
+/// "New routine" button that sits right below the last routine (or alone
+/// when there are none) and opens [showCreateRoutineSheet].
+class NewRoutineButton extends ConsumerWidget {
+  const NewRoutineButton({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = context.s;
+    return Tooltip(
+      message: s.text('Create routine'),
+      child: OutlinedButton.icon(
+        key: const Key('new-routine'),
+        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+        onPressed: () => showCreateRoutineSheet(context, ref),
+        icon: const Icon(Icons.add),
+        label: Text(s.text('New routine')),
+      ),
+    );
+  }
+}
+
+/// Opens the create-routine sheet: empty, from a template or imported.
+Future<void> showCreateRoutineSheet(BuildContext context, WidgetRef ref) {
+  return showAppBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (sheetContext) {
+      return SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: Text(sheetContext.s.text('Empty routine')),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                unawaited(_createEmpty(context, ref));
+              },
+            ),
+            ListTile(
+              key: const ValueKey('create-from-template'),
+              title: Text(sheetContext.s.text('From a template')),
+              subtitle: Text(
+                sheetContext.s.text('5×5, 5/3/1, PPL, full body, upper/lower'),
+              ),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                context.push('/routines/new');
+              },
+            ),
+            ListTile(
+              title: Text(sheetContext.s.text('Import template')),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                unawaited(_import(context, ref));
+              },
+            ),
+          ],
+        ),
+      );
+    },
+  );
+}
+
+Future<void> _createEmpty(BuildContext context, WidgetRef ref) async {
+  final draft = await showDialog<_DraftRoutine>(
+    context: context,
+    builder: (context) => const _NewRoutineDialog(),
+  );
+  if (draft == null || !context.mounted) {
+    return;
+  }
+  await ref.mutate(
+    (repository) => repository.createRoutine(
+      draft.name,
+      kind: draft.kind,
+      patternStart: draft.kind == RoutineKind.customPattern
+          ? ref.read(clockProvider)()
+          : null,
+    ),
+  );
+}
+
+Future<void> _import(BuildContext context, WidgetRef ref) async {
+  final source = await showDialog<String>(
+    context: context,
+    builder: (context) => const _ImportDialog(),
+  );
+  if (source == null || !context.mounted) {
+    return;
+  }
+  try {
+    final id = await ref.mutate(
+      (repository) => repository.importRoutine(source),
+    );
+    if (!context.mounted) {
+      return;
+    }
+    context.push('/routines/$id');
+  } on FormatException {
+    if (!context.mounted) {
+      return;
+    }
+    _showMessage(context, context.s.text('That file is not a template.'));
+  } on ArgumentError catch (error) {
+    if (!context.mounted) {
+      return;
+    }
+    _showMessage(context, context.s.errorMessage(error));
   }
 }
 
