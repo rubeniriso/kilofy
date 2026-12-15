@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:gym_app/autopilot/autopilot_controller.dart';
 import 'package:gym_app/domain/dates.dart';
 import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/models.dart';
@@ -11,7 +12,12 @@ import 'package:gym_app/domain/skipped.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/providers.dart';
 import 'package:gym_app/screens/routines_screen.dart';
+import 'package:gym_app/domain/session_score.dart';
+import 'package:gym_app/l10n/home_strings.dart';
 import 'package:gym_app/widgets/database_view.dart';
+import 'package:gym_app/widgets/home_live.dart';
+import 'package:gym_app/widgets/home_results.dart';
+import 'package:gym_app/widgets/home_summary.dart';
 import 'package:gym_app/widgets/prescription_lines.dart';
 import 'package:gym_app/widgets/session_actions.dart';
 import 'package:gym_app/widgets/skip_today.dart';
@@ -49,6 +55,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         }
         final today = data.today;
         final week = _week(ref, data);
+        final live = data.routineId == null
+            ? null
+            : liveSessionFor(
+                ref.watch(autopilotProvider),
+                data.routineId!,
+                data.day,
+              );
         final picked = _selected;
         final other = picked != null && picked != data.day ? picked : null;
         return Column(
@@ -104,7 +117,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       onBack: () => setState(() => _selected = null),
                     )
                   else
-                    ..._today(context, data, week),
+                    ..._today(context, data, week, live),
                 ],
               ),
             ),
@@ -149,7 +162,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     return anchor == null ? null : templateWeekOf(anchor, data.day);
   }
 
-  List<Widget> _today(BuildContext context, HomeData data, int? week) {
+  List<Widget> _today(
+    BuildContext context,
+    HomeData data,
+    int? week,
+    AutopilotSession? live,
+  ) {
     final today = data.today;
     final theme = Theme.of(context);
     final s = context.s;
@@ -173,6 +191,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             next: data.nextWorkout!,
             weekly: data.kind == RoutineKind.staticWeek,
           ),
+        ],
+        if (data.routineId != null) ...[
+          const SizedBox(height: 16),
+          WeekSummaryCard(routineId: data.routineId!),
+          const SizedBox(height: 12),
+          LastSessionCard(routineId: data.routineId!, day: data.day),
         ],
       ],
       TodayNoSession() => [_Message(s.text('This plan has no session today.'))],
@@ -200,6 +224,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ),
         ),
       ],
+      TodayWorkout() when live != null => [LiveSessionView(session: live)],
       TodayWorkout() => [
         _TodayCard(data: data, today: today, week: week),
         if (!today.logged &&
@@ -227,15 +252,31 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
           ),
         const SizedBox(height: 16),
-        for (final exercise in today.exercises) ...[
-          ExerciseCard(
-            kind: exercise.exercise.kind,
-            title: s.exerciseName(exercise.exercise),
-            subtitle: PrescriptionLines(exercise: exercise),
-            trailing: _ProgressPill(exercise: exercise),
-          ),
-          const SizedBox(height: 10),
+        if (today.logged && data.routineId != null) ...[
+          LoggedSessionView(routineId: data.routineId!, day: data.day),
+          const SizedBox(height: 8),
         ],
+        for (final exercise in today.exercises)
+          if (!today.logged ||
+              exercise.exercise.kind != ExerciseKind.strength) ...[
+            ExerciseCard(
+              kind: exercise.exercise.kind,
+              title: s.exerciseName(exercise.exercise),
+              subtitle: today.logged
+                  ? PrescriptionLines(exercise: exercise)
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        PrescriptionLines(exercise: exercise),
+                        PreviousSetsLine(exercise: exercise, day: data.day),
+                      ],
+                    ),
+              trailing: _ProgressPill(exercise: exercise),
+            ),
+            const SizedBox(height: 10),
+          ],
+        if (!today.logged && data.routineId != null)
+          LastSessionCard(routineId: data.routineId!, day: data.day),
       ],
     };
   }
@@ -554,6 +595,8 @@ class _TodayCard extends StatelessWidget {
     final sets = today.exercises
         .where((exercise) => exercise.exercise.kind == ExerciseKind.strength)
         .fold<int>(0, (total, exercise) => total + exercise.sets);
+    final up = goingUpCount(today.exercises);
+    final minutes = estimateMinutes(today.exercises);
     final label = week == null
         ? s.text('Today')
         : '${s.text('Today')} · ${s.weekNumber(week!)}';
@@ -611,6 +654,10 @@ class _TodayCard extends StatelessWidget {
                 tone: PillTone.onHero,
               ),
               if (sets > 0) InfoPill(s.setCount(sets), tone: PillTone.onHero),
+              if (!today.logged && up > 0)
+                InfoPill(s.goingUp(up), tone: PillTone.onHero),
+              if (!today.logged && minutes > 0)
+                InfoPill(s.aboutMinutes(minutes), tone: PillTone.onHero),
             ],
           ),
         ],

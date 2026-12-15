@@ -103,7 +103,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
 
       expect(find.text('Edit log'), findsOneWidget);
-      expect(find.text('5 × 5 · 20 kg'), findsNWidgets(2));
+      // Logged: each lift shows its sets against today's targets.
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('logged-session')), findsOneWidget);
+      await tester.tap(find.text('Squat'));
+      await tester.pumpAndSettle();
+      expect(find.text('5 × 20'), findsWidgets);
       expect(find.text('5 × 5 · 22.5 kg'), findsNothing);
     },
   );

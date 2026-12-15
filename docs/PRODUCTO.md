@@ -25,6 +25,15 @@ Inicio, Ejercicios y Rutinas, más:
 
 La rutina **actual** y el día de hoy: descanso, el entrenamiento que toca con sus pesos, o que el plan no tiene sesión. Desde aquí se empieza **Entrenar** o se registra a mano.
 
+**Resumen de hoy** (épica #220, inspirado en la vista cliente de Pulso):
+
+- Antes de entrenar: cada ejercicio muestra **Anterior** (sus series de trabajo de la última vez), la tarjeta de hoy cuenta cuántos suben de peso y la duración estimada (45 s por serie más descansos), y debajo va **Última sesión** con reps hechas/objetivo, volumen y series en objetivo, con enlace a su resumen.
+- Con un entreno en marcha en Entrenar: tarjeta **En curso** con qué toca ahora, «N de M series», el descanso que queda y **Reanudar**; **Hasta ahora** con las cifras de lo hecho; cada ejercicio marcado como hecho, actual o pendiente.
+- Ya registrado: las 3 cifras (volumen frente a la vez anterior) y **Objetivo vs. real**, una fila por serie con su diferencia. En rutinas de progresión manual, si todas las series cumplen, **Aplicar** sube el peso solo en la próxima sesión de ese entreno (se deshace tocando otra vez).
+- Día de descanso: **Esta semana** (barra de volumen por día, entrenos previstos en contorno, sesiones hechas/previstas, volumen frente a la semana pasada y % de reps hechas) y **Última sesión**.
+
+Una serie está en objetivo si llega al mínimo del rango y al peso previsto. Calentamientos, drops, series por tiempo y cardio no cuentan.
+
 **Hoy no puedo entrenar** ofrece, en rutinas de patrón o plantilla:
 
 - Posponer N días: hoy y los siguientes pasan a descanso y el resto del plan se corre.

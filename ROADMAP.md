@@ -37,6 +37,7 @@ El roadmap vive en [GitHub Issues](https://github.com/rubeniriso/small-gym-app/i
 
 - [x] Hojas inferiores que respetan la barra de navegación (#165)
 - [x] Rango de reps: apuntar las reps hechas y barrita del rango (PR #171)
+- [x] #220 Resumen en Inicio (#221 cifras de sesión, #216 antes de entrenar, #217 en curso, #218 tras registrar, #219 día de descanso)
 
 ## Pendiente
 
