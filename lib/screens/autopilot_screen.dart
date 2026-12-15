@@ -589,7 +589,18 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
               IconButton(
                 key: const Key('autopilot-undo'),
                 tooltip: s.text('Undo last change'),
-                onPressed: () => _undo(),
+                onPressed:
+                    !(ref
+                            .watch(
+                              dayHasChangesProvider((
+                                routineId: session.form.routineId,
+                                iso: formatIsoDate(session.form.day),
+                              )),
+                            )
+                            .value ??
+                        false)
+                    ? null
+                    : () => _undo(),
                 icon: const Icon(Icons.undo),
               ),
               _moreMenu(session),

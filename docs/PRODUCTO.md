@@ -38,7 +38,7 @@ En rutinas semanales solo cambian fechas concretas, nunca la plantilla, y todo t
 - Saltar hoy.
 - «Hacer hoy el del jueves»: trae otro día a hoy y ese día queda de descanso. En descanso, «Elegir otro día» deja escoger cuál.
 
-Los días registrados no se mueven. En Plan, **Esta semana** muestra los 7 días con fecha: se arrastran para cambiarlos solo esa semana, con flechas para cambiar de semana, etiquetas «Del jueves» / «Pasó al miércoles» y **Restablecer semana**. **Todas las semanas** es la vista de siempre.
+Los días registrados no se mueven. En Plan, **Esta semana** muestra los 7 días con fecha: se arrastran para cambiarlos solo esa semana, con flechas para cambiar de semana, etiquetas «Del jueves» / «Pasó al miércoles» y **Restablecer semana**. **Todas las semanas** es la vista de siempre. En su calendario mensual se mantiene pulsado un día con entreno y se arrastra: sobre un descanso lo mueve, sobre otro entreno los intercambia. Solo cambian esas fechas, con deshacer.
 
 En rutinas dynamic no hay días fijos: Plan muestra **Próximos entrenos** (reordenables arrastrando, saltar el siguiente, volver a la rotación) e Inicio ofrece «Saltar X» y «Hoy descanso» (el entreno queda para el próximo día).
 
@@ -102,7 +102,7 @@ Los intervalos de sprint van con su cronómetro: 5 s de gracia, el primer interv
 
 ## Registrar a mano
 
-Cada serie sale con el objetivo en gris. El lápiz cambia peso y reps; la casilla la marca hecha y la guarda sola (si no cambias nada, se guarda el objetivo). En series con rango, se apuntan las reps hechas y una barrita muestra dónde cae en el rango. *Change exercise* cambia un ejercicio solo en esa sesión (o en la rutina, si se marca). Cada ejercicio tiene «Añadir serie» y abajo está «Añadir ejercicio»; la hoja de una serie la borra o la convierte en calentamiento. Deshacer e historial arriba. Todo lo que cambia aquí aparece en Entrenar, y al revés. Se pueden registrar días pasados, no futuros.
+Cada serie sale con el objetivo en gris. El lápiz cambia peso y reps; la casilla la marca hecha y la guarda sola (si no cambias nada, se guarda el objetivo). En series con rango, se apuntan las reps hechas y una barrita muestra dónde cae en el rango. *Change exercise* cambia un ejercicio solo en esa sesión (o en la rutina, si se marca). Cada ejercicio tiene «Añadir serie» y abajo está «Añadir ejercicio»; la hoja de una serie la borra o la convierte en calentamiento. Las series se reordenan manteniendo pulsada una y soltándola sobre otra (soltarla sin moverla la edita). Deshacer e historial arriba, en gris si no hay nada que deshacer. Todo lo que cambia aquí aparece en Entrenar, y al revés. Se pueden registrar días pasados, no futuros.
 
 ## Plantilla de 12 semanas
 

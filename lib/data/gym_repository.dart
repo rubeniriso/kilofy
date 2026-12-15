@@ -4290,6 +4290,58 @@ class GymRepository {
     closeGap: true,
   );
 
+  /// Moves the logged set at [from] to [to] in this session's sets of
+  /// [exercise]; the sets in between shift by one. Sets without a log keep
+  /// their place in the numbering.
+  Future<void> moveStrengthSet({
+    required int routineId,
+    required DateTime loggedOn,
+    required Exercise exercise,
+    required int from,
+    required int to,
+  }) {
+    final iso = formatIsoDate(loggedOn);
+    return _db.transaction(() async {
+      final session = await _sessionOn(routineId, iso);
+      if (session == null || from == to) {
+        return;
+      }
+      final log =
+          await (_db.select(_db.exerciseLogs)..where(
+                (row) =>
+                    row.sessionId.equals(session.id) &
+                    row.exercise.equalsValue(exercise),
+              ))
+              .getSingleOrNull();
+      if (log == null) {
+        return;
+      }
+      final rows = await (_db.select(
+        _db.setLogs,
+      )..where((row) => row.exerciseLogId.equals(log.id))).get();
+      int moved(int index) {
+        if (index == from) {
+          return to;
+        }
+        if (from < to && index > from && index <= to) {
+          return index - 1;
+        }
+        if (from > to && index >= to && index < from) {
+          return index + 1;
+        }
+        return index;
+      }
+
+      for (final row in rows) {
+        final index = moved(row.setIndex);
+        if (index != row.setIndex) {
+          await (_db.update(_db.setLogs)..where((r) => r.id.equals(row.id)))
+              .write(SetLogsCompanion(setIndex: Value(index)));
+        }
+      }
+    });
+  }
+
   Future<void> clearStrengthSet({
     required int routineId,
     required DateTime loggedOn,

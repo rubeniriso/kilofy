@@ -6,6 +6,7 @@ import 'package:gym_app/data/database.dart';
 import 'package:gym_app/data/gym_repository.dart';
 import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/routine_kind.dart';
+import 'package:gym_app/widgets/strength_set_row.dart';
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -189,5 +190,84 @@ void main() {
     await tester.tap(find.byKey(const Key('dynamic-skip')));
     await tester.pumpAndSettle();
     expect(find.text('Skip B'), findsOneWidget);
+  });
+
+  Future<void> dragTo(WidgetTester tester, Finder from, Finder to) async {
+    final start = tester.getCenter(from);
+    final delta = tester.getCenter(to) - start;
+    final gesture = await tester.startGesture(start);
+    await tester.pump(const Duration(milliseconds: 700));
+    for (var step = 0; step < 10; step++) {
+      await gesture.moveBy(delta / 10);
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await gesture.up();
+    await tester.pumpAndSettle();
+  }
+
+  Finder cell(String iso) => find.byKey(Key('plan-grid-$iso'));
+
+  Finder labelIn(String iso, String text) =>
+      find.descendant(of: cell(iso), matching: find.text(text));
+
+  testWidgets('the plan calendar moves a day by dragging it', (tester) async {
+    usePhone(tester);
+    final database = await seed(RoutineKind.staticWeek);
+    await pump(tester, database);
+    await openPlan(tester);
+
+    await tester.ensureVisible(cell('2026-12-12'));
+    await tester.pumpAndSettle();
+    final friday = labelIn('2026-12-11', 'C');
+    expect(friday, findsOneWidget);
+    expect(labelIn('2026-12-12', 'C'), findsNothing);
+
+    // Friday onto Saturday, a rest day.
+    await dragTo(tester, cell('2026-12-11'), cell('2026-12-12'));
+    expect(labelIn('2026-12-12', 'C'), findsOneWidget);
+    expect(labelIn('2026-12-11', 'C'), findsNothing);
+    // The next week keeps the plan.
+    expect(labelIn('2026-12-18', 'C'), findsOneWidget);
+
+    // Wednesday onto Saturday swaps them.
+    await dragTo(tester, cell('2026-12-09'), cell('2026-12-12'));
+    expect(labelIn('2026-12-12', 'B'), findsOneWidget);
+    expect(labelIn('2026-12-09', 'C'), findsOneWidget);
+  });
+
+  testWidgets('log sets move by dragging and undo greys out when empty', (
+    tester,
+  ) async {
+    usePhone(tester);
+    final database = await seed(RoutineKind.staticWeek);
+    await pump(tester, database);
+    await tester.tap(find.text('Log session'));
+    await tester.pumpAndSettle();
+
+    IconButton undo() =>
+        tester.widget<IconButton>(find.byKey(const Key('log-undo')));
+    expect(undo().onPressed, isNull);
+
+    SetPill pill(int index) =>
+        tester.widget<SetPill>(find.byKey(Key('set-squat-$index')));
+    await tester.tap(find.byKey(const Key('set-squat-2')));
+    await tester.pumpAndSettle();
+    expect(pill(2).done, isTrue);
+    expect(pill(0).done, isFalse);
+
+    await dragTo(
+      tester,
+      find.byKey(const Key('set-squat-2')),
+      find.byKey(const Key('set-squat-0')),
+    );
+    expect(pill(0).done, isTrue);
+    expect(pill(1).done, isFalse);
+    expect(pill(2).done, isFalse);
+    expect(undo().onPressed, isNotNull);
+
+    await tester.tap(find.byKey(const Key('log-undo')));
+    await tester.pumpAndSettle();
+    expect(pill(2).done, isTrue);
+    expect(pill(0).done, isFalse);
   });
 }

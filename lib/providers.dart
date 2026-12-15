@@ -243,3 +243,18 @@ extension GymContainerMutation on ProviderContainer {
     return result;
   }
 }
+
+/// Whether a day of a routine has changes to undo.
+final dayHasChangesProvider =
+    FutureProvider.family<bool, ({int routineId, String iso})>((
+      ref,
+      key,
+    ) async {
+      ref.watch(dataRevisionProvider);
+      final repository = await ref.watch(repositoryProvider.future);
+      final changes = await repository.dayHistory(
+        key.routineId,
+        parseIsoDate(key.iso),
+      );
+      return changes.isNotEmpty;
+    });
