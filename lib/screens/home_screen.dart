@@ -10,6 +10,7 @@ import 'package:gym_app/domain/schedule.dart';
 import 'package:gym_app/domain/skipped.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/providers.dart';
+import 'package:gym_app/screens/routines_screen.dart';
 import 'package:gym_app/widgets/database_view.dart';
 import 'package:gym_app/widgets/prescription_lines.dart';
 import 'package:gym_app/widgets/session_actions.dart';
@@ -37,7 +38,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       builder: (context, data) {
         final s = context.s;
         if (data.routineName == null) {
-          return Center(child: Text(s.text('No current routine.')));
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+            children: [
+              _Message(s.text('No current routine.')),
+              const SizedBox(height: 16),
+              const NewRoutineButton(),
+            ],
+          );
         }
         final today = data.today;
         final week = _week(ref, data);
