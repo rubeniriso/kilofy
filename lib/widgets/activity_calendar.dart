@@ -4,6 +4,7 @@ import 'package:gym_app/domain/dates.dart';
 import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/providers.dart';
+import 'package:gym_app/widgets/calendar_drag.dart';
 import 'package:gym_app/widgets/database_view.dart';
 import 'package:gym_app/widgets/month_pager.dart';
 import 'package:gym_app/widgets/session_actions.dart';
@@ -36,6 +37,24 @@ class _ActivityCalendarState extends ConsumerState<ActivityCalendar> {
         month: month.month,
       )),
     );
+    final routine = ref.watch(routineDetailsProvider(widget.routineId)).value;
+    // The plan of each day, so workouts can be dragged to another day.
+    final plan = routine == null || routine.isDynamic
+        ? const <String, PlanDay>{}
+        : {
+            for (final day
+                in ref
+                        .watch(
+                          planMonthProvider((
+                            routineId: widget.routineId,
+                            year: month.year,
+                            month: month.month,
+                          )),
+                        )
+                        .value ??
+                    const <PlanDay>[])
+              formatIsoDate(day.date): day,
+          };
     return DatabaseView(
       value: days,
       builder: (context, items) {
@@ -87,7 +106,12 @@ class _ActivityCalendarState extends ConsumerState<ActivityCalendar> {
                     for (final day in week)
                       Expanded(
                         child: day.date.month == month.month
-                            ? _cell(context, day, selected)
+                            ? _cell(
+                                context,
+                                day,
+                                selected,
+                                plan[formatIsoDate(day.date)],
+                              )
                             : const SizedBox.shrink(),
                       ),
                   ],
@@ -167,10 +191,43 @@ class _ActivityCalendarState extends ConsumerState<ActivityCalendar> {
     return '$date · ${s.text('No workout logged')}';
   }
 
-  Widget _cell(BuildContext context, ActivityDay day, ActivityDay? selected) {
+  Widget _cell(
+    BuildContext context,
+    ActivityDay day,
+    ActivityDay? selected,
+    PlanDay? plan,
+  ) {
+    final cell = _cellBody(context, day, selected, plan);
+    if (plan == null) {
+      return cell;
+    }
+    return DraggableDayCell(
+      routineId: widget.routineId,
+      day: plan,
+      radius: 4,
+      child: cell,
+    );
+  }
+
+  Widget _cellBody(
+    BuildContext context,
+    ActivityDay day,
+    ActivityDay? selected,
+    PlanDay? plan,
+  ) {
     final scheme = Theme.of(context).colorScheme;
     final isSelected = selected != null && selected.date == day.date;
-    final showsPlan = day.showsPlan;
+    // A weekly plan shows its workouts too, so a missed one can be found
+    // and dragged.
+    final planned =
+        !day.showsPlan &&
+            !day.logged &&
+            plan != null &&
+            !plan.isRest &&
+            plan.workoutName != null
+        ? context.s.workoutName(plan.workoutName!)
+        : null;
+    final showsPlan = day.showsPlan || planned != null;
     final labelStyle = Theme.of(context).textTheme.labelSmall?.copyWith(
       color: day.logged ? scheme.onPrimary : scheme.onSurfaceVariant,
     );
@@ -188,6 +245,7 @@ class _ActivityCalendarState extends ConsumerState<ActivityCalendar> {
               : BorderSide.none,
         ),
         child: InkWell(
+          key: Key('activity-day-${formatIsoDate(day.date)}'),
           onTap: () => setState(() => _selected = day.date),
           borderRadius: BorderRadius.circular(4),
           child: SizedBox(
@@ -196,7 +254,14 @@ class _ActivityCalendarState extends ConsumerState<ActivityCalendar> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text('${day.date.day}', style: labelStyle),
-                if (showsPlan)
+                if (planned != null)
+                  Text(
+                    planned,
+                    maxLines: 1,
+                    overflow: TextOverflow.clip,
+                    style: labelStyle?.copyWith(fontSize: 10),
+                  )
+                else if (showsPlan)
                   Text(
                     patternCalendarLabel(
                       isRest: day.planRest,

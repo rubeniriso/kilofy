@@ -301,6 +301,63 @@ void main() {
     ]);
   });
 
+  test('a logged workout moves to the day it was really done', () async {
+    final repository = await open();
+    final ids = await weekly(repository);
+    // B was logged on Wednesday 9 but done on Thursday 10, C's day.
+    await repository.logSession(
+      routineId: ids.routine,
+      loggedOn: dec(9),
+      workoutId: ids.b,
+      lifts: const [
+        LoggedLift(exercise: Exercise.squat, weightKg: 60, reps: [5, 5, 5]),
+      ],
+    );
+    final move = await repository.moveLoggedDay(
+      routineId: ids.routine,
+      from: dec(9),
+      to: dec(10),
+      now: dec(11),
+    );
+    final thursday = await repository.loadDay(ids.routine, dec(10));
+    expect(thursday, isA<TodayWorkout>());
+    expect((thursday as TodayWorkout).workoutId, ids.b);
+    expect(thursday.logged, isTrue);
+    // C, planned on Thursday, goes to Wednesday; nothing else moves.
+    final wednesday = await repository.loadDay(ids.routine, dec(9));
+    expect((wednesday as TodayWorkout).workoutId, ids.c);
+    expect(wednesday.logged, isFalse);
+    expect(await workoutOn(repository, ids.routine, dec(12)), ids.d);
+    expect(await workoutOn(repository, ids.routine, dec(16)), ids.b);
+
+    // Not into the future, nor onto a logged day.
+    expect(
+      () => repository.moveLoggedDay(
+        routineId: ids.routine,
+        from: dec(10),
+        to: dec(12),
+        now: dec(11),
+      ),
+      throwsArgumentError,
+    );
+
+    await repository.undoLoggedMove(move);
+    final back = await repository.loadDay(ids.routine, dec(9));
+    expect((back as TodayWorkout).workoutId, ids.b);
+    expect(back.logged, isTrue);
+    expect(await workoutOn(repository, ids.routine, dec(10)), ids.c);
+
+    // Onto a rest day, the old day becomes rest.
+    await repository.moveLoggedDay(
+      routineId: ids.routine,
+      from: dec(9),
+      to: dec(8),
+      now: dec(11),
+    );
+    expect(await workoutOn(repository, ids.routine, dec(9)), isNull);
+    expect(await workoutOn(repository, ids.routine, dec(8)), ids.b);
+  });
+
   test('a calendar offset can be added from any day and taken back', () async {
     final repository = await open();
     final ids = await weekly(repository);
