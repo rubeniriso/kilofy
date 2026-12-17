@@ -191,7 +191,8 @@ void main() {
 
     expect(find.byKey(const Key('past-day-note')), findsOneWidget);
     expect(find.text('Workout B'), findsOneWidget);
-    expect(find.text('Train'), findsNothing);
+    // Train runs a past day too, its sets go on that day.
+    expect(find.text('Train'), findsOneWidget);
   });
 
   testWidgets('a missed workout can be logged from the missed card', (

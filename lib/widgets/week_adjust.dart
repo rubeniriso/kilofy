@@ -160,8 +160,7 @@ class _WeekList extends StatelessWidget {
   final DateTime today;
   final void Function(List<DateTime> sources) onMove;
 
-  bool _movable(PlanDay day) =>
-      !day.logged && !day.needsWorkout && !day.date.isBefore(today);
+  bool _movable(PlanDay day) => !day.logged && !day.needsWorkout;
 
   @override
   Widget build(BuildContext context) {

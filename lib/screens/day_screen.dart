@@ -6,6 +6,7 @@ import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/providers.dart';
 import 'package:gym_app/widgets/database_view.dart';
+import 'package:gym_app/widgets/move_day.dart';
 import 'package:gym_app/widgets/prescription_lines.dart';
 import 'package:gym_app/widgets/session_actions.dart';
 import 'package:gym_app/widgets/swap_workout.dart';
@@ -83,12 +84,12 @@ class DayScreen extends ConsumerWidget {
           s.workoutName(today.workoutName),
           style: theme.textTheme.headlineSmall,
         ),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: SwapWorkoutButton(
-            routineId: routineId,
-            day: parseIsoDate(iso),
-          ),
+        Wrap(
+          children: [
+            SwapWorkoutButton(routineId: routineId, day: parseIsoDate(iso)),
+            if (!today.logged)
+              MoveDayButton(routineId: routineId, day: parseIsoDate(iso)),
+          ],
         ),
         if ((isToday || isPast) &&
             today.choices.length > 1 &&
@@ -125,6 +126,7 @@ class DayScreen extends ConsumerWidget {
             routineId: routineId,
             day: parseIsoDate(iso),
             logged: today.logged,
+            train: today.hasStrength,
           ),
         ],
       ],

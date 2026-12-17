@@ -240,6 +240,149 @@ void main() {
     ]);
   });
 
+  test('a missed past workout moves to another day and nothing else '
+      'shifts', () async {
+    final repository = await open();
+    final ids = await weekly(repository);
+    await repository.logSession(
+      routineId: ids.routine,
+      loggedOn: dec(7),
+      workoutId: ids.a,
+      lifts: const [
+        LoggedLift(exercise: Exercise.squat, weightKg: 60, reps: [5, 5, 5]),
+      ],
+    );
+    // Friday 11: Wednesday's B and Thursday's C were missed.
+    expect(
+      [
+        for (final day in await repository.missedWorkouts(ids.routine, dec(11)))
+          day.date,
+      ],
+      [dec(9), dec(10)],
+    );
+    // Wednesday's B goes to today, Friday, a rest day.
+    await repository.moveWorkoutTo(
+      routineId: ids.routine,
+      from: dec(9),
+      to: dec(11),
+    );
+    expect(await week(repository, ids.routine, dec(7)), [
+      ids.a,
+      null,
+      null,
+      ids.c,
+      ids.b,
+      ids.d,
+      null,
+    ]);
+    expect(
+      [
+        for (final day in await repository.missedWorkouts(ids.routine, dec(11)))
+          day.date,
+      ],
+      [dec(10)],
+    );
+    // A past rest day takes a past workout too, so it can be logged there.
+    await repository.moveWorkoutTo(
+      routineId: ids.routine,
+      from: dec(10),
+      to: dec(8),
+    );
+    expect(await workoutOn(repository, ids.routine, dec(8)), ids.c);
+    // Next week is the plan as it was.
+    expect(await week(repository, ids.routine, dec(14)), [
+      ids.a,
+      null,
+      ids.b,
+      ids.c,
+      null,
+      ids.d,
+      null,
+    ]);
+  });
+
+  test('a calendar offset can be added from any day and taken back', () async {
+    final repository = await open();
+    final ids = await weekly(repository);
+    await repository.addRoutineOffset(
+      routineId: ids.routine,
+      from: dec(9),
+      days: 1,
+    );
+    expect(await week(repository, ids.routine, dec(7)), [
+      ids.a,
+      null,
+      null,
+      ids.b,
+      ids.c,
+      null,
+      ids.d,
+    ]);
+    await repository.addRoutineOffset(
+      routineId: ids.routine,
+      from: dec(14),
+      days: -1,
+    );
+    // From Monday 14 the two cancel out.
+    expect(await workoutOn(repository, ids.routine, dec(14)), ids.a);
+    final offsets = await repository.routineOffsets(ids.routine);
+    expect([for (final offset in offsets) offset.days], [1, -1]);
+    expect(offsets.first.kind, RoutineOffsetKind.offset);
+    expect(
+      () => repository.addRoutineOffset(
+        routineId: ids.routine,
+        from: dec(9),
+        days: 0,
+      ),
+      throwsArgumentError,
+    );
+
+    for (final offset in offsets) {
+      await repository.removeRoutineOffset(offset.id, now: dec(9));
+    }
+    expect(await repository.routineOffsets(ids.routine), isEmpty);
+    expect(await week(repository, ids.routine, dec(7)), [
+      ids.a,
+      null,
+      ids.b,
+      ids.c,
+      null,
+      ids.d,
+      null,
+    ]);
+  });
+
+  test('an offset does not hide missed workouts; removing a postpone keeps '
+      'its answer', () async {
+    final repository = await open();
+    final ids = await weekly(repository);
+    await repository.logSession(
+      routineId: ids.routine,
+      loggedOn: dec(7),
+      workoutId: ids.a,
+      lifts: const [
+        LoggedLift(exercise: Exercise.squat, weightKg: 60, reps: [5, 5, 5]),
+      ],
+    );
+    await repository.addRoutineOffset(
+      routineId: ids.routine,
+      from: dec(20),
+      days: 2,
+    );
+    expect(await repository.missedWorkouts(ids.routine, dec(11)), hasLength(2));
+
+    await repository.postponeToday(
+      routineId: ids.routine,
+      now: dec(16),
+      days: 2,
+    );
+    final postpone = (await repository.routineOffsets(ids.routine))
+        .firstWhere((offset) => offset.kind == RoutineOffsetKind.postpone);
+    await repository.removeRoutineOffset(postpone.id, now: dec(16));
+    expect(await workoutOn(repository, ids.routine, dec(16)), ids.b);
+    expect(await repository.routineOffsets(ids.routine), hasLength(1));
+  });
+
   test('dragging days of one week moves only those dates', () async {
     final repository = await open();
     final ids = await weekly(repository);

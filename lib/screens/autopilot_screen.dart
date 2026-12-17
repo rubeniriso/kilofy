@@ -29,9 +29,12 @@ import 'package:gym_app/widgets/workout_changes.dart';
 const _swipeVelocity = 250.0;
 
 class AutopilotScreen extends ConsumerStatefulWidget {
-  const AutopilotScreen({super.key, this.routineId});
+  const AutopilotScreen({super.key, this.routineId, this.day});
 
   final int? routineId;
+
+  /// A day before today to train, or null for today. Sets go on that day.
+  final DateTime? day;
 
   @override
   ConsumerState<AutopilotScreen> createState() => _AutopilotScreenState();
@@ -62,8 +65,19 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
   Future<void> _load() async {
     final repository = await ref.read(repositoryProvider.future);
     final now = ref.read(clockProvider)();
-    final home = await repository.loadHome(now, routineId: widget.routineId);
-    final form = await repository.loadLogForm(now, routineId: widget.routineId);
+    final day = widget.day;
+    final routineId = widget.routineId;
+    final TodayView today;
+    if (day != null && routineId != null) {
+      today = await repository.loadDay(routineId, day);
+    } else {
+      today = (await repository.loadHome(now, routineId: routineId)).today;
+    }
+    final form = await repository.loadLogForm(
+      now,
+      routineId: routineId,
+      day: day,
+    );
     if (!mounted) {
       return;
     }
@@ -81,7 +95,7 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
     setState(() {
       _durations = history;
       _preview = form != null && !empty ? form : null;
-      _unavailable = form == null ? home.today : null;
+      _unavailable = form == null ? today : null;
       _empty = empty;
       _loading = false;
     });
@@ -114,6 +128,14 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
             children: [
+              if (widget.day != null)
+                Text(
+                  s.longDate(form.day),
+                  key: const Key('overview-day'),
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
               Text(
                 s.workoutName(form.workoutName),
                 style: theme.textTheme.headlineSmall,

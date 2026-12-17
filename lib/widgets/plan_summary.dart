@@ -213,8 +213,9 @@ class _GridCell extends ConsumerWidget {
   final int routineId;
   final PlanDay day;
 
-  /// A day whose workout can still be dragged, or that can take one.
-  bool _open(DateTime today) => !day.logged && !day.date.isBefore(today);
+  /// A day whose workout can still be dragged, or that can take one. Past
+  /// days count too while nothing is logged on them.
+  bool _open() => !day.logged;
 
   Future<void> _drop(BuildContext context, WidgetRef ref, PlanDay from) async {
     final s = context.s;
@@ -240,9 +241,8 @@ class _GridCell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final today = dateOnly(ref.watch(clockProvider)());
     final cell = _cell(context);
-    if (!_open(today) || day.needsWorkout) {
+    if (!_open() || day.needsWorkout) {
       return cell;
     }
     return DragTarget<PlanDay>(
