@@ -26,6 +26,17 @@ class DayAdjustment {
 
 /// A shift of the whole calendar from [from]: with positive [days] the plan
 /// comes that many days later, with negative [days] that many earlier.
+/// A logged session moved to another date, with the day rows both dates
+/// had before, so [GymRepository.undoLoggedMove] can put it back.
+class LoggedMove {
+  const LoggedMove(this.routineId, this.from, this.to, this.before);
+
+  final int routineId;
+  final DateTime from;
+  final DateTime to;
+  final Map<String, DayPick?> before;
+}
+
 class RoutineOffset {
   const RoutineOffset({
     required this.id,
@@ -3079,6 +3090,143 @@ class GymRepository {
       return DayAdjustment(routineId, const {});
     }
     return _adjustDays(routine, changes);
+  }
+
+  /// Moves the session logged on [from] to [to], today or before, for a
+  /// workout done on another day than the one it was logged on. Its sets,
+  /// notes and the day's own plan go with it. [to] must have nothing
+  /// logged; a workout planned there goes to [from], otherwise [from]
+  /// becomes rest. The rest of the plan stays where it is.
+  Future<LoggedMove> moveLoggedDay({
+    required int routineId,
+    required DateTime from,
+    required DateTime to,
+    required DateTime now,
+  }) async {
+    final routine = await _calendarRoutine(routineId);
+    final fromDay = dateOnly(from);
+    final toDay = dateOnly(to);
+    if (fromDay == toDay) {
+      throw ArgumentError('Pick another day.');
+    }
+    if (toDay.isAfter(dateOnly(now))) {
+      throw ArgumentError('A logged workout cannot move to a future day.');
+    }
+    final fromIso = formatIsoDate(fromDay);
+    final toIso = formatIsoDate(toDay);
+    final session = await _sessionOn(routineId, fromIso);
+    if (session == null || !await _sessionHasLogs(session.id)) {
+      throw ArgumentError('This day has nothing logged.');
+    }
+    if (await _isLogged(routineId, toIso)) {
+      throw ArgumentError('This day is already logged.');
+    }
+    final target = await _resolveToday(routine, toDay);
+    final displaced = target is TodayWorkout ? target.workoutId : null;
+    return _db.transaction(() async {
+      final before = {
+        fromIso: await _pickOn(routineId, fromIso),
+        toIso: await _pickOn(routineId, toIso),
+      };
+      await _moveSessionRows(routineId, session.id, fromIso, toIso);
+      await _writePick(routineId, toIso, session.workoutId, fromIso);
+      await _writePick(
+        routineId,
+        fromIso,
+        displaced,
+        displaced == null ? null : toIso,
+      );
+      return LoggedMove(routineId, fromDay, toDay, before);
+    });
+  }
+
+  /// Puts a session moved with [moveLoggedDay] back on its day.
+  Future<void> undoLoggedMove(LoggedMove move) async {
+    final fromIso = formatIsoDate(move.from);
+    final toIso = formatIsoDate(move.to);
+    final session = await _sessionOn(move.routineId, toIso);
+    if (session == null || await _isLogged(move.routineId, fromIso)) {
+      return;
+    }
+    await _db.transaction(() async {
+      await _moveSessionRows(move.routineId, session.id, toIso, fromIso);
+      for (final MapEntry(key: iso, value: pick) in move.before.entries) {
+        await (_db.delete(_db.dayPicks)..where(
+              (row) =>
+                  row.routineId.equals(move.routineId) & row.day.equals(iso),
+            ))
+            .go();
+        if (pick != null) {
+          await _db.into(_db.dayPicks).insert(pick);
+        }
+      }
+    });
+  }
+
+  /// Moves session [sessionId] and the rows kept by day from [fromIso] to
+  /// [toIso], dropping what an unlogged [toIso] had of its own.
+  Future<void> _moveSessionRows(
+    int routineId,
+    int sessionId,
+    String fromIso,
+    String toIso,
+  ) async {
+    final empty = await _sessionOn(routineId, toIso);
+    if (empty != null) {
+      await _deleteSession(empty.id);
+    }
+    await (_db.delete(_db.dayPlanExercises)..where(
+          (row) => row.routineId.equals(routineId) & row.day.equals(toIso),
+        ))
+        .go();
+    await (_db.delete(_db.dayHistory)..where(
+          (row) => row.routineId.equals(routineId) & row.day.equals(toIso),
+        ))
+        .go();
+    await (_db.delete(_db.sessionNotes)..where(
+          (row) => row.routineId.equals(routineId) & row.day.equals(toIso),
+        ))
+        .go();
+    await (_db.update(_db.sessions)..where((row) => row.id.equals(sessionId)))
+        .write(SessionsCompanion(loggedOn: Value(toIso)));
+    await (_db.update(_db.dayPlanExercises)..where(
+          (row) => row.routineId.equals(routineId) & row.day.equals(fromIso),
+        ))
+        .write(DayPlanExercisesCompanion(day: Value(toIso)));
+    await (_db.update(_db.dayHistory)..where(
+          (row) => row.routineId.equals(routineId) & row.day.equals(fromIso),
+        ))
+        .write(DayHistoryCompanion(day: Value(toIso)));
+    await (_db.update(_db.sessionNotes)..where(
+          (row) => row.routineId.equals(routineId) & row.day.equals(fromIso),
+        ))
+        .write(SessionNotesCompanion(day: Value(toIso)));
+    await (_db.update(_db.nextAdjustments)..where(
+          (row) =>
+              row.routineId.equals(routineId) & row.afterDay.equals(fromIso),
+        ))
+        .write(NextAdjustmentsCompanion(afterDay: Value(toIso)));
+  }
+
+  /// Sets the day row of [iso]: [workoutId] (null for rest) moved from
+  /// [movedFrom].
+  Future<void> _writePick(
+    int routineId,
+    String iso,
+    int? workoutId,
+    String? movedFrom,
+  ) async {
+    await _db
+        .into(_db.dayPicks)
+        .insertOnConflictUpdate(
+          DayPicksCompanion.insert(
+            routineId: routineId,
+            day: iso,
+            workoutId: Value(workoutId),
+            isRest: Value(workoutId == null),
+            movedFrom: Value(movedFrom),
+          ),
+        );
   }
 
   /// The 7 plan days from [weekStart], with moves and swaps.

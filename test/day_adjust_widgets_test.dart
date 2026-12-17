@@ -236,6 +236,61 @@ void main() {
     expect(labelIn('2026-12-09', 'C'), findsOneWidget);
   });
 
+  testWidgets('the activity calendar drags a missed day to today and a '
+      'logged one to the day it was done', (tester) async {
+    usePhone(tester);
+    final database = await seed(RoutineKind.staticWeek);
+    final repository = GymRepository(database);
+    final routine = (await repository.currentRoutineId())!;
+    final monday = await repository.loadDay(routine, DateTime(2026, 12, 7));
+    await repository.logSession(
+      routineId: routine,
+      loggedOn: DateTime(2026, 12, 7),
+      workoutId: (monday as TodayWorkout).workoutId,
+      lifts: const [
+        LoggedLift(exercise: Exercise.squat, weightKg: 60, reps: [5, 5, 5]),
+      ],
+    );
+    // Thursday 10: Wednesday's B was missed.
+    await tester.pumpWidget(
+      GymApp(database: database, clock: () => DateTime(2026, 12, 10)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Open calendar'));
+    await tester.pumpAndSettle();
+
+    Finder day(String iso) => find.byKey(Key('activity-day-$iso'));
+    // The missed workout shows on its day.
+    expect(
+      find.descendant(of: day('2026-12-09'), matching: find.text('B')),
+      findsOneWidget,
+    );
+    await dragTo(tester, day('2026-12-09'), day('2026-12-10'));
+    var today = await repository.loadDay(routine, DateTime(2026, 12, 10));
+    expect((today as TodayWorkout).workoutName, 'B');
+    expect(
+      await repository.loadDay(routine, DateTime(2026, 12, 9)),
+      isA<TodayRest>(),
+    );
+
+    // Monday's logged A was really done on Tuesday.
+    await dragTo(tester, day('2026-12-07'), day('2026-12-08'));
+    final tuesday = await repository.loadDay(routine, DateTime(2026, 12, 8));
+    expect((tuesday as TodayWorkout).logged, isTrue);
+    expect(
+      await repository.loadDay(routine, DateTime(2026, 12, 7)),
+      isA<TodayRest>(),
+    );
+    // A logged workout can't go into the future.
+    await dragTo(tester, day('2026-12-08'), day('2026-12-12'));
+    expect(
+      await repository.loadDay(routine, DateTime(2026, 12, 12)),
+      isA<TodayRest>(),
+    );
+    today = await repository.loadDay(routine, DateTime(2026, 12, 10));
+    expect((today as TodayWorkout).logged, isFalse);
+  });
+
   testWidgets('a past day can be trained, moved, and the plan offset', (
     tester,
   ) async {
