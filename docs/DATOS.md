@@ -106,7 +106,7 @@ erDiagram
 | --- | --- |
 | `day_picks` | Entrenamiento elegido un día (rutina dynamic, swap o día movido). `is_rest` lo convierte en descanso; `moved_from` es el día del que vino el entreno («Del jueves»). Una fila igual a la plantilla se borra |
 | `upcoming_workouts` | Orden puesto a mano de los próximos entrenos de una rutina dynamic (`position`, `workout_id`, `since`). Cada sesión registrada desde `since` quita su entreno de la cola; vacía, vuelve la rotación |
-| `schedule_adjustments` | Respuestas a días saltados: `postpone`, `pull`, `skip_today`, `skip` y el antiguo `shift`. `shift_days` es el hueco (negativo para adelantar) |
+| `schedule_adjustments` | Respuestas a días saltados: `postpone`, `pull`, `skip_today`, `skip`, `offset` (desfase a mano, no cuenta como respuesta a entrenos perdidos) y el antiguo `shift`. `shift_days` es el hueco (negativo para adelantar) |
 | `next_adjustments` | Cambio de peso/series/reps para las N próximas sesiones de un ejercicio en un entrenamiento, desde `after_day` |
 
 **Registro**

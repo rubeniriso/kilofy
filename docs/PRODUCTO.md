@@ -49,6 +49,10 @@ En rutinas semanales solo cambian fechas concretas, nunca la plantilla, y todo t
 
 Los días registrados no se mueven. En Plan, **Esta semana** muestra los 7 días con fecha: se arrastran para cambiarlos solo esa semana, con flechas para cambiar de semana, etiquetas «Del jueves» / «Pasó al miércoles» y **Restablecer semana**. **Todas las semanas** es la vista de siempre. En su calendario mensual se mantiene pulsado un día con entreno y se arrastra: sobre un descanso lo mueve, sobre otro entreno los intercambia. Solo cambian esas fechas, con deshacer.
 
+Los días pasados sin registrar también se mueven (arrastrando, o con «Mover este día» al abrirlos): a otro día libre de la semana anterior hasta dos semanas después de hoy, o se dejan de descanso. Solo cambian esas dos fechas, el resto de la rutina no se corre. Un día pasado se puede abrir en Entrenar: las series quedan apuntadas en ese día.
+
+**Desfase del calendario** (en Plan, rutinas semanales y de patrón): mueve todo el plan desde el día que elijas, N días más tarde (esos días quedan de descanso) o antes. La hoja lista todos los desfases, también los de posponer y adelantar, y cada uno se quita con la X. Quitar uno de posponer o adelantar no vuelve a preguntar por los entrenos que se perdieron.
+
 En rutinas dynamic no hay días fijos: Plan muestra **Próximos entrenos** (reordenables arrastrando, saltar el siguiente, volver a la rotación) e Inicio ofrece «Saltar X» y «Hoy descanso» (el entreno queda para el próximo día).
 
 Si se han saltado entrenos sin decir nada, la app pregunta: correr el calendario (el primer día perdido pasa a hoy) o darlos por perdidos y seguir igual. En los dos casos la progresión parte de la última sesión hecha, no de la que «tocaría».

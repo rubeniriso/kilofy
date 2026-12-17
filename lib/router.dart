@@ -41,7 +41,7 @@ GoRouter createRouter(ThemeModeController themeMode, LocaleController locale) {
           return AppShell(
             themeMode: themeMode,
             locale: locale,
-            child: const AutopilotScreen(),
+            child: AutopilotScreen(day: _logDay(state)),
           );
         },
       ),
@@ -211,7 +211,7 @@ GoRouter createRouter(ThemeModeController themeMode, LocaleController locale) {
                   return AppShell(
                     themeMode: themeMode,
                     locale: locale,
-                    child: AutopilotScreen(routineId: id),
+                    child: AutopilotScreen(routineId: id, day: _logDay(state)),
                   );
                 },
               ),

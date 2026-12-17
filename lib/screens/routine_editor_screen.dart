@@ -6,6 +6,7 @@ import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/domain/routine_kind.dart';
+import 'package:gym_app/widgets/routine_offset.dart';
 import 'package:gym_app/widgets/routine_kind_picker.dart';
 import 'package:gym_app/domain/schedule.dart';
 import 'package:gym_app/domain/sprint.dart';
@@ -539,6 +540,7 @@ class _PlanTab extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
           children: [
             TodayOptions(routineId: routine.id),
+            RoutineOffsetButton(routineId: routine.id),
             SegmentedButton<bool>(
               key: const Key('plan-view'),
               showSelectedIcon: false,
@@ -1277,6 +1279,7 @@ class _PatternPlan extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
           children: [
             TodayOptions(routineId: routine.id),
+            RoutineOffsetButton(routineId: routine.id),
             Text(s.text('Pattern'), style: theme.textTheme.titleMedium),
             const SizedBox(height: 4),
             Text(

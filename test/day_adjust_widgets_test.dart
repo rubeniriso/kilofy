@@ -5,6 +5,7 @@ import 'package:gym_app/app.dart';
 import 'package:gym_app/data/database.dart';
 import 'package:gym_app/data/gym_repository.dart';
 import 'package:gym_app/domain/exercise.dart';
+import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/routine_kind.dart';
 import 'package:gym_app/widgets/strength_set_row.dart';
 
@@ -233,6 +234,75 @@ void main() {
     await dragTo(tester, cell('2026-12-09'), cell('2026-12-12'));
     expect(labelIn('2026-12-12', 'B'), findsOneWidget);
     expect(labelIn('2026-12-09', 'C'), findsOneWidget);
+  });
+
+  testWidgets('a past day can be trained, moved, and the plan offset', (
+    tester,
+  ) async {
+    usePhone(tester);
+    final database = await seed(RoutineKind.staticWeek);
+    // Thursday 10: Wednesday's B is in the past.
+    await tester.pumpWidget(
+      GymApp(database: database, clock: () => DateTime(2026, 12, 10)),
+    );
+    await tester.pumpAndSettle();
+    await openPlan(tester);
+
+    await tester.ensureVisible(cell('2026-12-09'));
+    await tester.pumpAndSettle();
+    await tester.tap(cell('2026-12-09'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('train-day-2026-12-09')), findsOneWidget);
+    expect(find.byKey(const Key('move-day-2026-12-09')), findsOneWidget);
+
+    // Train opens on Wednesday's workout.
+    await tester.tap(find.byKey(const Key('train-day-2026-12-09')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('overview-day')), findsOneWidget);
+    expect(find.byKey(const Key('autopilot-start')), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    // Wednesday's B moves to Saturday; Friday keeps C.
+    await tester.tap(find.byKey(const Key('move-day-2026-12-09')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('move-day-to-2026-12-12')));
+    await tester.pumpAndSettle();
+    final repository = GymRepository(database);
+    final routine = (await repository.currentRoutineId())!;
+    final saturday = await repository.loadDay(routine, DateTime(2026, 12, 12));
+    expect(saturday, isA<TodayWorkout>());
+    expect((saturday as TodayWorkout).workoutName, 'B');
+    final friday = await repository.loadDay(routine, DateTime(2026, 12, 11));
+    expect((friday as TodayWorkout).workoutName, 'C');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    // One day later from today.
+    // The month calendar takes vertical swipes: jump to the top instead.
+    tester
+        .state<ScrollableState>(
+          find
+              .descendant(
+                of: find.byKey(const Key('plan-list')),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        )
+        .position
+        .jumpTo(0);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('routine-offset')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('offset-none')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('offset-add')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('offset-none')), findsNothing);
+    final offsets = await repository.routineOffsets(routine);
+    expect([for (final offset in offsets) offset.days], [1]);
+    await tester.tap(find.byKey(Key('offset-remove-${offsets.single.id}')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('offset-none')), findsOneWidget);
   });
 
   testWidgets('log sets move by dragging and undo greys out when empty', (

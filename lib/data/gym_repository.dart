@@ -23,6 +23,27 @@ class DayAdjustment {
   final Map<String, DayPick?> before;
 }
 
+/// A shift of the whole calendar from [from]: with positive [days] the plan
+/// comes that many days later, with negative [days] that many earlier.
+class RoutineOffset {
+  const RoutineOffset({
+    required this.id,
+    required this.from,
+    required this.days,
+    required this.kind,
+  });
+
+  final int id;
+  final DateTime from;
+  final int days;
+
+  /// How it was made: [RoutineOffsetKind.offset] by hand, the others from
+  /// "Can't train today" and missed workouts.
+  final RoutineOffsetKind kind;
+}
+
+enum RoutineOffsetKind { offset, postpone, pull }
+
 class GymRepository {
   GymRepository(this._db);
 
@@ -516,9 +537,14 @@ class GymRepository {
     final lastLogged = logged.isEmpty
         ? null
         : logged.map(parseIsoDate).reduce((a, b) => a.isAfter(b) ? a : b);
+    // A hand-made offset is not an answer to missed workouts.
     final lastAnswer =
         await (_db.select(_db.scheduleAdjustments)
-              ..where((row) => row.routineId.equals(routineId))
+              ..where(
+                (row) =>
+                    row.routineId.equals(routineId) &
+                    row.kind.equals(_offsetKind).not(),
+              )
               ..orderBy([(row) => OrderingTerm.desc(row.fromDay)])
               ..limit(1))
             .getSingleOrNull();
@@ -594,6 +620,83 @@ class GymRepository {
       first,
       days == null || days < needed ? needed : days,
       _postponeKind,
+    );
+  }
+
+  /// Shifts the whole calendar of [routineId] from [from]: with positive
+  /// [days] those days become rest and the plan comes that many days later;
+  /// with negative [days] the plan comes that many days earlier. Logged days
+  /// and single-day moves stay on their dates.
+  Future<void> addRoutineOffset({
+    required int routineId,
+    required DateTime from,
+    required int days,
+  }) async {
+    if (days == 0) {
+      throw ArgumentError('Pick one day or more.');
+    }
+    final routine = await routineDetails(routineId);
+    if (routine.isDynamic) {
+      throw ArgumentError('This routine has no calendar to move.');
+    }
+    await _addAdjustment(routineId, dateOnly(from), days, _offsetKind);
+  }
+
+  /// Every shift of the calendar of [routineId], oldest first.
+  Future<List<RoutineOffset>> routineOffsets(int routineId) async {
+    final rows =
+        await (_db.select(_db.scheduleAdjustments)
+              ..where(
+                (row) =>
+                    row.routineId.equals(routineId) &
+                    row.shiftDays.isNotValue(0),
+              )
+              ..orderBy([
+                (row) => OrderingTerm.asc(row.fromDay),
+                (row) => OrderingTerm.asc(row.id),
+              ]))
+            .get();
+    return [
+      for (final row in rows)
+        RoutineOffset(
+          id: row.id,
+          from: row.kind == _legacyShiftKind
+              ? addCalendarDays(parseIsoDate(row.fromDay), -row.shiftDays)
+              : parseIsoDate(row.fromDay),
+          days: row.shiftDays,
+          kind: switch (row.kind) {
+            _offsetKind => RoutineOffsetKind.offset,
+            _pullKind => RoutineOffsetKind.pull,
+            _ => RoutineOffsetKind.postpone,
+          },
+        ),
+    ];
+  }
+
+  /// Takes back the calendar shift [id]. A shift that answered missed
+  /// workouts stays as a skip, so those workouts aren't asked about again.
+  Future<void> removeRoutineOffset(int id, {required DateTime now}) async {
+    final row = await (_db.select(
+      _db.scheduleAdjustments,
+    )..where((row) => row.id.equals(id))).getSingleOrNull();
+    if (row == null) {
+      return;
+    }
+    final where = _db.update(_db.scheduleAdjustments)
+      ..where((item) => item.id.equals(id));
+    if (row.kind == _offsetKind) {
+      await (_db.delete(
+        _db.scheduleAdjustments,
+      )..where((item) => item.id.equals(id))).go();
+      return;
+    }
+    final today = formatIsoDate(dateOnly(now));
+    await where.write(
+      ScheduleAdjustmentsCompanion(
+        shiftDays: const Value(0),
+        kind: const Value(_skipKind),
+        fromDay: Value(row.fromDay.compareTo(today) > 0 ? row.fromDay : today),
+      ),
     );
   }
 
@@ -6989,6 +7092,9 @@ const _postponeKind = 'postpone';
 const _pullKind = 'pull';
 const _skipKind = 'skip';
 const _skipTodayKind = 'skip_today';
+
+/// A shift of the whole calendar added by hand.
+const _offsetKind = 'offset';
 
 /// [days] rounded up to whole weeks, at least one.
 int _wholeWeeks(int days) => days <= 7 ? 7 : (days + 6) ~/ 7 * 7;

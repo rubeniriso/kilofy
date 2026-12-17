@@ -420,6 +420,16 @@ class AppStrings {
       : 'Next: ${_nextName(next)} · ${shortDay(next.date)}';
 
   /// Snack after moving today's workout, e.g. "Moved to Thu 10".
+  /// "+2 days" or "−1 day": how far a calendar offset moves the plan.
+  String signedDays(int days) {
+    final sign = days > 0 ? '+' : '−';
+    return '$sign${dayCount(days.abs())}';
+  }
+
+  /// "From Mon 14" for where a calendar offset starts.
+  String offsetFrom(DateTime day) =>
+      es ? 'Desde el ${shortDay(day)}' : 'From ${shortDay(day)}';
+
   String movedTo(DateTime day) =>
       es ? 'Movido al ${shortDay(day)}' : 'Moved to ${shortDay(day)}';
 
@@ -1313,6 +1323,26 @@ const _es = <String, String>{
   'Choose another day': 'Elegir otro día',
   'Its day becomes rest.': 'Su día queda de descanso.',
   'Move to another day': 'Mover a otro día',
+  'Move this day': 'Mover este día',
+  'Only this day and the one you pick change. The rest of the routine stays where it is.': 'Solo cambian este día y el que elijas. El resto de la rutina se queda donde está.',
+  'No free days nearby.': 'No hay días libres cerca.',
+  'From today': 'Desde hoy',
+  'Earlier': 'Antes',
+  'Later': 'Después',
+  'Leave as rest': 'Dejar de descanso',
+  'Day left as rest.': 'El día queda de descanso.',
+  'Calendar offset': 'Desfase del calendario',
+  'Moves the whole plan from a day on. Later puts rest days first; earlier brings the next workouts forward. Logged days and single-day moves stay on their dates.': 'Mueve todo el plan a partir de un día. Retrasar mete días de descanso; adelantar trae antes los próximos entrenos. Los días registrados y los movidos a mano se quedan en su fecha.',
+  'The plan has no offset.': 'El plan no tiene desfase.',
+  'Added by hand': 'Añadido a mano',
+  'Postponed': 'Pospuesto',
+  'Brought forward': 'Adelantado',
+  'Add offset': 'Añadir desfase',
+  'The plan comes later: those days become rest.':
+      'El plan llega más tarde: esos días quedan de descanso.',
+  'The plan comes earlier: those plan days are dropped.':
+      'El plan llega antes: esos días del plan se saltan.',
+  'Apply offset': 'Aplicar desfase',
   'No free days in the next two weeks.':
       'No hay días libres en las próximas dos semanas.',
   'Push to the next rest day': 'Empujar hasta el próximo descanso',

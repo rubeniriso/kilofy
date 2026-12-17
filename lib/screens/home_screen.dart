@@ -18,6 +18,7 @@ import 'package:gym_app/widgets/database_view.dart';
 import 'package:gym_app/widgets/home_live.dart';
 import 'package:gym_app/widgets/home_results.dart';
 import 'package:gym_app/widgets/home_summary.dart';
+import 'package:gym_app/widgets/move_day.dart';
 import 'package:gym_app/widgets/prescription_lines.dart';
 import 'package:gym_app/widgets/session_actions.dart';
 import 'package:gym_app/widgets/skip_today.dart';
@@ -96,7 +97,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       routineId: data.routineId!,
                       day: data.day,
                       missed: data.missed,
-                      weekly: data.kind == RoutineKind.staticWeek,
+                      weekly: data.kind != RoutineKind.dynamicDay,
                     ),
                   ],
                   if (data.routineId != null) ...[
@@ -189,7 +190,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             routineId: data.routineId!,
             day: data.day,
             next: data.nextWorkout!,
-            weekly: data.kind == RoutineKind.staticWeek,
+            weekly: data.kind != RoutineKind.dynamicDay,
           ),
         ],
         if (data.routineId != null) ...[
@@ -237,7 +238,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               routineId: data.routineId!,
               day: data.day,
               next: data.nextWorkout,
-              weekly: data.kind == RoutineKind.staticWeek,
+              weekly: data.kind != RoutineKind.dynamicDay,
             ),
           ),
         if (!today.logged &&
@@ -383,8 +384,14 @@ class _OtherDay extends ConsumerWidget {
                     routineId: routineId,
                     day: day,
                     logged: today.logged,
+                    train: today.hasStrength,
                   ),
                 ],
+                if (!today.logged)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: MoveDayButton(routineId: routineId, day: day),
+                  ),
                 const SizedBox(height: 16),
                 for (final exercise in today.exercises) ...[
                   ExerciseCard(

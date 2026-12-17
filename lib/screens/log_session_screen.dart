@@ -294,7 +294,7 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
                         title: s.workoutName(form.workoutName),
                       ),
                     ),
-                    if (hasStrength && !_pastDay) ...[
+                    if (hasStrength) ...[
                       const SizedBox(width: 12),
                       FilledButton.tonalIcon(
                         style: FilledButton.styleFrom(
@@ -305,10 +305,13 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
                         ),
                         onPressed: () {
                           final id = widget.routineId;
+                          final path = id == null
+                              ? '/autopilot'
+                              : '/routines/$id/autopilot';
                           context.push(
-                            id == null
-                                ? '/autopilot'
-                                : '/routines/$id/autopilot',
+                            _pastDay
+                                ? '$path?day=${formatIsoDate(form.day)}'
+                                : path,
                           );
                         },
                         icon: const Icon(Icons.play_arrow_rounded, size: 20),
