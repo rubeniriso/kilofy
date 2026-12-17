@@ -7,9 +7,11 @@ import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/stats.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/l10n/stats_strings.dart';
+import 'package:gym_app/l10n/train_strings.dart';
 import 'package:gym_app/providers.dart';
 import 'package:gym_app/widgets/deload_notice.dart';
 import 'package:gym_app/widgets/exercise_aids.dart';
+import 'package:gym_app/widgets/gym_crowd_sheet.dart';
 import 'package:gym_app/widgets/record_badge.dart';
 
 /// Route of the end-of-workout summary for a routine's session on [day].
@@ -94,15 +96,26 @@ class SessionSummaryScreen extends ConsumerWidget {
   }
 }
 
-class _Summary extends StatelessWidget {
+class _Summary extends ConsumerWidget {
   const _Summary(this.summary, {this.extra});
 
   final SessionSummary summary;
   final Widget? extra;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final s = context.s;
+    final crowd = summary.gymCrowd;
+    // Only workouts with times: a day typed in later has no gym to recall.
+    final VoidCallback? onCrowd = summary.timing.duration == null
+        ? null
+        : () => askAndSaveGymCrowd(
+            context,
+            ref,
+            summary.routineId,
+            summary.day,
+            current: crowd,
+          );
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final timing = summary.timing;
@@ -119,8 +132,9 @@ class _Summary extends StatelessWidget {
       String? note, {
       Key? key,
       Color? noteColor,
+      VoidCallback? onTap,
     }) {
-      return Container(
+      final box = Container(
         key: key,
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
         decoration: BoxDecoration(
@@ -151,6 +165,14 @@ class _Summary extends StatelessWidget {
               ),
           ],
         ),
+      );
+      if (onTap == null) {
+        return box;
+      }
+      return InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: onTap,
+        child: box,
       );
     }
 
@@ -185,6 +207,14 @@ class _Summary extends StatelessWidget {
               ? s.restTarget(Duration(seconds: summary.targetRestSeconds))
               : null,
           key: const Key('summary-rest'),
+        ),
+      if (onCrowd != null)
+        tile(
+          s.text('Gym'),
+          crowd == null ? '–' : s.gymCrowd(crowd),
+          crowd == null ? s.gymCrowdQuestion : null,
+          key: const Key('summary-gym-crowd'),
+          onTap: onCrowd,
         ),
     ];
 

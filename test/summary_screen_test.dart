@@ -87,13 +87,31 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
+    // Ending a live workout asks how full the gym was.
+    expect(find.text('How full was the gym?'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('gym-crowd-busy')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
     expect(find.text('Workout done'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('summary-gym-crowd')),
+        matching: find.text('Busy'),
+      ),
+      findsOneWidget,
+    );
     expect(find.byKey(const Key('summary-duration')), findsOneWidget);
     expect(find.text('2 / 2'), findsOneWidget);
     expect(find.text('550 kg'), findsOneWidget);
     expect(find.text('1 new record'), findsOneWidget);
     expect(find.text('+4 reps'), findsOneWidget);
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('session-note')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.enterText(
       find.byKey(const Key('session-note')),
       'Felt strong',

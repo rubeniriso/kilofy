@@ -1,5 +1,7 @@
+import 'package:gym_app/domain/duration_estimate.dart';
 import 'package:gym_app/domain/records.dart';
 import 'package:gym_app/l10n/app_strings.dart';
+import 'package:gym_app/l10n/stats_strings.dart';
 
 /// Copy for plates, notes, "last time" and the exercise history.
 extension TrainStrings on AppStrings {
@@ -48,4 +50,32 @@ extension TrainStrings on AppStrings {
 
   String otherRoutine(String name) =>
       es ? '$name (otra rutina)' : '$name (other routine)';
+
+  /// "Done ~19:02 · 25 min left".
+  String expectedEnd(DateTime end, Duration left) => es
+      ? 'Acabas ~${clockTime(end)} · quedan ${minutes(_atLeastMinute(left))}'
+      : 'Done ~${clockTime(end)} · ${minutes(_atLeastMinute(left))} left';
+
+  /// "Usually takes ~55 min".
+  String usuallyTakes(Duration duration) => es
+      ? 'Suele durar ~${minutes(_atLeastMinute(duration))}'
+      : 'Usually takes ~${minutes(_atLeastMinute(duration))}';
+
+  Duration _atLeastMinute(Duration value) =>
+      value < const Duration(minutes: 1) ? const Duration(minutes: 1) : value;
+
+  String get gymCrowdQuestion =>
+      es ? '¿Cómo de lleno estaba el gimnasio?' : 'How full was the gym?';
+
+  String gymCrowd(GymCrowd crowd) => switch (crowd) {
+    GymCrowd.empty => es ? 'Vacío' : 'Empty',
+    GymCrowd.quiet => es ? 'Poca gente' : 'Quiet',
+    GymCrowd.normal => es ? 'Normal' : 'Normal',
+    GymCrowd.busy => es ? 'Lleno' : 'Busy',
+    GymCrowd.packed => es ? 'A tope' : 'Packed',
+  };
+
+  String gymCrowdLine(GymCrowd crowd) => es
+      ? 'Gimnasio: ${gymCrowd(crowd).toLowerCase()}'
+      : 'Gym: ${gymCrowd(crowd).toLowerCase()}';
 }

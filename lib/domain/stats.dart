@@ -1,3 +1,4 @@
+import 'package:gym_app/domain/duration_estimate.dart';
 import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/records.dart';
 
@@ -172,9 +173,13 @@ class SessionSummary {
     required this.targetRestSeconds,
     required this.records,
     required this.comparisons,
+    this.gymCrowd,
   });
 
   final int routineId;
+
+  /// How full the gym was, if the lifter answered.
+  final GymCrowd? gymCrowd;
   final DateTime day;
   final String workoutName;
   final SessionTiming timing;

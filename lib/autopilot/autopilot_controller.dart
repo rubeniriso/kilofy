@@ -7,6 +7,7 @@ import 'package:gym_app/data/equipment_queries.dart';
 import 'package:gym_app/data/gym_repository.dart';
 import 'package:gym_app/domain/dates.dart';
 import 'package:gym_app/domain/day_plan.dart';
+import 'package:gym_app/domain/duration_estimate.dart';
 import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/supersets.dart';
@@ -154,6 +155,34 @@ class AutopilotSession {
 
   /// The workout is for today, so sets get the time they were ticked off.
   bool get live => startedAt != null;
+
+  /// How long past workouts took, loaded after Start. Null until then.
+  DurationHistory? history;
+
+  /// Expected time left, from past workouts and today's pace. Null for a
+  /// past day or with nothing to go on yet.
+  Duration? get timeLeft {
+    final started = startedAt;
+    if (started == null || phase == AutopilotPhase.finished) {
+      return null;
+    }
+    final left = steps.where((step) => !step.done).length;
+    return (history ?? const DurationHistory()).remaining(
+      total: steps.length,
+      left: left,
+      elapsed: clock.now().difference(started),
+    );
+  }
+
+  /// Expected end of the workout, rounded to the minute.
+  DateTime? get expectedEnd {
+    final left = timeLeft;
+    if (left == null) {
+      return null;
+    }
+    final end = clock.now().add(left);
+    return DateTime(end.year, end.month, end.day, end.hour, end.minute);
+  }
 
   DateTime? _restStartedAt;
   var restBudget = Duration.zero;
@@ -422,6 +451,28 @@ class AutopilotController extends Notifier<AutopilotSession?> {
       session.index = open;
     }
     state = session;
+    if (session.live) {
+      unawaited(_loadHistory(session));
+    }
+  }
+
+  Future<void> _loadHistory(AutopilotSession session) async {
+    try {
+      final repository = await ref.read(repositoryProvider.future);
+      final history = await repository.durationHistory(
+        routineId: session.form.routineId,
+        workoutId: session.form.workoutId,
+        day: session.form.day,
+      );
+      final current = state;
+      if (current == null || current.startedAt != session.startedAt) {
+        return;
+      }
+      current.history = history;
+      _emit();
+    } on Object {
+      // No estimate is fine: the workout runs the same.
+    }
   }
 
   /// Stamps the end of the workout, for its summary, and ends the session.
@@ -1613,6 +1664,7 @@ class AutopilotController extends Notifier<AutopilotSession?> {
         AutopilotSession(form: form, routineId: session.routineId, steps: steps)
           ..autopilot = session.autopilot
           ..startedAt = session.startedAt
+          ..history = session.history
           ..restBudget = session.restBudget
           .._restStartedAt = session._restStartedAt
           ..canExtendRest = session.canExtendRest;

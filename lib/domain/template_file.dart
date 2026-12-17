@@ -100,12 +100,16 @@ class TemplateSession {
     this.slotIndex,
     this.startedAt,
     this.finishedAt,
+    this.gymCrowd,
   });
 
   /// YYYY-MM-DD.
   final String day;
   final DateTime? startedAt;
   final DateTime? finishedAt;
+
+  /// How full the gym was, 1 to 5. See `GymCrowd`.
+  final int? gymCrowd;
   final String workoutName;
 
   /// Position in [TemplateFile.slots] it was logged against, if any.
@@ -521,6 +525,7 @@ Map<String, Object?> _historyToMap(TemplateHistory history) {
           'slot': ?session.slotIndex,
           'startedAt': ?session.startedAt?.toIso8601String(),
           'finishedAt': ?session.finishedAt?.toIso8601String(),
+          'gymCrowd': ?session.gymCrowd,
           'lifts': [
             for (final lift in session.lifts)
               {
@@ -613,6 +618,9 @@ TemplateHistory _history(Map<String, Object?> map) {
             slotIndex: session['slot'] is int ? session['slot']! as int : null,
             startedAt: _time(session['startedAt']),
             finishedAt: _time(session['finishedAt']),
+            gymCrowd: session['gymCrowd'] is int
+                ? session['gymCrowd']! as int
+                : null,
             lifts: [
               for (final lift in _maps(session['lifts']))
                 if (lift['exercise'] is String)

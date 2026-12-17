@@ -4,9 +4,11 @@ import 'package:gym_app/autopilot/autopilot_controller.dart';
 import 'package:gym_app/autopilot/autopilot_summary.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gym_app/domain/dates.dart';
+import 'package:gym_app/domain/duration_estimate.dart';
 import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/l10n/app_strings.dart';
+import 'package:gym_app/l10n/train_strings.dart';
 import 'package:gym_app/screens/session_summary_screen.dart';
 import 'package:gym_app/providers.dart';
 import 'package:gym_app/domain/exercise.dart';
@@ -16,6 +18,7 @@ import 'package:gym_app/widgets/exercise_picker.dart';
 import 'package:gym_app/theme.dart';
 import 'package:gym_app/widgets/adjust_next_sheet.dart';
 import 'package:gym_app/widgets/extra_rest_icon.dart';
+import 'package:gym_app/widgets/gym_crowd_sheet.dart';
 import 'package:gym_app/widgets/superset_header.dart';
 import 'package:gym_app/widgets/rep_range.dart';
 import 'package:gym_app/widgets/strength_set_row.dart';
@@ -43,6 +46,9 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
   var _empty = false;
   var _loading = true;
 
+  /// How long past workouts took, for the expected length on the preview.
+  DurationHistory? _durations;
+
   @override
   void initState() {
     super.initState();
@@ -62,7 +68,18 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
       return;
     }
     final empty = form != null && AutopilotSession.stepsFor(form).isEmpty;
+    final history = form == null || empty
+        ? null
+        : await repository.durationHistory(
+            routineId: form.routineId,
+            workoutId: form.workoutId,
+            day: form.day,
+          );
+    if (!mounted) {
+      return;
+    }
     setState(() {
+      _durations = history;
       _preview = form != null && !empty ? form : null;
       _unavailable = form == null ? home.today : null;
       _empty = empty;
@@ -103,7 +120,12 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
               ),
               const SizedBox(height: 4),
               Text(
-                s.workoutOverview(exercises, steps.length),
+                [
+                  s.workoutOverview(exercises, steps.length),
+                  if (_durations?.expected(steps.length) case final expected?)
+                    s.usuallyTakes(expected),
+                ].join(' · '),
+                key: const Key('overview-summary'),
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -516,9 +538,16 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
     final session = ref.read(autopilotProvider);
     final logged = session != null && session.doneCount > 0;
     final form = session?.form;
+    final live = session?.live ?? false;
     await _controller.finishWorkout();
     if (!mounted) {
       return;
+    }
+    if (logged && live && form != null) {
+      await askAndSaveGymCrowd(context, ref, form.routineId, form.day);
+      if (!mounted) {
+        return;
+      }
     }
     if (logged && form != null) {
       context.pushReplacement(summaryPath(form.routineId, form.day));
@@ -574,9 +603,26 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
           child: Row(
             children: [
               Expanded(
-                child: Text(
-                  s.workoutName(session.form.workoutName),
-                  style: theme.textTheme.titleMedium,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      s.workoutName(session.form.workoutName),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium,
+                    ),
+                    if (session.expectedEnd case final end?)
+                      Text(
+                        s.expectedEnd(end, session.timeLeft!),
+                        key: const Key('autopilot-eta'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
                 ),
               ),
               Text(
