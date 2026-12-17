@@ -10,6 +10,7 @@ import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/session_score.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/l10n/home_strings.dart';
+import 'package:gym_app/l10n/stats_strings.dart';
 import 'package:gym_app/screens/autopilot_screen.dart';
 import 'package:gym_app/theme.dart';
 import 'package:gym_app/widgets/home_summary.dart';
@@ -142,7 +143,11 @@ class _LiveSessionViewState extends ConsumerState<LiveSessionView> {
                               borderRadius: BorderRadius.circular(999),
                             ),
                             child: Text(
-                              s.inProgress(clock.now().difference(started)),
+                              [
+                                s.inProgress(clock.now().difference(started)),
+                                if (session.expectedEnd case final end?)
+                                  '~${s.clockTime(end)}',
+                              ].join(' · '),
                               key: const Key('live-elapsed'),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,

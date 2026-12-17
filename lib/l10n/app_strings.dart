@@ -1049,6 +1049,7 @@ const _es = <String, String>{
   'Remove exercise': 'Quitar ejercicio',
   'Done': 'Hecho',
   'Duration': 'Duración',
+  'Gym': 'Gimnasio',
   'Speed (km/h)': 'Velocidad (km/h)',
   'Add the warm-up and each interval.':
       'Añade el calentamiento y cada intervalo.',

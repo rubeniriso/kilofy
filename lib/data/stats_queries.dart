@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:gym_app/data/gym_repository.dart';
 import 'package:gym_app/domain/dates.dart';
+import 'package:gym_app/domain/duration_estimate.dart';
 import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/records.dart';
 import 'package:gym_app/domain/stats.dart';
@@ -280,6 +281,7 @@ extension StatsQueries on GymRepository {
       day: target,
       workoutName: workout.name,
       timing: timing,
+      gymCrowd: GymCrowd.fromValue(session.gymCrowd),
       volumeKg: volumeOf(mine.map((row) => row.set)),
       previousVolumeKg: previous.isEmpty
           ? null

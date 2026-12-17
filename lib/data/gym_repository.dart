@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 import 'package:gym_app/data/database.dart';
 import 'package:gym_app/domain/dates.dart';
 import 'package:gym_app/domain/day_plan.dart';
+import 'package:gym_app/domain/duration_estimate.dart';
 import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/program_templates.dart';
@@ -3318,6 +3319,7 @@ class GymRepository {
           day: session.loggedOn,
           startedAt: session.startedAt,
           finishedAt: session.finishedAt,
+          gymCrowd: session.gymCrowd,
           workoutName: workoutName,
           slotIndex: session.trainingSlotId == null
               ? null
@@ -3421,6 +3423,7 @@ class GymRepository {
               workoutId: workoutId,
               startedAt: Value(session.startedAt),
               finishedAt: Value(session.finishedAt),
+              gymCrowd: Value(session.gymCrowd),
             ),
             mode: InsertMode.insertOrIgnore,
           );
@@ -4273,6 +4276,80 @@ class GymRepository {
     }
     await (_db.update(_db.sessions)..where((row) => row.id.equals(session.id)))
         .write(SessionsCompanion(finishedAt: Value(at)));
+  }
+
+  /// Saves how full the gym was during the session on [day]. Null clears it.
+  Future<void> setGymCrowd({
+    required int routineId,
+    required DateTime day,
+    required GymCrowd? crowd,
+  }) async {
+    final session = await _sessionOn(routineId, formatIsoDate(day));
+    if (session == null) {
+      return;
+    }
+    await (_db.update(_db.sessions)..where((row) => row.id.equals(session.id)))
+        .write(SessionsCompanion(gymCrowd: Value(crowd?.value)));
+  }
+
+  /// How full the gym was during the session on [day], if it was asked.
+  Future<GymCrowd?> gymCrowd(int routineId, DateTime day) async {
+    final session = await _sessionOn(routineId, formatIsoDate(day));
+    return GymCrowd.fromValue(session?.gymCrowd);
+  }
+
+  /// How long past finished workouts took, newest first, for the time
+  /// left in [workoutId] of [routineId]. Leaves out the session on
+  /// [day] and later ones. Start is the Train stamp or the first set
+  /// ticked off.
+  Future<DurationHistory> durationHistory({
+    required int routineId,
+    required int workoutId,
+    required DateTime day,
+  }) async {
+    final rows =
+        await (_db.select(_db.sessions)
+              ..where(
+                (row) =>
+                    row.finishedAt.isNotNull() &
+                    row.loggedOn.isSmallerThanValue(formatIsoDate(day)),
+              )
+              ..orderBy([(row) => OrderingTerm.desc(row.loggedOn)])
+              ..limit(40))
+            .get();
+    final past = <PastWorkout>[];
+    for (final row in rows) {
+      final sets = await (_db.select(_db.setLogs).join([
+        innerJoin(
+          _db.exerciseLogs,
+          _db.exerciseLogs.id.equalsExp(_db.setLogs.exerciseLogId),
+        ),
+      ])..where(_db.exerciseLogs.sessionId.equals(row.id))).get();
+      final strength = [
+        for (final joined in sets)
+          if (joined.readTable(_db.exerciseLogs).exercise.kind ==
+              ExerciseKind.strength)
+            joined.readTable(_db.setLogs),
+      ];
+      DateTime? start = row.startedAt;
+      for (final set in strength) {
+        final at = set.completedAt;
+        if (at != null && (start == null || at.isBefore(start))) {
+          start = at;
+        }
+      }
+      if (start == null) {
+        continue;
+      }
+      past.add(
+        PastWorkout(
+          duration: row.finishedAt!.difference(start),
+          sets: strength.length,
+          sameWorkout: row.routineId == routineId && row.workoutId == workoutId,
+        ),
+      );
+    }
+    return DurationHistory.from(past);
   }
 
   /// Removes set [setIndex] of [exercise] from the session on [loggedOn].
@@ -5303,6 +5380,7 @@ class GymRepository {
               'trainingSlotId': session.trainingSlotId,
               'startedAt': session.startedAt?.millisecondsSinceEpoch,
               'finishedAt': session.finishedAt?.millisecondsSinceEpoch,
+              'gymCrowd': session.gymCrowd,
             },
       'logs': logs,
     });
@@ -5365,6 +5443,7 @@ class GymRepository {
       trainingSlotId: Value(saved['trainingSlotId'] as int?),
       startedAt: Value(time(saved['startedAt'])),
       finishedAt: Value(time(saved['finishedAt'])),
+      gymCrowd: Value(saved['gymCrowd'] as int?),
     );
     final int sessionId;
     if (session == null) {

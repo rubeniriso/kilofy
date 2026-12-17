@@ -253,6 +253,10 @@ class Sessions extends Table {
   DateTimeColumn get startedAt => dateTime().nullable()();
   DateTimeColumn get finishedAt => dateTime().nullable()();
 
+  /// How full the gym was, from 1 (empty) to 5 (packed), asked when the
+  /// workout ends. Null when the lifter skipped the question.
+  IntColumn get gymCrowd => integer().nullable()();
+
   @override
   List<Set<Column<Object>>> get uniqueKeys => [
     {routineId, loggedOn},
@@ -528,7 +532,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 29;
+  int get schemaVersion => 30;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -734,6 +738,11 @@ class AppDatabase extends _$AppDatabase {
           await migrator.addColumn(dayPicks, dayPicks.movedFrom);
         }
         await migrator.createTable(upcomingWorkouts);
+      }
+      if (from < 30) {
+        if (!await _hasColumn(sessions.actualTableName, 'gym_crowd')) {
+          await migrator.addColumn(sessions, sessions.gymCrowd);
+        }
       }
     },
     beforeOpen: (details) async {

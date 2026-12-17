@@ -19,6 +19,7 @@ import 'package:gym_app/widgets/duration_picker.dart';
 import 'package:gym_app/widgets/equipment_picker.dart';
 import 'package:gym_app/widgets/exercise_aids.dart';
 import 'package:gym_app/widgets/exercise_picker.dart';
+import 'package:gym_app/widgets/gym_crowd_sheet.dart';
 import 'package:gym_app/widgets/rep_range.dart';
 import 'package:gym_app/widgets/strength_set_row.dart';
 import 'package:gym_app/widgets/swap_workout.dart';
@@ -237,6 +238,10 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
           at: ref.read(clockProvider)(),
         ),
       );
+      if (!mounted) {
+        return;
+      }
+      await askAndSaveGymCrowd(context, ref, form.routineId, form.day);
     }
     if (!mounted) {
       return;

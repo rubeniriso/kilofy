@@ -12,7 +12,7 @@ La base de datos es la fuente de verdad. `preferences.json` son preferencias de 
 
 ## Esquema
 
-Drift sobre SQLite, `schemaVersion` **24**, con `PRAGMA foreign_keys = ON`. Definición en `lib/data/database.dart`; `database.g.dart` es generado (`dart run build_runner build --delete-conflicting-outputs`).
+Drift sobre SQLite, `schemaVersion` **30**, con `PRAGMA foreign_keys = ON`. Definición en `lib/data/database.dart`; `database.g.dart` es generado (`dart run build_runner build --delete-conflicting-outputs`).
 
 ```mermaid
 erDiagram
@@ -64,6 +64,7 @@ erDiagram
     int workout_id FK
     datetime started_at
     datetime finished_at
+    int gym_crowd "1-5, opcional"
   }
   set_logs {
     int id PK
@@ -113,7 +114,7 @@ erDiagram
 
 | Tabla | Para qué |
 | --- | --- |
-| `sessions` | Una sesión por rutina y día. `started_at`/`finished_at` solo si se hizo en Entrenar |
+| `sessions` | Una sesión por rutina y día. `started_at`/`finished_at` solo si se hizo en Entrenar (o hoy a mano: fin al pulsar *Terminar*, inicio = primera serie); `gym_crowd` si se respondió |
 | `exercise_logs` | Ejercicio hecho en la sesión, con `target_reps` (las reps del plan, que separan progresiones) |
 | `set_logs` | Cada serie: reps, peso, velocidad/duración para cardio, calentamiento, drop (`is_drop`: cuenta para volumen, no para progresión ni récords), por tiempo (`is_timed`: reps en segundos, récord = el más largo, sin volumen), RPE, hora del tick y el rango de reps al que apuntaba |
 | `session_notes` | Nota de la sesión (`exercise = ''`) o de un ejercicio, por día |
@@ -150,6 +151,7 @@ Cada cambio de esquema sube `schemaVersion` y añade un bloque `if (from < N)` e
 | 27 | Series por tiempo: `workout_exercises.timed` (null = lo que diga el catálogo, p. ej. la plancha) y `set_logs.is_timed` (reps = segundos; marca las planchas ya registradas) |
 | 28 | Equipos: tablas `equipment_items` y `exercise_equipment`, `equipment_id` en `set_logs` (equipo de la serie) y en `workout_exercises` (equipo por defecto) |
 | 29 | Ajustar días: `day_picks.moved_from` y tabla `upcoming_workouts` |
+| 30 | `sessions.gym_crowd`: cómo de lleno estaba el gimnasio (1 vacío … 5 a tope), preguntado al acabar |
 
 Varias ramas en paralelo suelen chocar en el número de versión: al rebasar, renumerar.
 
