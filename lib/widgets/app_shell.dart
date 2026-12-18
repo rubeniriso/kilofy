@@ -74,17 +74,15 @@ class AppShell extends StatelessWidget {
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
                       child: Row(
                         children: [
-                          Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: scheme.primary,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Icon(
-                              Icons.fitness_center,
-                              size: 22,
-                              color: scheme.onPrimary,
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: Image.asset(
+                              'assets/branding/logo.png',
+                              key: const Key('drawer-logo'),
+                              width: 40,
+                              height: 40,
+                              cacheWidth: 160,
+                              filterQuality: FilterQuality.medium,
                             ),
                           ),
                           const SizedBox(width: 12),
