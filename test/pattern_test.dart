@@ -411,10 +411,20 @@ void main() {
     await tester.tap(find.text('Calendar'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.textContaining('· Push'), findsOneWidget);
-    await tester.tap(find.text('–').first);
-    await tester.pump();
-    expect(find.textContaining('· Rest'), findsOneWidget);
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(
+      tester
+          .widget<Text>(find.byKey(const Key('calendar-selected-title')))
+          .data,
+      'Push',
+    );
+    await tester.tap(find.byKey(const Key('activity-day-2026-11-05')));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.text('Rest day'), findsOneWidget);
 
     expect(find.text('November 2026'), findsOneWidget);
     expect(find.byKey(const Key('calendar-today')), findsNothing);
