@@ -3,12 +3,12 @@ import 'dart:convert';
 import 'package:gym_app/data/database.dart';
 import 'package:gym_app/domain/exercise.dart';
 
-/// Marks a Kilo backup file.
+/// Marks a Kilofy backup file.
 const backupFormat = 'kilo-backup';
 
 /// Why a backup file can't be restored.
 enum BackupProblem {
-  /// Not JSON, not a Kilo backup, or rows the database refuses.
+  /// Not JSON, not a Kilofy backup, or rows the database refuses.
   invalid,
 
   /// Made by a newer version of the app, with a schema this one can't read.
@@ -72,7 +72,7 @@ class BackupFile {
   final BackupSummary summary;
 
   /// Reads and checks a backup. Throws [BackupException] when it is not a
-  /// Kilo backup, or comes from a newer schema than [currentSchema].
+  /// Kilofy backup, or comes from a newer schema than [currentSchema].
   static BackupFile parse(String text, {required int currentSchema}) {
     final Object? data;
     try {

@@ -110,7 +110,7 @@ WidgetDay widgetDay(HomeData home, AppStrings s) {
     case TodayNone():
       return WidgetDay(
         date: date,
-        title: home.routineName ?? 'Kilo',
+        title: home.routineName ?? 'Kilofy',
         detail: s.text('Choose a routine in the app'),
         canTrain: false,
       );
@@ -125,7 +125,7 @@ WidgetSnapshot buildWidgetSnapshot({
 }) {
   final planned = week.planned ?? 0;
   return WidgetSnapshot(
-    header: s.es ? 'Kilo · hoy' : 'Kilo · today',
+    header: s.es ? 'Kilofy · hoy' : 'Kilofy · today',
     today: widgetDay(today, s),
     tomorrow: widgetDay(tomorrow, s),
     trainLabel: s.text('Train'),

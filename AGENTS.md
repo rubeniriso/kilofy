@@ -1,4 +1,4 @@
-# AGENTS.md — Kilo
+# AGENTS.md — Kilofy
 
 App local de entrenamiento de fuerza para Android, en Flutter. Sin backend: los datos viven en el teléfono, en SQLite. Paquete Dart `gym_app`. En local, `flutter run` sin móvil abre una ventana de Linux, igual que en kangym.
 
@@ -16,6 +16,7 @@ Producto en [docs/PRODUCTO.md](docs/PRODUCTO.md), diseño en [ARCHITECTURE.md](A
 ```bash
 make mobile-flutter                  # pub get + run (ARGS= pasa flags a flutter run)
 make mobile-flutter-apk              # APK de release firmada
+make mobile-flutter-aab              # App bundle para Google Play (exige la clave propia)
 make android-keystore                # una vez, clave en ~/.android/gym-app
 flutter test                         # la puerta de cada PR (no hay CI)
 flutter analyze
@@ -64,8 +65,11 @@ El plan de producto original está en español y vive solo en el Project store. 
 
 `/home/rubeniriso/.local/state/cursor/agent-stores/cursor_agent_stores/bc-1f4db54c-3b7a-4933-b02c-bef26e0bc75d/files/docs/first-steps.md`
 
+## Google Play
+
+Id de paquete `com.kilofy.app`: no se puede cambiar una vez subido. Pasos, ficha y política de privacidad en [docs/PLAY_STORE.md](docs/PLAY_STORE.md). Nada de `USE_EXACT_ALARM` (Play lo limita a apps de alarma o calendario).
+
 ## Fuera de alcance
 
 - Backend en la nube, API remota o sincronización por servidor (el modo coach previsto es P2P, ver [docs/INFRA.md](docs/INFRA.md#8-modo-coach-previsto)).
 - Cuentas o login.
-- Publicación en tiendas.

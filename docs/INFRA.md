@@ -1,6 +1,6 @@
-# Infraestructura de Kilo
+# Infraestructura de Kilofy
 
-Kilo no tiene servidor. Su «infraestructura» es el teléfono, la cadena de compilación de Android, los servicios del sistema que usa (notificaciones, Health Connect, widgets, almacenamiento) y el entorno donde se desarrolla. Regla de fondo, igual que en kangym: **KISS**. Una pieza nueva tiene que pagar su complejidad, y nada sale del teléfono sin que el usuario lo pida.
+Kilofy no tiene servidor. Su «infraestructura» es el teléfono, la cadena de compilación de Android, los servicios del sistema que usa (notificaciones, Health Connect, widgets, almacenamiento) y el entorno donde se desarrolla. Regla de fondo, igual que en kangym: **KISS**. Una pieza nueva tiene que pagar su complejidad, y nada sale del teléfono sin que el usuario lo pida.
 
 ## 1. Repo y ramas
 
@@ -16,7 +16,7 @@ Kilo no tiene servidor. Su «infraestructura» es el teléfono, la cadena de com
 
 ```mermaid
 flowchart LR
-  App[Kilo] --> DB[(gym.sqlite)]
+  App[Kilofy] --> DB[(gym.sqlite)]
   App --> P[(preferences.json)]
   App -- copia manual --> SAF[Guardar como / compartir]
   App -- copia semanal --> Folder[Carpeta elegida SAF<br/>últimas 5]
@@ -49,8 +49,8 @@ flowchart LR
 
 | Ajuste | Valor |
 | --- | --- |
-| `applicationId` / namespace | `com.example.gym_app` (pendiente de cambiar antes de una tienda) |
-| Nombre visible | Kilo (`android:label`) |
+| `applicationId` / namespace | `com.kilofy.app` (fijo para siempre una vez subido a Google Play) |
+| Nombre visible | Kilofy (`android:label`) |
 | minSdk | 26 (lo exige Health Connect) |
 | compileSdk | 37 (lo exigen `flutter_local_notifications` y androidx.core 1.19) |
 | targetSdk | el de Flutter |
@@ -64,7 +64,7 @@ flowchart LR
 | --- | --- |
 | `POST_NOTIFICATIONS` | Notificación de Entrenar y avisos de descanso |
 | `VIBRATE` | Vibración de los avisos |
-| `USE_EXACT_ALARM` (13+), `SCHEDULE_EXACT_ALARM` (12) | Que el aviso de 5 s y el final suenen a su hora con la pantalla bloqueada |
+| `SCHEDULE_EXACT_ALARM` | Que el aviso de 5 s y el final suenen a su hora con la pantalla bloqueada. Google Play solo permite `USE_EXACT_ALARM` a apps de alarma o calendario; en Android 14+ el usuario lo concede en «Alarmas y recordatorios» y, si no, los avisos van sin hora exacta |
 | `health.WRITE_EXERCISE` | Mandar entrenos a Health Connect (solo si se activa) |
 | `health.READ_WEIGHT` | Leer el peso de la báscula (solo si se activa) |
 

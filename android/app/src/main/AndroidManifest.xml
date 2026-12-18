@@ -3,17 +3,16 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
     <!-- The 5 s warning and the end alert must sound on time with the screen
-         locked. USE_EXACT_ALARM covers Android 13+, the older permission
-         covers Android 12. -->
-    <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"
-        android:maxSdkVersion="32"/>
+         locked. Google Play only allows USE_EXACT_ALARM for alarm clock and
+         calendar apps, so Kilofy asks for SCHEDULE_EXACT_ALARM ("Alarms &
+         reminders"); without it the alerts fall back to inexact timing. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
     <!-- Health Connect: write finished workouts, read body weight. Asked
          only when the user turns each one on. -->
     <uses-permission android:name="android.permission.health.WRITE_EXERCISE"/>
     <uses-permission android:name="android.permission.health.READ_WEIGHT"/>
     <application
-        android:label="Kilo"
+        android:label="Kilofy"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
@@ -37,7 +36,7 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <!-- Health Connect shows why Kilo asks for permissions. -->
+            <!-- Health Connect shows why Kilofy asks for permissions. -->
             <intent-filter>
                 <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE"/>
             </intent-filter>

@@ -5,13 +5,14 @@ ANDROID_SDK := $(HOME)/Android/Sdk
 JDK := $(HOME)/sdks/jdk-21
 KEY_DIR := $(HOME)/.android/gym-app
 
-.PHONY: help mobile-flutter mobile-flutter-apk android-keystore
+.PHONY: help mobile-flutter mobile-flutter-apk mobile-flutter-aab android-keystore
 
 help:
-	@echo "Gym — comandos locales"
+	@echo "Kilofy — comandos locales"
 	@echo ""
 	@echo "  make mobile-flutter      Flutter en este repo (ARGS= pasa flags a flutter run)"
 	@echo "  make mobile-flutter-apk  APK release de Android (ARGS= pasa flags a flutter build apk)"
+	@echo "  make mobile-flutter-aab  App bundle (.aab) firmado para subir a Google Play"
 	@echo "  make android-keystore    Crea una vez la clave de firma en $(KEY_DIR)"
 
 mobile-flutter:
@@ -32,6 +33,19 @@ mobile-flutter-apk:
 		echo "AVISO: sin clave de firma propia. Ejecuta 'make android-keystore' una vez."; \
 	flutter pub get && flutter build apk --release --build-number=$$(( $$(date +%s) / 60 )) $(ARGS) && \
 	echo "APK: build/app/outputs/flutter-apk/app-release.apk"
+
+# App bundle para Google Play. Exige la clave propia: Play rechaza bundles
+# firmados con la clave de debug. Esa clave es la "clave de subida" de Play.
+mobile-flutter-aab:
+	@export PATH="$(FLUTTER_BIN):$$PATH"; \
+	export ANDROID_HOME="$(ANDROID_SDK)"; \
+	if [ -x "$(JDK)/bin/java" ]; then export JAVA_HOME="$(JDK)"; \
+	elif [ -n "$$JAVA_HOME" ] && [ ! -x "$$JAVA_HOME/bin/java" ]; then unset JAVA_HOME; fi; \
+	command -v flutter >/dev/null || { echo "No está flutter. Añádelo al PATH o instálalo en $(FLUTTER_BIN)"; exit 1; }; \
+	[ -f "$(KEY_DIR)/key.properties" ] || [ -f android/key.properties ] || \
+		{ echo "Falta la clave de firma. Ejecuta 'make android-keystore' una vez y guarda copia de $(KEY_DIR)."; exit 1; }; \
+	flutter pub get && flutter build appbundle --release --build-number=$$(( $$(date +%s) / 60 )) $(ARGS) && \
+	echo "AAB: build/app/outputs/bundle/release/app-release.aab"
 
 # Crea la clave de firma de release fuera del repo. Guárdala con copia de
 # seguridad: sin ella, las APK nuevas no se instalan encima de las anteriores.

@@ -56,7 +56,7 @@ class _HealthScreenState extends ConsumerState<HealthScreen> {
     }
     setState(() {
       _busy = false;
-      _message = granted ? null : 'Kilo has no permission to write workouts. Allow it in Health Connect.';
+      _message = granted ? null : 'Kilofy has no permission to write workouts. Allow it in Health Connect.';
     });
     if (granted) {
       settings.setSendWorkouts(true, now: now);
@@ -76,7 +76,7 @@ class _HealthScreenState extends ConsumerState<HealthScreen> {
     }
     setState(() {
       _busy = false;
-      _message = granted ? null : 'Kilo has no permission to read weight. Allow it in Health Connect.';
+      _message = granted ? null : 'Kilofy has no permission to read weight. Allow it in Health Connect.';
     });
     if (granted) {
       settings.setReadWeight(true);
@@ -146,7 +146,7 @@ class _HealthScreenState extends ConsumerState<HealthScreen> {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: Text(
                 s.text(
-                  'A day you typed in Kilo keeps its weight. Only workouts finished in Train after turning this on are sent.',
+                  'A day you typed in Kilofy keeps its weight. Only workouts finished in Train after turning this on are sent.',
                 ),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
@@ -168,7 +168,7 @@ class _HealthScreenState extends ConsumerState<HealthScreen> {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: Text(
                 s.text(
-                  'Touch and hold an empty spot on your home screen, tap Widgets and look for Kilo. «Today» shows the workout with its weights and a Train button; «Week» shows workouts this week and your streak.',
+                  'Touch and hold an empty spot on your home screen, tap Widgets and look for Kilofy. «Today» shows the workout with its weights and a Train button; «Week» shows workouts this week and your streak.',
                 ),
                 style: theme.textTheme.bodyMedium,
               ),

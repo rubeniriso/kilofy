@@ -1,6 +1,6 @@
-# Arquitectura — Kilo
+# Arquitectura — Kilofy
 
-Kilo es una app de entrenamiento de fuerza para Android, **local**: sin cuenta, sin servidor y sin suscripción. Todo vive en el teléfono, en SQLite. La interfaz está en inglés y español.
+Kilofy es una app de entrenamiento de fuerza para Android, **local**: sin cuenta, sin servidor y sin suscripción. Todo vive en el teléfono, en SQLite. La interfaz está en inglés y español.
 
 Este documento describe cómo está hecha la app. Qué hace cada pantalla: [docs/PRODUCTO.md](docs/PRODUCTO.md). Tablas y formatos de archivo: [docs/DATOS.md](docs/DATOS.md). Compilación, firma, permisos, integraciones y copias: [docs/INFRA.md](docs/INFRA.md).
 

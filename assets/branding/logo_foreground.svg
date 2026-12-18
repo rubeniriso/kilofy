@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
-  <!-- Kilo: plates grow along the bar like a progress chart; the amber plate is the next 2.5 kg. -->
+  <!-- Kilofy: plates grow along the bar like a progress chart; the amber plate is the next 2.5 kg. -->
   <g transform="translate(9.72 13.41) scale(0.82)">
     <rect x="22" y="52" width="64" height="4" rx="2" fill="#FFFFFF"/>
     <rect x="30" y="46" width="8" height="16" rx="3" fill="#FFFFFF" fill-opacity="0.6"/>

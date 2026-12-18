@@ -1,4 +1,4 @@
-# Roadmap — Kilo
+# Roadmap — Kilofy
 
 El roadmap vive en [GitHub Issues](https://github.com/rubeniriso/small-gym-app/issues): una épica (etiqueta `épica`) con sub-issues, cada una con su `área: …`. Una sub-issue terminada = una PR contra `main`, en español, con `flutter test` en verde. Este archivo es el resumen; el detalle está en cada issue.
 

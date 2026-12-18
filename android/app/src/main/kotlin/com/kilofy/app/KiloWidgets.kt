@@ -1,4 +1,4 @@
-package com.example.gym_app
+package com.kilofy.app
 
 import android.appwidget.AppWidgetManager
 import android.content.Context
@@ -24,7 +24,7 @@ private fun openApp(context: Context, uri: String? = null) =
         uri?.let { Uri.parse(it) },
     )
 
-/** «Kilo · hoy»: today's workout with its weights and a Train button. */
+/** «Kilofy · hoy»: today's workout with its weights and a Train button. */
 class TodayWidgetProvider : HomeWidgetProvider() {
     override fun onUpdate(
         context: Context,
@@ -37,7 +37,7 @@ class TodayWidgetProvider : HomeWidgetProvider() {
             val views = RemoteViews(context.packageName, R.layout.widget_today)
             views.setTextViewText(
                 R.id.widget_header,
-                widgetData.getString("header", "Kilo"),
+                widgetData.getString("header", "Kilofy"),
             )
             views.setTextViewText(
                 R.id.widget_title,

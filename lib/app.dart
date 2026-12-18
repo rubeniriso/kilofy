@@ -144,7 +144,7 @@ class _GymScaffoldState extends ConsumerState<GymScaffold>
       builder: (context, _) {
         final locale = _locale.resolve(_platform);
         return MaterialApp.router(
-          onGenerateTitle: (context) => 'Kilo',
+          onGenerateTitle: (context) => 'Kilofy',
           locale: locale,
           supportedLocales: const [Locale('en'), Locale('es')],
           localizationsDelegates: const [

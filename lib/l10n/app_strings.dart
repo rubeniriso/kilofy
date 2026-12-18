@@ -1216,8 +1216,8 @@ const _es = <String, String>{
   'Backup saved': 'Copia guardada',
   'Restore': 'Restaurar',
   'Data restored': 'Datos restaurados',
-  'This file is not a Kilo backup, or it is damaged. Nothing was changed.': 'Este archivo no es una copia de Kilo o está dañado. No se ha cambiado nada.',
-  'This backup comes from a newer version of Kilo. Update the app to restore it.': 'Esta copia es de una versión más nueva de Kilo. Actualiza la app para restaurarla.',
+  'This file is not a Kilofy backup, or it is damaged. Nothing was changed.': 'Este archivo no es una copia de Kilofy o está dañado. No se ha cambiado nada.',
+  'This backup comes from a newer version of Kilofy. Update the app to restore it.': 'Esta copia es de una versión más nueva de Kilofy. Actualiza la app para restaurarla.',
   'The backup folder can no longer be used. Choose it again.':
       'La carpeta de copias ya no se puede usar. Elígela de nuevo.',
   'Choose': 'Elegir',
@@ -1428,12 +1428,12 @@ const _es = <String, String>{
   'Duration and type of each session': 'Duración y tipo de cada sesión',
   'Read body weight': 'Leer peso corporal',
   'From your scale or another app': 'De tu báscula o de otra app',
-  'Kilo has no permission to write workouts. Allow it in Health Connect.': 'Kilo no tiene permiso para escribir entrenos. Permítelo en Health Connect.',
-  'Kilo has no permission to read weight. Allow it in Health Connect.':
-      'Kilo no tiene permiso para leer el peso. Permítelo en Health Connect.',
-  'A day you typed in Kilo keeps its weight. Only workouts finished in Train after turning this on are sent.': 'Un día que apuntaste en Kilo conserva su peso. Solo se envían los entrenos terminados en Entrenar después de activarlo.',
+  'Kilofy has no permission to write workouts. Allow it in Health Connect.': 'Kilofy no tiene permiso para escribir entrenos. Permítelo en Health Connect.',
+  'Kilofy has no permission to read weight. Allow it in Health Connect.':
+      'Kilofy no tiene permiso para leer el peso. Permítelo en Health Connect.',
+  'A day you typed in Kilofy keeps its weight. Only workouts finished in Train after turning this on are sent.': 'Un día que apuntaste en Kilofy conserva su peso. Solo se envían los entrenos terminados en Entrenar después de activarlo.',
   'Home screen widgets': 'Widgets de pantalla de inicio',
-  'Touch and hold an empty spot on your home screen, tap Widgets and look for Kilo. «Today» shows the workout with its weights and a Train button; «Week» shows workouts this week and your streak.': 'Mantén pulsado un hueco de la pantalla de inicio, toca Widgets y busca Kilo. «Hoy» muestra el entreno con sus pesos y un botón Entrenar; «Semana» muestra los entrenos de esta semana y tu racha.',
+  'Touch and hold an empty spot on your home screen, tap Widgets and look for Kilofy. «Today» shows the workout with its weights and a Train button; «Week» shows workouts this week and your streak.': 'Mantén pulsado un hueco de la pantalla de inicio, toca Widgets y busca Kilofy. «Hoy» muestra el entreno con sus pesos y un botón Entrenar; «Semana» muestra los entrenos de esta semana y tu racha.',
   'Done for today': 'Hecho por hoy',
   'No workout today': 'Hoy no toca entreno',
   'Pick a workout': 'Elige un entreno',
