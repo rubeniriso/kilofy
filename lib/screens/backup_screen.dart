@@ -325,10 +325,10 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
 String _problem(AppStrings s, BackupProblem problem) {
   return switch (problem) {
     BackupProblem.tooNew => s.text(
-      'This backup comes from a newer version of Kilo. Update the app to restore it.',
+      'This backup comes from a newer version of Kilofy. Update the app to restore it.',
     ),
     BackupProblem.invalid => s.text(
-      'This file is not a Kilo backup, or it is damaged. Nothing was changed.',
+      'This file is not a Kilofy backup, or it is damaged. Nothing was changed.',
     ),
   };
 }

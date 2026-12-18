@@ -158,7 +158,7 @@ class HealthConnectGateway implements HealthGateway {
           : HealthWorkoutActivityType.STRENGTH_TRAINING,
       start: session.start,
       end: session.end,
-      title: session.title.isEmpty ? 'Kilo' : session.title,
+      title: session.title.isEmpty ? 'Kilofy' : session.title,
       recordingMethod: RecordingMethod.manual,
       clientRecordId: 'kilo-session-${session.id}',
       clientRecordVersion: session.end.millisecondsSinceEpoch.toDouble(),

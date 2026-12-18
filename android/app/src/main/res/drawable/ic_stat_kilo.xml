@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Kilo logo in white only, for the status bar and the Train
+<!-- The Kilofy logo in white only, for the status bar and the Train
      notification. Same shapes as assets/branding/logo_foreground.svg. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"

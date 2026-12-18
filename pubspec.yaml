@@ -1,7 +1,7 @@
 name: gym_app
 description: "Local weightlifting routines on the phone."
 publish_to: 'none'
-version: 0.1.0+8
+version: 1.0.0+8
 
 environment:
   sdk: ^3.13.5

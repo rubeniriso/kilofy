@@ -1,4 +1,4 @@
-# Kilo
+# Kilofy
 
 App local de entrenamiento de fuerza para Android, en Flutter. Sin cuenta, sin servidor y sin suscripción: los datos se quedan en el teléfono, en SQLite. Interfaz en inglés y español, tema claro y oscuro.
 

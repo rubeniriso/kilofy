@@ -88,7 +88,7 @@ class AppShell extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(width: 12),
-                          Text('Kilo', style: theme.textTheme.headlineSmall),
+                          Text('Kilofy', style: theme.textTheme.headlineSmall),
                         ],
                       ),
                     ),
@@ -331,5 +331,5 @@ String _title(AppStrings s, String location) {
   if (location.startsWith('/routines')) {
     return s.text('Routines');
   }
-  return 'Kilo';
+  return 'Kilofy';
 }

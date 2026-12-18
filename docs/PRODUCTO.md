@@ -1,4 +1,4 @@
-# Producto — Kilo
+# Producto — Kilofy
 
 App local de entrenamiento para Android. La interfaz está en inglés o en español. Los datos se quedan en el teléfono. No hay cuenta ni suscripción: es una alternativa a las apps de gimnasio de pago.
 

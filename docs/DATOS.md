@@ -1,4 +1,4 @@
-# Datos — Kilo
+# Datos — Kilofy
 
 Qué se guarda, dónde y con qué forma. Todo está en el teléfono, en el directorio de documentos de la app (`getApplicationDocumentsDirectory()`):
 

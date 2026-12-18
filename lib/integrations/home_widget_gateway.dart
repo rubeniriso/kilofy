@@ -38,8 +38,8 @@ class AndroidHomeWidget implements HomeWidgetGateway {
   const AndroidHomeWidget();
 
   static const _providers = [
-    'com.example.gym_app.TodayWidgetProvider',
-    'com.example.gym_app.WeekWidgetProvider',
+    'com.kilofy.app.TodayWidgetProvider',
+    'com.kilofy.app.WeekWidgetProvider',
   ];
 
   static bool get supported => Platform.isAndroid;
