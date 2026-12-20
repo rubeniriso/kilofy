@@ -236,6 +236,9 @@ void main() {
     expect(row, findsOneWidget);
     expect(tester.getTopLeft(bench).dy < tester.getTopLeft(row).dy, isTrue);
 
+    // The superset link in the header can push the handle below the fold.
+    await tester.ensureVisible(find.byKey(const Key('summary-drag-1')));
+    await tester.pumpAndSettle();
     final drag = await tester.startGesture(
       tester.getCenter(find.byKey(const Key('summary-drag-1'))),
     );

@@ -700,6 +700,238 @@ class AutopilotController extends Notifier<AutopilotSession?> {
     unawaited(_savePlan(session));
   }
 
+  /// Start and end (exclusive) of the block [step] is in: its exercise, or
+  /// its superset or circuit. Null when [step] is not in the session.
+  static (int, int)? _blockOf(List<AutopilotStep> steps, AutopilotStep step) {
+    final at = steps.indexOf(step);
+    if (at < 0) {
+      return null;
+    }
+    var start = at;
+    while (start > 0 && sameBlock(step, steps[start - 1])) {
+      start--;
+    }
+    var end = at + 1;
+    while (end < steps.length && sameBlock(step, steps[end])) {
+      end++;
+    }
+    return (start, end);
+  }
+
+  /// The first step still to come: the set on screen, or the one after it
+  /// during its rest.
+  static int _liveFrom(AutopilotSession session) =>
+      session.phase == AutopilotPhase.rest || session.current.done
+      ? session.index + 1
+      : session.index;
+
+  /// Whether the block of [step] (the current exercise or a later one) can
+  /// join the block after it in a superset for the rest of today.
+  bool canSupersetWithNext(AutopilotStep step) {
+    final session = state;
+    if (session == null ||
+        session.phase == AutopilotPhase.finished ||
+        session.steps.isEmpty) {
+      return false;
+    }
+    final steps = session.steps;
+    final block = _blockOf(steps, step);
+    final current = _blockOf(steps, session.current);
+    if (block == null || current == null) {
+      return false;
+    }
+    final (start, end) = block;
+    if (start < current.$1 || end >= steps.length) {
+      return false;
+    }
+    // Nothing left of this block: there is nothing to alternate.
+    if (end <= _liveFrom(session)) {
+      return false;
+    }
+    final next = _blockOf(steps, steps[end])!;
+    final mine = {for (final s in steps.sublist(start, end)) s.exercise};
+    return !steps
+        .sublist(next.$1, next.$2)
+        .any((other) => mine.contains(other.exercise));
+  }
+
+  /// Joins the block of [step] and the one after it in a superset (or a
+  /// circuit, when one of them already is a group), for today only. The
+  /// sets still to do alternate round by round; sets done stay where they
+  /// are. Undo takes it back.
+  Future<void> supersetWithNext(AutopilotStep step) async {
+    final session = state;
+    if (session == null || !canSupersetWithNext(step)) {
+      return;
+    }
+    await _restructure('Made superset', step.exercise, () {
+      final steps = session.steps;
+      final (start, middle) = _blockOf(steps, step)!;
+      final (_, end) = _blockOf(steps, steps[middle])!;
+      final from = start > _liveFrom(session) ? start : _liveFrom(session);
+      final block = steps.sublist(start, end);
+      final first = steps.sublist(start, middle);
+      final second = steps.sublist(middle, end);
+
+      // Rests: between rounds, the round rest of a group already there,
+      // else the rest after the last set, like a new group in the editor.
+      var finalRest = second.last.restSeconds;
+      if (finalRest == 0) {
+        finalRest = first.last.restSeconds;
+      }
+      int? roundRest;
+      for (final other in block) {
+        final group = other.group;
+        if (group != null &&
+            group.round < group.rounds &&
+            other.restSeconds > 0) {
+          roundRest = other.restSeconds;
+          break;
+        }
+      }
+      roundRest ??= finalRest;
+
+      // One group id for both: one already there, or a new one.
+      final used = <int>{
+        for (final other in steps) ?other.groupId,
+        for (final exercise in session.form.exercises) ?exercise.groupId,
+      };
+      final groupId = first.first.group != null && first.first.groupId != null
+          ? first.first.groupId!
+          : second.first.group != null && second.first.groupId != null
+          ? second.first.groupId!
+          : (used.isEmpty ? 0 : used.reduce((a, b) => a > b ? a : b)) + 1;
+
+      // Each member's warm-ups, and its units: a work set and its drops.
+      final members = <Exercise>[];
+      for (final other in block) {
+        if (!members.contains(other.exercise)) {
+          members.add(other.exercise);
+        }
+      }
+      final warmups = {for (final exercise in members) exercise: <int>[]};
+      final units = {for (final exercise in members) exercise: <List<int>>[]};
+      for (var i = start; i < end; i++) {
+        final other = steps[i];
+        if (other.warmup) {
+          warmups[other.exercise]!.add(i);
+        } else if (other.drop && units[other.exercise]!.isNotEmpty) {
+          units[other.exercise]!.last.add(i);
+        } else {
+          units[other.exercise]!.add([i]);
+        }
+      }
+      var rounds = 1;
+      for (final list in units.values) {
+        if (list.length > rounds) {
+          rounds = list.length;
+        }
+      }
+
+      // The steps from [from] on, round by round. A member's warm-ups go
+      // right before its first set still to do.
+      final order = <int>[];
+      final warmedUp = <Exercise>{};
+      for (var round = 0; round < rounds; round++) {
+        for (final (member, exercise) in members.indexed) {
+          final list = units[exercise]!;
+          if (round >= list.length) {
+            continue;
+          }
+          final pending = [
+            for (final i in list[round])
+              if (i >= from) i,
+          ];
+          if (pending.isEmpty) {
+            continue;
+          }
+          if (warmedUp.add(exercise)) {
+            order.addAll([
+              for (final i in warmups[exercise]!)
+                if (i >= from) i,
+            ]);
+          }
+          for (final (k, i) in pending.indexed) {
+            final last = k == pending.length - 1;
+            final closesRound = !members
+                .skip(member + 1)
+                .any((later) => round < units[later]!.length);
+            steps[i].restSeconds = !last || !closesRound
+                ? 0
+                : round == rounds - 1
+                ? finalRest
+                : roundRest;
+          }
+          order.addAll(pending);
+        }
+      }
+      for (final exercise in members) {
+        if (!warmedUp.contains(exercise)) {
+          order.addAll([
+            for (final i in warmups[exercise]!)
+              if (i >= from) i,
+          ]);
+        }
+      }
+      for (var i = from; i < end; i++) {
+        if (!order.contains(i)) {
+          order.add(i);
+        }
+      }
+
+      // Everyone gets the group, its member number and round.
+      for (final (member, exercise) in members.indexed) {
+        final list = units[exercise]!;
+        for (final (round, unit) in list.indexed) {
+          for (final i in unit) {
+            steps[i].group = (
+              letter: '',
+              member: member + 1,
+              round: round + 1,
+              rounds: rounds,
+            );
+          }
+        }
+        final firstRound = list.indexWhere((unit) => unit.last >= from);
+        for (final i in warmups[exercise]!) {
+          steps[i].group = (
+            letter: '',
+            member: member + 1,
+            round: firstRound < 0 ? 1 : firstRound + 1,
+            rounds: rounds,
+          );
+        }
+      }
+      for (final other in block) {
+        other.groupId = groupId;
+      }
+      final reordered = [for (final i in order) steps[i]];
+      steps.replaceRange(from, end, reordered);
+      _relabelGroups(steps);
+      session.viewIndex = null;
+    });
+  }
+
+  /// Gives each group its letter again, in workout order: A, B, C…
+  static void _relabelGroups(List<AutopilotStep> steps) {
+    final letters = groupLetters([
+      for (final step in steps)
+        if (step.group != null) step.groupId,
+    ]);
+    for (final step in steps) {
+      final group = step.group;
+      final id = step.groupId;
+      if (group != null && id != null) {
+        step.group = (
+          letter: letters[id]!,
+          member: group.member,
+          round: group.round,
+          rounds: group.rounds,
+        );
+      }
+    }
+  }
+
   void goToNextSet() {
     final session = state;
     if (session == null) {
@@ -1523,6 +1755,30 @@ class AutopilotController extends Notifier<AutopilotSession?> {
         }
       },
     );
+  }
+
+  /// During the rest after [like], adds a drop to it and goes straight to
+  /// the drop: a drop has no rest before it.
+  Future<void> addDropNow(
+    AutopilotStep like, {
+    double? weightKg,
+    int? reps,
+  }) async {
+    final session = state;
+    if (session == null) {
+      return;
+    }
+    final resting =
+        session.phase == AutopilotPhase.rest && session.current == like;
+    await addDrop(like, weightKg: weightKg, reps: reps);
+    if (resting &&
+        state == session &&
+        session.phase == AutopilotPhase.rest &&
+        session.upcoming?.drop == true) {
+      goToNextSet();
+      session.canExtendRest = false;
+      _emit();
+    }
   }
 
   /// Adds [exercise] to today's workout with [sets] sets of [reps] at

@@ -396,6 +396,26 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
     );
   }
 
+  /// During the rest, adds a drop to the set just done (80 % of its
+  /// weight by default) and goes straight to it.
+  Future<void> _addDropNow(AutopilotStep step) async {
+    final edited = await editStrengthSet(
+      context,
+      weightKg: dropWeight(step.displayKg, 80),
+      reps: step.displayReps,
+      title: 'Add drop',
+      exercise: step.exercise,
+    );
+    if (!mounted || edited == null) {
+      return;
+    }
+    await _controller.addDropNow(
+      step,
+      weightKg: edited.weightKg,
+      reps: edited.reps,
+    );
+  }
+
   Future<void> _removeSet(AutopilotStep step) async {
     final s = context.s;
     final sure = await confirmRemoveSet(
@@ -845,6 +865,12 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
       ],
     );
   }
+
+  /// During the rest, the set just done can take a drop.
+  bool _canDropNow(AutopilotSession session) =>
+      session.phase == AutopilotPhase.rest &&
+      !session.current.warmup &&
+      !session.current.exercise.timed;
 
   /// Pause or resume for everything that counts down.
   Widget _pauseButton(AutopilotSession session, String prefix) {
@@ -1316,23 +1342,76 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
           ),
         ),
         const SizedBox(height: 24),
-        for (final sign in const [-1, 1]) ...[
-          if (sign == 1) const SizedBox(height: 10),
-          Row(
-            children: [
-              for (final extra in const [5, 10, 30]) ...[
+        // The rest can be shortened or lengthened; beside it, a drop of
+        // the set just done ends the rest and comes straight away.
+        // The button stretches to the height of the rest buttons, whatever
+        // their density.
+        Stack(
+          children: [
+            Row(
+              children: [
                 Expanded(
-                  child: OutlinedButton(
-                    key: Key('rest-${sign < 0 ? 'minus' : 'plus'}-$extra'),
-                    onPressed: () => _controller.addRest(sign * extra),
-                    child: Text(sign < 0 ? '−$extra' : '+$extra'),
+                  child: Column(
+                    children: [
+                      for (final sign in const [-1, 1]) ...[
+                        if (sign == 1) const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            for (final extra in const [5, 10, 30]) ...[
+                              Expanded(
+                                child: OutlinedButton(
+                                  key: Key(
+                                    'rest-${sign < 0 ? 'minus' : 'plus'}-$extra',
+                                  ),
+                                  // Narrow, to leave room for the drop.
+                                  style: OutlinedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                    ),
+                                  ),
+                                  onPressed: () =>
+                                      _controller.addRest(sign * extra),
+                                  child: Text(sign < 0 ? '−$extra' : '+$extra'),
+                                ),
+                              ),
+                              if (extra != 30) const SizedBox(width: 10),
+                            ],
+                          ],
+                        ),
+                      ],
+                    ],
                   ),
                 ),
-                if (extra != 30) const SizedBox(width: 10),
+                if (_canDropNow(session)) const SizedBox(width: 94),
               ],
-            ],
-          ),
-        ],
+            ),
+            if (_canDropNow(session))
+              Positioned(
+                top: 0,
+                bottom: 0,
+                right: 0,
+                width: 84,
+                child: FilledButton.tonal(
+                  key: const Key('autopilot-add-drop'),
+                  onPressed: () => _addDropNow(confirming),
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.south),
+                      const SizedBox(height: 4),
+                      Text(s.text('Drop set'), textAlign: TextAlign.center),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
         const SizedBox(height: 28),
       ] else ...[
         Text(
@@ -1366,11 +1445,7 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
               ),
             ),
             Text(
-              s.plannedSetOf(
-                warmup: confirming.warmup,
-                number: confirming.number,
-                total: confirming.workCount,
-              ),
+              stepTitle(s, confirming),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: scheme.onSurfaceVariant,
               ),
