@@ -1291,6 +1291,8 @@ const _es = <String, String>{
   'Then': 'Luego',
   'No rest': 'Sin descanso',
   'Superset with the previous one': 'Superserie con el anterior',
+  'Superset with the next one': 'Superserie con el siguiente',
+  'Made superset': 'Superserie creada',
   'Add to the circuit': 'Añadir al circuito',
   'Remove from the group': 'Quitar del grupo',
   'Move up': 'Subir',

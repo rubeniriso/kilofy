@@ -55,9 +55,14 @@ class AutopilotSummary extends StatelessWidget {
     required this.steps,
     this.currentIndex,
     this.onRemove,
+    this.onLinkNext,
   });
 
   final List<AutopilotStep> steps;
+
+  /// See [SummaryCapsule.onLinkNext]: given the first set of a group,
+  /// returns what joins it with the next one, or null when it can't.
+  final VoidCallback? Function(AutopilotStep first)? onLinkNext;
 
   /// See [SummaryCapsule.onRemove].
   final Future<void> Function(AutopilotStep step)? onRemove;
@@ -87,6 +92,7 @@ class AutopilotSummary extends StatelessWidget {
             statusOf: (offset) =>
                 _status(group.start + offset, group.steps[offset]),
             onRemove: onRemove,
+            onLinkNext: onLinkNext?.call(group.first),
           ),
           const SizedBox(height: 10),
         ],
@@ -103,9 +109,13 @@ class SummaryCapsule extends StatelessWidget {
     required this.statusOf,
     this.trailing,
     this.onRemove,
+    this.onLinkNext,
   });
 
   final SummaryGroup group;
+
+  /// Joins this exercise with the next one in a superset. Null hides it.
+  final VoidCallback? onLinkNext;
   final StepStatus Function(int offset) statusOf;
 
   /// Swiping a set away asks this to remove it. Null keeps sets fixed.
@@ -154,6 +164,20 @@ class SummaryCapsule extends StatelessWidget {
                   ),
                 ),
               ),
+              // No taller than the title, so the capsule keeps its size.
+              if (onLinkNext != null)
+                Tooltip(
+                  message: s.text('Superset with the next one'),
+                  child: InkResponse(
+                    key: Key('summary-link-${group.first.exercise.storageKey}'),
+                    onTap: onLinkNext,
+                    radius: 20,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Icon(Icons.link, size: 20, color: scheme.primary),
+                    ),
+                  ),
+                ),
               Icon(
                 Icons.timer_outlined,
                 size: 16,
@@ -357,9 +381,15 @@ List<Widget> _sheetBody(
     }
   }
 
+  VoidCallback? linkNext(AutopilotStep first) =>
+      controller.canSupersetWithNext(first)
+      ? () => controller.supersetWithNext(first)
+      : null;
+
   return [
     AutopilotSummary(
       onRemove: remove,
+      onLinkNext: linkNext,
       steps: fixed,
       currentIndex: session.phase == AutopilotPhase.finished
           ? null
@@ -399,6 +429,7 @@ List<Widget> _sheetBody(
                     ? StepStatus.done
                     : StepStatus.pending,
                 onRemove: remove,
+                onLinkNext: linkNext(pending[index].first),
                 trailing: pending.length > 1
                     ? ReorderableDragStartListener(
                         index: index,
