@@ -5,11 +5,49 @@ import 'package:flutter/material.dart';
 import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 
+/// Categorical line colours, in fixed order (light, dark). Validated for
+/// colour-blind separation in this order, so slots are never shuffled.
+const _seriesLight = [
+  Color(0xFF257DE0),
+  Color(0xFFF47230),
+  Color(0xFF00B894),
+  Color(0xFFF2A600),
+  Color(0xFFEE7FAC),
+  Color(0xFF008A17),
+  Color(0xFF6A4CE2),
+  Color(0xFFEC4647),
+];
+const _seriesDark = [
+  Color(0xFF338CED),
+  Color(0xFFE76624),
+  Color(0xFF00A888),
+  Color(0xFFD28E05),
+  Color(0xFFE24D8B),
+  Color(0xFF0AAC23),
+  Color(0xFF9887EF),
+  Color(0xFFEB6263),
+];
+
+/// Colour of categorical [slot] (wraps past the eighth).
+Color seriesColor(int slot, Brightness brightness) {
+  final colors = brightness == Brightness.dark ? _seriesDark : _seriesLight;
+  return colors[slot % colors.length];
+}
+
 class ProgressChart extends StatelessWidget {
-  const ProgressChart({super.key, required this.points, required this.unit});
+  const ProgressChart({
+    super.key,
+    required this.points,
+    required this.unit,
+    this.colorOf,
+  });
 
   final List<ProgressPoint> points;
   final String unit;
+
+  /// Splits the chart into one line per equipment item, each in its own
+  /// colour. Null draws a single line in the primary colour.
+  final Color Function(int? equipmentId)? colorOf;
 
   @override
   Widget build(BuildContext context) {
@@ -22,6 +60,9 @@ class ProgressChart extends StatelessWidget {
           points: points,
           unit: unit,
           line: theme.colorScheme.primary,
+          colorOf: colorOf,
+          surface: theme.colorScheme.surface,
+          textStyle: theme.textTheme.bodySmall ?? const TextStyle(),
           grid: theme.colorScheme.outlineVariant,
           label: theme.colorScheme.onSurfaceVariant,
           formatDay: context.s.chartDay,
@@ -41,7 +82,16 @@ class _LineChartPainter extends CustomPainter {
     required this.label,
     required this.formatDay,
     required this.formatWeight,
+    this.colorOf,
+    required this.surface,
+    required this.textStyle,
   });
+
+  /// The app's small text style, so axis labels use the app font.
+  final TextStyle textStyle;
+
+  final Color Function(int? equipmentId)? colorOf;
+  final Color surface;
 
   final List<ProgressPoint> points;
   final String unit;
@@ -80,13 +130,6 @@ class _LineChartPainter extends CustomPainter {
     final gridPaint = Paint()
       ..color = grid
       ..strokeWidth = 1;
-    final linePaint = Paint()
-      ..color = line
-      ..strokeWidth = 2
-      ..style = PaintingStyle.stroke
-      ..strokeJoin = StrokeJoin.round;
-    final dotPaint = Paint()..color = line;
-
     for (var tick = 0; tick < 3; tick++) {
       final t = tick / 2;
       final y = plot.bottom - plot.height * t;
@@ -95,18 +138,61 @@ class _LineChartPainter extends CustomPainter {
       _text(canvas, _shown(value), Offset(0, y - 6), label, plot.left - 4);
     }
 
-    final path = ui.Path();
-    for (var index = 0; index < points.length; index++) {
-      final point = _at(plot, index, minValue, maxValue);
-      if (index == 0) {
-        path.moveTo(point.dx, point.dy);
-      } else {
-        path.lineTo(point.dx, point.dy);
-      }
-      canvas.drawCircle(point, 4, dotPaint);
+    // One line per equipment item when split; x follows the day so lines
+    // of the same day line up.
+    final split =
+        colorOf != null &&
+        points.map((point) => point.equipmentId).toSet().length > 1;
+    final days = split
+        ? (points.map((point) => point.day).toSet().toList()..sort())
+        : const <DateTime>[];
+    double xOf(int index) {
+      final count = split ? days.length : points.length;
+      final position = split ? days.indexOf(points[index].day) : index;
+      return count == 1
+          ? plot.center.dx
+          : plot.left + plot.width * position / (count - 1);
     }
-    if (points.length > 1) {
-      canvas.drawPath(path, linePaint);
+
+    Offset at(int index) {
+      final t = (points[index].value - minValue) / (maxValue - minValue);
+      return Offset(xOf(index), plot.bottom - plot.height * t);
+    }
+
+    final groups = <int?, List<int>>{};
+    for (var index = 0; index < points.length; index++) {
+      groups
+          .putIfAbsent(split ? points[index].equipmentId : 0, () => [])
+          .add(index);
+    }
+    for (final entry in groups.entries) {
+      final color = split ? colorOf!(entry.key) : line;
+      final linePaint = Paint()
+        ..color = color
+        ..strokeWidth = 2
+        ..style = PaintingStyle.stroke
+        ..strokeJoin = StrokeJoin.round;
+      final path = ui.Path();
+      for (final (order, index) in entry.value.indexed) {
+        final point = at(index);
+        if (order == 0) {
+          path.moveTo(point.dx, point.dy);
+        } else {
+          path.lineTo(point.dx, point.dy);
+        }
+      }
+      if (entry.value.length > 1) {
+        canvas.drawPath(path, linePaint);
+      }
+      final dotPaint = Paint()..color = color;
+      final ringPaint = Paint()..color = surface;
+      for (final index in entry.value) {
+        final point = at(index);
+        if (split) {
+          canvas.drawCircle(point, 6, ringPaint);
+        }
+        canvas.drawCircle(point, 4, dotPaint);
+      }
     }
 
     _text(
@@ -129,14 +215,6 @@ class _LineChartPainter extends CustomPainter {
     }
   }
 
-  Offset _at(Rect plot, int index, double minValue, double maxValue) {
-    final x = points.length == 1
-        ? plot.center.dx
-        : plot.left + plot.width * index / (points.length - 1);
-    final t = (points[index].value - minValue) / (maxValue - minValue);
-    return Offset(x, plot.bottom - plot.height * t);
-  }
-
   String _shown(double value) {
     if (unit == 'min') {
       return value.round().toString();
@@ -150,7 +228,7 @@ class _LineChartPainter extends CustomPainter {
     final painter = TextPainter(
       text: TextSpan(
         text: text,
-        style: TextStyle(color: color, fontSize: 11),
+        style: textStyle.copyWith(color: color, fontSize: 11),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
@@ -169,7 +247,7 @@ class _LineChartPainter extends CustomPainter {
     final painter = TextPainter(
       text: TextSpan(
         text: text,
-        style: TextStyle(color: color, fontSize: 11),
+        style: textStyle.copyWith(color: color, fontSize: 11),
       ),
       textDirection: TextDirection.ltr,
     )..layout(maxWidth: 48);

@@ -4056,13 +4056,11 @@ class GymRepository {
           ProgressSeries(
             label: 'Weight',
             unit: 'kg',
-            points: [
-              for (var index = 0; index < rows.length; index++)
-                ProgressPoint(
-                  day: days[index],
-                  value: _asDouble(rows[index].data['weight_kg']),
-                ),
-            ],
+            points: await _strengthPoints(
+              routineId,
+              exercise,
+              targetReps: targetReps,
+            ),
           ),
         ],
       ),
@@ -4099,6 +4097,59 @@ class GymRepository {
         ],
       ),
     };
+  }
+
+  /// Weight points of a strength stream, one per logged exercise and
+  /// equipment item. A log done with one item (or none) keeps its logged
+  /// weight; a log split over several items gives each its heaviest work set.
+  Future<List<ProgressPoint>> _strengthPoints(
+    int routineId,
+    Exercise exercise, {
+    int? targetReps,
+  }) async {
+    final rows = await _db
+        .customSelect(
+          '''
+          SELECT el.id AS log_id,
+                 s.logged_on AS logged_on,
+                 el.weight_kg AS weight_kg,
+                 sl.equipment_id AS equipment_id,
+                 MAX(CASE WHEN sl.is_warmup = 0 AND sl.is_drop = 0
+                   THEN sl.weight_kg END) AS top_kg
+          FROM exercise_logs el
+          INNER JOIN sessions s ON s.id = el.session_id
+          LEFT JOIN set_logs sl ON sl.exercise_log_id = el.id
+          WHERE s.routine_id = ?
+            AND el.exercise = ?
+            ${targetReps == null ? '' : 'AND (el.target_reps = ? OR el.target_reps IS NULL)'}
+          GROUP BY el.id, sl.equipment_id
+          HAVING COUNT(sl.id) = 0
+            OR SUM(sl.is_warmup = 0 AND sl.is_drop = 0) > 0
+          ORDER BY s.logged_on ASC, el.id ASC, sl.equipment_id ASC
+          ''',
+          variables: [
+            Variable.withInt(routineId),
+            Variable.withString(exercise.storageKey),
+            if (targetReps != null) Variable.withInt(targetReps),
+          ],
+        )
+        .get();
+    final perLog = <int, int>{};
+    for (final row in rows) {
+      final id = row.read<int>('log_id');
+      perLog[id] = (perLog[id] ?? 0) + 1;
+    }
+    return [
+      for (final row in rows)
+        ProgressPoint(
+          day: parseIsoDate(row.read<String>('logged_on')),
+          value:
+              perLog[row.read<int>('log_id')]! > 1 && row.data['top_kg'] != null
+              ? _asDouble(row.data['top_kg'])
+              : _asDouble(row.data['weight_kg']),
+          equipmentId: row.readNullable<int>('equipment_id'),
+        ),
+    ];
   }
 
   Future<List<({int sequenceIndex, int workoutId})>> trainingSlots(

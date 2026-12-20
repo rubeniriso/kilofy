@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:gym_app/app.dart';
 import 'package:gym_app/data/database.dart';
 import 'package:gym_app/data/equipment_queries.dart';
@@ -269,5 +270,102 @@ void main() {
     await tester.tap(find.byKey(const Key('equipment-delete-confirm')));
     await tester.pumpAndSettle();
     expect(find.text('No equipment yet.'), findsOneWidget);
+  });
+
+  test('progress splits the weight line by equipment item', () async {
+    final database = AppDatabase.memory();
+    addTearDown(database.close);
+    final repository = GymRepository(database);
+    final ids = await routine(repository);
+    final inside = await repository.createEquipment(
+      name: 'Inside cable',
+      base: Equipment.cable,
+      exercise: Exercise.seatedCableRow,
+    );
+    final outside = await repository.createEquipment(
+      name: 'Outside cable',
+      base: Equipment.cable,
+      exercise: Exercise.seatedCableRow,
+    );
+    await logRow(repository, ids, DateTime(2026, 11, 16), 40, null);
+    await logRow(repository, ids, DateTime(2026, 11, 23), 60, inside);
+    await logRow(repository, ids, DateTime(2026, 11, 30), 30, outside);
+    // One day split over both items: each gets its heaviest work set.
+    final day = DateTime(2026, 12, 7);
+    await repository.saveStrengthSet(
+      routineId: ids.routine,
+      loggedOn: day,
+      workoutId: ids.workout,
+      exercise: Exercise.seatedCableRow,
+      targetReps: 10,
+      setIndex: 0,
+      weightKg: 62.5,
+      reps: 10,
+      equipmentId: inside,
+    );
+    await repository.saveStrengthSet(
+      routineId: ids.routine,
+      loggedOn: day,
+      workoutId: ids.workout,
+      exercise: Exercise.seatedCableRow,
+      targetReps: 10,
+      setIndex: 1,
+      weightKg: 32.5,
+      reps: 10,
+      equipmentId: outside,
+    );
+
+    final progress = await repository.exerciseProgress(
+      ids.routine,
+      Exercise.seatedCableRow,
+      targetReps: 10,
+    );
+    final points = progress.series.single.points;
+    expect(
+      [for (final point in points) point.equipmentId],
+      [null, inside, outside, inside, outside],
+    );
+    expect([for (final point in points) point.value], [40, 60, 30, 62.5, 32.5]);
+  });
+
+  testWidgets('progress chart shows a legend per equipment item', (
+    tester,
+  ) async {
+    usePhone(tester);
+    final database = AppDatabase.memory();
+    addTearDown(database.close);
+    final repository = GymRepository(database);
+    late ({int routine, int workout, int exercise}) ids;
+    late int inside;
+    late int outside;
+    await tester.runAsync(() async {
+      ids = await routine(repository);
+      inside = await repository.createEquipment(
+        name: 'Inside cable',
+        base: Equipment.cable,
+        exercise: Exercise.seatedCableRow,
+      );
+      outside = await repository.createEquipment(
+        name: 'Outside cable',
+        base: Equipment.cable,
+        exercise: Exercise.seatedCableRow,
+      );
+      await logRow(repository, ids, DateTime(2026, 11, 23), 60, inside);
+      await logRow(repository, ids, DateTime(2026, 11, 30), 30, outside);
+    });
+
+    await tester.pumpWidget(GymApp(database: database, clock: () => monday));
+    await tester.pumpAndSettle();
+    GoRouter.of(tester.element(find.byType(Scaffold).first)).push(
+      '/routines/${ids.routine}/progress/'
+      '${Exercise.seatedCableRow.storageKey}?reps=10',
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('progress-legend')), findsOneWidget);
+    expect(find.byKey(Key('progress-legend-$inside')), findsOneWidget);
+    expect(find.byKey(Key('progress-legend-$outside')), findsOneWidget);
+    expect(find.byKey(const Key('progress-legend-none')), findsNothing);
+    expect(find.textContaining('Outside cable'), findsWidgets);
   });
 }
