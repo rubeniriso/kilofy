@@ -1356,6 +1356,7 @@ const _es = <String, String>{
   "Today's workout and the next ones move one day later, up to the first rest day.": 'El entreno de hoy y los siguientes se mueven un día, hasta el primer descanso.',
   'No specific equipment': 'Sin equipo concreto',
   'New equipment': 'Nuevo equipo',
+  'No equipment': 'Sin equipo',
   'Manage equipment': 'Gestionar equipos',
   'Edit equipment': 'Editar equipo',
   'Inside cable': 'Polea de dentro',

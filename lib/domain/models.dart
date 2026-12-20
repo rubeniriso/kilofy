@@ -569,10 +569,17 @@ class NextAdjustmentItem {
 }
 
 class ProgressPoint {
-  const ProgressPoint({required this.day, required this.value});
+  const ProgressPoint({
+    required this.day,
+    required this.value,
+    this.equipmentId,
+  });
 
   final DateTime day;
   final double value;
+
+  /// The user's equipment item the point was lifted with. Null for none.
+  final int? equipmentId;
 }
 
 class ProgressSeries {
