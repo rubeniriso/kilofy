@@ -12,6 +12,7 @@ import 'package:gym_app/providers.dart';
 import 'package:gym_app/screens/session_summary_screen.dart';
 import 'package:gym_app/theme.dart';
 import 'package:gym_app/widgets/home_summary.dart';
+import 'package:gym_app/widgets/home_today.dart';
 
 /// Home once today's workout is logged: its figures in a card and, for each
 /// exercise, every set against what it aimed at.
@@ -44,48 +45,54 @@ class LoggedSessionView extends ConsumerWidget {
       key: const Key('logged-session'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Card(
-          margin: EdgeInsets.zero,
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (duration != null) ...[
-                  Text(
-                    s.minutes(duration),
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+        HeroPanel(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+              child: Column(
+                children: [
+                  if (duration != null)
+                    Text(
+                      s.minutes(duration),
+                      key: const Key('logged-duration'),
+                      style: theme.textTheme.titleMedium,
                     ),
+                  ScoreTiles(
+                    score: scored.score,
+                    volumeChange: summary?.volumeChange,
+                    filled: false,
                   ),
-                  const SizedBox(height: 8),
                 ],
-                ScoreTiles(
-                  score: scored.score,
-                  volumeChange: summary?.volumeChange,
-                ),
-              ],
+              ),
             ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Text(
+          s.targetVsActual(),
+          style: theme.textTheme.titleSmall?.copyWith(
+            color: theme.colorScheme.onPrimaryContainer,
           ),
         ),
-        const SizedBox(height: 16),
-        Text(s.targetVsActual(), style: theme.textTheme.titleMedium),
-        const SizedBox(height: 8),
-        for (final exercise in scored.score.exercises) ...[
-          _ExerciseResult(
-            routineId: routineId,
-            workoutId: scored.workoutId,
-            day: scored.day,
-            result: exercise,
-            mode: mode,
-          ),
-          const SizedBox(height: 8),
-        ],
+        const SizedBox(height: 6),
+        HeroPanel(
+          children: [
+            for (final exercise in scored.score.exercises)
+              _ExerciseResult(
+                routineId: routineId,
+                workoutId: scored.workoutId,
+                day: scored.day,
+                result: exercise,
+                mode: mode,
+              ),
+          ],
+        ),
+        if (mode == ProgressionMode.none) const SizedBox(height: 8),
         if (mode == ProgressionMode.none)
           Text(
             s.applyNote(),
             style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+              color: theme.colorScheme.onPrimaryContainer,
             ),
           ),
       ],
@@ -142,15 +149,15 @@ class _ExerciseResult extends ConsumerWidget {
         ? null
         : s.autoProgression();
     final storageKey = result.exercise.storageKey;
-    return Card(
+    return KeyedSubtree(
       key: Key('result-$storageKey'),
-      margin: EdgeInsets.zero,
       child: Theme(
         data: theme.copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
           key: PageStorageKey('result-tile-$storageKey'),
-          tilePadding: const EdgeInsets.symmetric(horizontal: 14),
-          childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+          dense: true,
+          tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+          childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
           leading: CircleAvatar(
             radius: 14,
             backgroundColor: all

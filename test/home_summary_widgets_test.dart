@@ -7,8 +7,10 @@ import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/screens/session_summary_screen.dart';
+import 'package:gym_app/widgets/home_today.dart';
 
 void main() {
+  _glance();
   final monday = DateTime(2026, 11, 2);
   final wednesday = DateTime(2026, 11, 4);
 
@@ -22,7 +24,10 @@ void main() {
 
     expect(find.text('Workout B'), findsOneWidget);
     expect(find.text('1 going up'), findsOneWidget);
-    expect(find.textContaining('≈ '), findsOneWidget);
+    expect(find.textContaining('≈ '), findsWidgets);
+    // What was done last time opens with the exercise.
+    await tester.tap(find.text('Squat'));
+    await tester.pumpAndSettle();
     expect(
       find.text('Last time · 5×20 · 5×20 · 5×20 · 5×20 · 5×20'),
       findsOneWidget,
@@ -156,6 +161,8 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
     expect(find.text('Rest 1:20'), findsOneWidget);
 
+    await tester.ensureVisible(find.byKey(const Key('live-resume')));
+    await tester.pump();
     await tester.tap(find.byKey(const Key('live-resume')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
@@ -170,7 +177,7 @@ void main() {
     await _logMonday(database);
     await _pump(tester, database, DateTime(2026, 11, 3));
 
-    expect(find.text('Rest'), findsWidgets);
+    expect(find.text('Rest day'), findsOneWidget);
     final week = find.byKey(const Key('week-summary'));
     await _scrollTo(tester, week);
     expect(
@@ -189,6 +196,77 @@ void main() {
     );
     await _scrollTo(tester, find.byKey(const Key('last-session-detail')));
     expect(find.byKey(const Key('last-session')), findsOneWidget);
+  });
+}
+
+void _glance() {
+  test('day cells keep the part of a workout name that tells it apart', () {
+    expect(shortWorkoutLabel('Pierna A'), 'Pierna');
+    expect(shortWorkoutLabel('Workout A'), 'A');
+    expect(shortWorkoutLabel('Día de peso muerto'), 'peso');
+    expect(shortWorkoutLabel('Press day'), 'Press');
+    expect(shortWorkoutLabel('Day 1'), 'Day 1');
+    expect(shortWorkoutLabel('Workout'), 'Workout');
+  });
+
+  testWidgets('the week counts what is done and names each day', (
+    tester,
+  ) async {
+    _usePhone(tester);
+    final database = await _seed();
+    await _logMonday(database);
+    await _pump(tester, database, DateTime(2026, 11, 4));
+    expect(find.text('1 of 3 workouts this week'), findsOneWidget);
+    Finder cell(int index, Finder inside) => find.descendant(
+      of: find.byKey(Key('week-day-$index')),
+      matching: inside,
+    );
+    expect(cell(0, find.byIcon(Icons.check)), findsOneWidget);
+    expect(cell(1, find.text('–')), findsOneWidget);
+    expect(cell(2, find.text('B')), findsOneWidget);
+  });
+
+  testWidgets('a missed workout is done today with one tap', (tester) async {
+    _usePhone(tester);
+    final database = await _seed();
+    await _logMonday(database);
+    // Wednesday held Workout B and passed.
+    await _pump(tester, database, DateTime(2026, 11, 5));
+    expect(find.text('Rest day'), findsOneWidget);
+    expect(find.text('Workout B not logged · Yesterday'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('missed-today')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('missed-workouts')), findsNothing);
+    expect(find.text('Workout B'), findsOneWidget);
+    expect(find.byKey(const Key('home-train')), findsOneWidget);
+  });
+
+  testWidgets('a long workout folds so Train stays close', (tester) async {
+    _usePhone(tester);
+    final database = AppDatabase.memory();
+    addTearDown(database.close);
+    final repository = GymRepository(database);
+    final id = await repository.createRoutine('Long');
+    await repository.setCurrentRoutine(id);
+    final workout = await repository.createWorkout(
+      routineId: id,
+      name: 'Everything',
+      linkWeekday: DateTime.monday,
+    );
+    for (final exercise in Exercise.catalog.take(8)) {
+      await repository.addExercise(
+        workoutId: workout,
+        exercise: exercise,
+        targetWeightKg: 20,
+      );
+    }
+    await _pump(tester, database, DateTime(2026, 11, 2));
+    expect(find.byType(HomeExerciseRow), findsNWidgets(5));
+    await _scrollTo(tester, find.byKey(const Key('home-more-exercises')));
+    expect(find.text('Show 3 more'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('home-more-exercises')));
+    await tester.pumpAndSettle();
+    expect(find.byType(HomeExerciseRow), findsNWidgets(8));
   });
 }
 

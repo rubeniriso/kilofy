@@ -10,7 +10,7 @@ void main() {
     await tester.pumpWidget(const GymApp());
     await tester.pumpAndSettle();
 
-    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Kilofy'), findsOneWidget);
     expect(find.text('No current routine.'), findsOneWidget);
     expect(
       Theme.of(tester.element(find.text('No current routine.'))).useMaterial3,
@@ -36,7 +36,7 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 
-    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Kilofy'), findsOneWidget);
     expect(find.text('No current routine.'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Open menu'));
@@ -48,7 +48,7 @@ void main() {
     await tester.tap(find.widgetWithText(ListTile, 'Home'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Kilofy'), findsOneWidget);
     expect(find.text('No current routine.'), findsOneWidget);
     expect(find.byType(Drawer), findsNothing);
   });

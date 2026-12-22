@@ -118,11 +118,13 @@ class SummaryTile extends StatelessWidget {
             ),
           ),
           if (note != null)
-            Text(
-              note!,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: muted?.copyWith(color: noteColor),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                note!,
+                maxLines: 1,
+                style: muted?.copyWith(color: noteColor),
+              ),
             ),
         ],
       ),

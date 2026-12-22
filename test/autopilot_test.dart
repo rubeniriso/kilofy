@@ -23,7 +23,7 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Kilofy'), findsOneWidget);
     expect(find.byKey(const Key('autopilot-header')), findsOneWidget);
     expect(find.byKey(const Key('autopilot-header-rest')), findsOneWidget);
     expect(find.text('1:30'), findsOneWidget);
@@ -63,7 +63,7 @@ void main() {
     await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Kilofy'), findsOneWidget);
     expect(find.byKey(const Key('autopilot-header')), findsNothing);
   });
 

@@ -31,7 +31,9 @@ class AppShell extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_title(s, location)),
+        title: onHome ? const _Brand() : Text(_title(s, location)),
+        centerTitle: onHome ? false : null,
+        titleSpacing: onHome ? 0 : null,
         leading: showMenu
             ? Builder(
                 builder: (context) {
@@ -74,16 +76,9 @@ class AppShell extends StatelessWidget {
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
                       child: Row(
                         children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(10),
-                            child: Image.asset(
-                              'assets/branding/logo.png',
-                              key: const Key('drawer-logo'),
-                              width: 40,
-                              height: 40,
-                              cacheWidth: 160,
-                              filterQuality: FilterQuality.medium,
-                            ),
+                          const BrandLogo(
+                            key: Key('drawer-logo'),
+                            size: 40,
                           ),
                           const SizedBox(width: 12),
                           Text('Kilofy', style: theme.textTheme.headlineSmall),
@@ -292,10 +287,44 @@ class AppShell extends StatelessWidget {
   }
 }
 
-String _title(AppStrings s, String location) {
-  if (location == '/') {
-    return s.text('Home');
+/// Logo and name, as the title of Home.
+class _Brand extends StatelessWidget {
+  const _Brand();
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const BrandLogo(size: 30),
+        const SizedBox(width: 10),
+        Text('Kilofy', semanticsLabel: 'Kilofy, ${context.s.text('Home')}'),
+      ],
+    );
   }
+}
+
+class BrandLogo extends StatelessWidget {
+  const BrandLogo({super.key, required this.size});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(size / 4),
+      child: Image.asset(
+        'assets/branding/logo.png',
+        width: size,
+        height: size,
+        cacheWidth: 160,
+        filterQuality: FilterQuality.medium,
+      ),
+    );
+  }
+}
+
+String _title(AppStrings s, String location) {
   if (location == '/log' || location.endsWith('/log')) {
     return s.text('Log session');
   }
