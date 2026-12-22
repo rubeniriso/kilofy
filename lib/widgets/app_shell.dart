@@ -276,11 +276,17 @@ class AppShell extends StatelessWidget {
           ),
         ),
       ),
-      body: Column(
-        children: [
-          AutopilotHeader(location: location),
-          Expanded(child: child),
-        ],
+      // Every screen ends above the phone's navigation bar (Android buttons
+      // or gestures), so no list or button stays under it. Screens don't
+      // need their own bottom SafeArea.
+      body: SafeArea(
+        top: false,
+        child: Column(
+          children: [
+            AutopilotHeader(location: location),
+            Expanded(child: child),
+          ],
+        ),
       ),
     );
   }

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/l10n/app_strings.dart';
+import 'package:gym_app/widgets/bottom_sheet.dart';
 
 /// A small bar with one segment per rep of [range]. Segments up to [reps]
 /// are filled, so a glance shows where the set landed in the range.
@@ -329,8 +330,9 @@ Future<int?> pickRangeReps(
   required int reps,
   required String Function(int reps) saveLabel,
 }) {
-  return showModalBottomSheet<int>(
+  return showAppBottomSheet<int>(
     context: context,
+    isScrollControlled: true,
     showDragHandle: true,
     useSafeArea: true,
     builder: (context) {
