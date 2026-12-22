@@ -105,6 +105,70 @@ extension StartStrings on AppStrings {
     'Empiezas el ${this.weekday(weekday).toLowerCase()} con $workout.',
   );
 
+  // Guide of a routine made from scratch.
+  String finishRoutine() => _pick('Finish your routine', 'Termina tu rutina');
+  String guideTitle(int steps) =>
+      _pick('$steps steps and it\'s ready', '$steps pasos y la tienes lista');
+
+  /// Title, detail and button of each step.
+  List<(String, String, String)> guideSteps({required bool pattern}) => es
+      ? [
+          (
+            'Crea un entreno',
+            'Por ejemplo, Torso o Pierna.',
+            'Crear el primer entreno',
+          ),
+          (
+            'Añade ejercicios',
+            'Con sus series, repeticiones y peso.',
+            'Añadir ejercicios',
+          ),
+          if (pattern)
+            (
+              'Ordena los días',
+              'Di qué toca cada día del patrón.',
+              'Ordenar los días',
+            )
+          else
+            (
+              'Repártelos en la semana',
+              'Elige qué días haces cada entreno.',
+              'Elegir los días',
+            ),
+        ]
+      : [
+          (
+            'Create a workout',
+            'For example, Upper or Lower.',
+            'Create the first workout',
+          ),
+          (
+            'Add exercises',
+            'With their sets, reps and weight.',
+            'Add exercises',
+          ),
+          if (pattern)
+            (
+              'Order the days',
+              'Set what each day of the pattern holds.',
+              'Order the days',
+            )
+          else
+            (
+              'Spread them over the week',
+              'Choose the days of each workout.',
+              'Choose the days',
+            ),
+        ];
+  String whichDays(String workout) =>
+      _pick('Which days do you do $workout?', '¿Qué días haces $workout?');
+  String nextChooseDays() =>
+      _pick('Next: choose its days', 'Seguir: elegir sus días');
+  String goWellTogether() =>
+      _pick('These go well with it', 'Suelen ir bien con estos');
+  String goodFirstExercises() =>
+      _pick('Good ones to start with', 'Buenos para empezar');
+
   // Tips on Home.
   String tipOf(int tip, int total) => _pick('$tip of $total', '$tip de $total');
   String tipSkip() => _pick('Skip', 'Saltar');

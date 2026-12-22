@@ -324,6 +324,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Workouts'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Day 1'),
+      100,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.ensureVisible(find.text('Day 1'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Day 1'));
     await tester.pumpAndSettle();
 

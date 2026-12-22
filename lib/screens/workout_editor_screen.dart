@@ -3,14 +3,17 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:gym_app/data/equipment_queries.dart';
 import 'package:gym_app/data/gym_repository.dart';
 import 'package:gym_app/domain/exercise.dart';
+import 'package:gym_app/domain/exercise_suggestions.dart';
 import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/domain/sprint.dart';
 import 'package:gym_app/domain/supersets.dart';
 import 'package:gym_app/l10n/app_strings.dart';
+import 'package:gym_app/l10n/start_strings.dart';
 import 'package:gym_app/providers.dart';
 import 'package:gym_app/theme.dart';
 import 'package:gym_app/widgets/database_view.dart';
@@ -22,6 +25,7 @@ import 'package:gym_app/widgets/exercise_target_sheet.dart';
 import 'package:gym_app/widgets/gym_icons.dart';
 import 'package:gym_app/widgets/increment_picker.dart';
 import 'package:gym_app/widgets/planned_set_editor.dart';
+import 'package:gym_app/widgets/routine_guide.dart';
 
 class WorkoutEditorScreen extends ConsumerStatefulWidget {
   const WorkoutEditorScreen({super.key, required this.workoutId});
@@ -98,6 +102,17 @@ class _WorkoutEditorScreenState extends ConsumerState<WorkoutEditorScreen> {
           for (final exercise in Exercise.catalog)
             if (!used.contains(exercise)) exercise,
         ];
+        final suggested = workout.exercises.length < 6
+            ? suggestExercises(used)
+            : const <Exercise>[];
+        // A weekly workout that no day holds yet would never come up.
+        final needsDays =
+            routine != null &&
+            workout.exercises.isNotEmpty &&
+            !routine.isDynamic &&
+            !routine.isPattern &&
+            !routine.isTemplate &&
+            !routine.days.any((day) => day.workoutId == workout.id);
         return PopScope(
           onPopInvokedWithResult: (didPop, result) {
             if (didPop) {
@@ -252,11 +267,65 @@ class _WorkoutEditorScreenState extends ConsumerState<WorkoutEditorScreen> {
                   ),
                 ],
               ),
+              if (suggested.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                Text(
+                  workout.exercises.isEmpty
+                      ? context.s.goodFirstExercises()
+                      : context.s.goWellTogether(),
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final exercise in suggested)
+                      ActionChip(
+                        key: Key('suggest-${exercise.storageKey}'),
+                        avatar: const Icon(Icons.add, size: 18),
+                        label: Text(context.s.exerciseName(exercise)),
+                        onPressed: () => _commit(exercise),
+                      ),
+                  ],
+                ),
+              ],
+              if (needsDays) ...[
+                const SizedBox(height: 20),
+                FilledButton(
+                  key: const Key('workout-choose-days'),
+                  onPressed: () => _chooseDays(context, routine, workout),
+                  child: Text(context.s.nextChooseDays()),
+                ),
+              ],
             ],
           ),
         );
       },
     );
+  }
+
+  /// Puts the workout on the week, then goes back to the routine.
+  Future<void> _chooseDays(
+    BuildContext context,
+    RoutineDetails routine,
+    WorkoutDetails workout,
+  ) async {
+    _saveName();
+    final saved = await pickWorkoutDays(
+      context,
+      ref,
+      routine,
+      WorkoutSummary(
+        id: workout.id,
+        name: _savedName ?? workout.name,
+        position: 0,
+      ),
+    );
+    if (saved && context.mounted && context.canPop()) {
+      context.pop();
+    }
   }
 
   /// Exercises in order, each in its capsule. Members of a superset or

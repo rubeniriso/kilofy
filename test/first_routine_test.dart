@@ -5,6 +5,7 @@ import 'package:gym_app/app.dart';
 import 'package:gym_app/data/database.dart';
 import 'package:gym_app/data/gym_repository.dart';
 import 'package:gym_app/domain/exercise.dart';
+import 'package:gym_app/domain/exercise_suggestions.dart';
 import 'package:gym_app/home_tips_controller.dart';
 import 'package:gym_app/locale_controller.dart';
 
@@ -186,6 +187,95 @@ void main() {
     await _next(tester);
     expect(find.text('Paso 3 de 3'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a routine from scratch is guided until it has a workout day', (
+    tester,
+  ) async {
+    final database = await _open(tester);
+    await _pump(tester, database, HomeTipsController());
+    final repository = GymRepository(database);
+    final id = await repository.createRoutine('Mine');
+    await repository.setCurrentRoutine(id);
+    GoRouter.of(tester.element(find.byType(Scaffold).first))
+        .push('/routines/$id?tab=3');
+    await tester.pumpAndSettle();
+    final next = find.byKey(const Key('routine-guide-next'));
+
+    expect(find.text('Create the first workout'), findsOneWidget);
+    await tester.tap(next);
+    await tester.pumpAndSettle();
+    // An empty workout suggests the main lifts and can't go on the week yet.
+    expect(find.byKey(const Key('workout-choose-days')), findsNothing);
+    await tester.ensureVisible(find.byKey(const Key('suggest-squat')));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(FilledButton, 'Add exercises'), findsOneWidget);
+
+    final workout = (await repository.routineDetails(id)).workouts.single.id;
+    await tester.tap(next);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('suggest-squat')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('suggest-squat')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Weight (kg)'), '60');
+    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('suggest-squat')), findsNothing);
+
+    final days = find.byKey(const Key('workout-choose-days'));
+    await tester.ensureVisible(days);
+    await tester.pumpAndSettle();
+    await tester.tap(days);
+    await tester.pumpAndSettle();
+    _expectAboveBar(tester, find.byKey(const Key('guide-days-save')));
+    await tester.tap(find.byKey(const Key('guide-day-2')));
+    await tester.tap(find.byKey(const Key('guide-day-5')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('guide-days-save')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('routine-guide')), findsNothing);
+    final week = (await repository.routineDetails(id)).days;
+    expect(
+      [
+        for (final day in week)
+          if (day.workoutId == workout) day.weekday,
+      ],
+      [DateTime.tuesday, DateTime.friday],
+    );
+  });
+
+  testWidgets('Home keeps guiding an unfinished routine', (tester) async {
+    final database = await _open(tester);
+    final repository = GymRepository(database);
+    final id = await repository.createRoutine('Mine');
+    await repository.setCurrentRoutine(id);
+    await _pump(tester, database, HomeTipsController()..arm());
+    expect(find.text('Finish your routine'), findsOneWidget);
+    expect(find.byKey(const Key('routine-guide-next')), findsOneWidget);
+    expect(find.byKey(const Key('home-tip')), findsNothing);
+  });
+
+  test('suggestions come from what usually goes together', () {
+    expect(suggestExercises({}), Exercise.strongLifts.take(3));
+    final push = suggestExercises({Exercise.benchPress, Exercise.lateralRaise});
+    expect(push, contains(Exercise.overheadPress));
+    expect(push, isNot(contains(Exercise.benchPress)));
+    expect(
+      suggestExercises({
+        const Exercise(
+          storageKey: 'custom_x',
+          label: 'X',
+          muscleGroup: MuscleGroup.chest,
+          equipment: Equipment.dumbbell,
+          custom: true,
+        ),
+      }),
+      isEmpty,
+    );
   });
 
   test('the tips show once, and only after an empty Home', () {
