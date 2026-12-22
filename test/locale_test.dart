@@ -60,7 +60,7 @@ void main() {
     await tester.pumpWidget(const GymApp());
     await tester.pumpAndSettle();
 
-    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Kilofy'), findsOneWidget);
     expect(find.text('No current routine.'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Open menu'));
@@ -69,7 +69,6 @@ void main() {
     await tester.tap(find.byKey(const Key('language-spanish')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Inicio'), findsWidgets);
     expect(find.text('No hay una rutina actual.'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Idioma'),
@@ -88,7 +87,6 @@ void main() {
     await tester.tap(find.byKey(const Key('language-english')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Home'), findsWidgets);
     expect(find.text('No current routine.'), findsOneWidget);
   });
 }

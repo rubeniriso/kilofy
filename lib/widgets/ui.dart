@@ -1,9 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gym_app/domain/dates.dart';
 import 'package:gym_app/domain/exercise.dart';
-import 'package:gym_app/l10n/app_strings.dart';
-import 'package:gym_app/providers.dart';
 import 'package:gym_app/theme.dart';
 
 /// Small uppercase label above a page title or a section.
@@ -86,6 +82,14 @@ class HeroCard extends StatelessWidget {
     );
   }
 }
+
+/// Text buttons on a [HeroCard]: its own text colour and little side padding,
+/// so two or three fit in a row.
+ButtonStyle heroLinkStyle(BuildContext context) => TextButton.styleFrom(
+  foregroundColor: Theme.of(context).colorScheme.onPrimaryContainer,
+  minimumSize: const Size(0, 48),
+  padding: const EdgeInsets.symmetric(horizontal: 6),
+);
 
 enum PillTone { neutral, onHero, positive, primary }
 
@@ -213,138 +217,6 @@ class ExerciseCard extends StatelessWidget {
                 ),
               ),
               if (trailing != null) ...[const SizedBox(width: 8), trailing!],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Monday to Sunday of this week. Logged days carry a dot. The selected day
-/// is filled and today keeps a border when another day is selected.
-class WeekStrip extends ConsumerWidget {
-  const WeekStrip({
-    super.key,
-    required this.routineId,
-    this.selected,
-    this.onSelect,
-  });
-
-  final int routineId;
-
-  /// Day shown below the strip. Null means today.
-  final DateTime? selected;
-
-  /// Called with the tapped day. Null makes the strip read only.
-  final ValueChanged<DateTime>? onSelect;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final days = ref.watch(activityCalendarProvider(routineId)).value;
-    if (days == null || days.length < 7) {
-      return const SizedBox(height: 52);
-    }
-    final week = days.sublist(days.length - 7);
-    final scheme = Theme.of(context).colorScheme;
-    final labels = context.s.weekdayInitials;
-    final pick = selected == null ? null : dateOnly(selected!);
-    return Row(
-      children: [
-        for (var index = 0; index < 7; index++) ...[
-          if (index > 0) const SizedBox(width: 6),
-          Expanded(
-            child: _WeekCell(
-              key: Key('week-day-$index'),
-              label: labels[index],
-              logged: week[index].logged,
-              today: week[index].isToday,
-              selected: pick == null
-                  ? week[index].isToday
-                  : dateOnly(week[index].date) == pick,
-              scheme: scheme,
-              onTap: onSelect == null
-                  ? null
-                  : () => onSelect!(dateOnly(week[index].date)),
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-class _WeekCell extends StatelessWidget {
-  const _WeekCell({
-    super.key,
-    required this.label,
-    required this.logged,
-    required this.today,
-    required this.selected,
-    required this.scheme,
-    this.onTap,
-  });
-
-  final String label;
-  final bool logged;
-  final bool today;
-  final bool selected;
-  final ColorScheme scheme;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final foreground = selected
-        ? scheme.onPrimary
-        : today
-        ? scheme.primary
-        : scheme.onSurfaceVariant;
-    final radius = BorderRadius.circular(AppRadius.tile);
-    return Material(
-      color: selected ? scheme.primary : scheme.surfaceContainerHigh,
-      shape: RoundedRectangleBorder(
-        borderRadius: radius,
-        side: today
-            ? BorderSide(
-                color: selected ? scheme.onSurface : scheme.primary,
-                width: 2,
-              )
-            : BorderSide.none,
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: SizedBox(
-          height: 52,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                label,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: foreground,
-                  fontWeight: today || selected
-                      ? FontWeight.w700
-                      : FontWeight.w500,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: logged
-                      ? (selected ? scheme.onPrimary : scheme.primary)
-                      : null,
-                  border: logged
-                      ? null
-                      : Border.all(
-                          color: selected ? scheme.onPrimary : scheme.outline,
-                          width: 1.5,
-                        ),
-                ),
-              ),
             ],
           ),
         ),

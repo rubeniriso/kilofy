@@ -8,6 +8,7 @@ import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/providers.dart';
 import 'package:gym_app/widgets/bottom_sheet.dart';
 import 'package:gym_app/widgets/database_view.dart';
+import 'package:gym_app/widgets/ui.dart';
 
 /// Picks how many days to push the plan.
 class DayStepper extends StatelessWidget {
@@ -81,7 +82,7 @@ class CantTrainTodayButton extends StatelessWidget {
     return Wrap(
       spacing: 4,
       children: [
-        _CantTrainButton(routineId: routineId, day: day, weekly: weekly),
+        CantTrainButton(routineId: routineId, day: day, weekly: weekly),
         if (next != null)
           SkipToNextWorkoutButton(
             key: const Key('pull-next-instead'),
@@ -96,12 +97,17 @@ class CantTrainTodayButton extends StatelessWidget {
 }
 
 /// Opens the choice to postpone or skip today's workout.
-class _CantTrainButton extends StatelessWidget {
-  const _CantTrainButton({
+class CantTrainButton extends StatelessWidget {
+  const CantTrainButton({
+    super.key,
     required this.routineId,
     required this.day,
     required this.weekly,
+    this.compact = false,
   });
+
+  /// Text alone, to share a row in the Home hero.
+  final bool compact;
 
   final int routineId;
   final DateTime day;
@@ -110,22 +116,31 @@ class _CantTrainButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final messenger = ScaffoldMessenger.of(context);
+    void open() => showAppBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (context) => weekly
+          ? _MoveDaySheet(routineId: routineId, day: day, messenger: messenger)
+          : _CantTrainSheet(routineId: routineId, day: day),
+    );
+    final label = Text(
+      context.s.text("Can't train today"),
+      textAlign: TextAlign.center,
+    );
+    if (compact) {
+      return TextButton(
+        key: const Key('cant-train-today'),
+        style: heroLinkStyle(context),
+        onPressed: open,
+        child: label,
+      );
+    }
     return TextButton.icon(
       key: const Key('cant-train-today'),
-      onPressed: () => showAppBottomSheet<void>(
-        context: context,
-        showDragHandle: true,
-        isScrollControlled: true,
-        builder: (context) => weekly
-            ? _MoveDaySheet(
-                routineId: routineId,
-                day: day,
-                messenger: messenger,
-              )
-            : _CantTrainSheet(routineId: routineId, day: day),
-      ),
+      onPressed: open,
       icon: const Icon(Icons.event_repeat_outlined),
-      label: Text(context.s.text("Can't train today")),
+      label: label,
     );
   }
 }
@@ -502,11 +517,15 @@ class PullNextWorkoutButton extends ConsumerWidget {
     required this.day,
     required this.next,
     this.weekly = false,
+    this.showNext = true,
   });
 
   final int routineId;
   final DateTime day;
   final MissedWorkout next;
+
+  /// Say which workout is next. Off where the screen already does.
+  final bool showNext;
 
   /// Weekly routine: bring one workout to today; its day becomes rest.
   final bool weekly;
@@ -560,13 +579,14 @@ class PullNextWorkoutButton extends ConsumerWidget {
               ),
           ],
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Text(
-            s.nextWorkoutLine(next),
-            style: Theme.of(context).textTheme.bodySmall,
+        if (showNext)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Text(
+              s.nextWorkoutLine(next),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
           ),
-        ),
       ],
     );
   }

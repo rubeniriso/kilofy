@@ -46,6 +46,7 @@ En la nube no hay Flutter (clonar stable en `~/sdks/flutter`) ni Android SDK: la
 - Preferencias nuevas del usuario van en `preferences.json` (`lib/app_preferences.dart`), no en la base.
 - Una tabla nueva entra sola en las copias. Un cambio de valor entre esquemas va en `_upgrade` de `lib/backup/backup.dart`.
 - Varias ramas en paralelo chocan en `schemaVersion`: al rebasar, renumerar.
+- `AppShell` ya deja libre la barra de navegación de Android: las pantallas no necesitan `SafeArea` abajo. `test/safe_area_test.dart` las recorre; una ruta nueva se añade ahí.
 - Hojas inferiores siempre con `showAppBottomSheet` (`lib/widgets/bottom_sheet.dart`), nunca `showModalBottomSheet` directo.
 - Widgets e integración con Health Connect: `lib/integrations/` y `android/app/src/main/kotlin/.../KiloWidgets.kt`. La app escribe los valores de hoy y de mañana para que el widget cambie solo a medianoche. `body_weights.source`: `manual` gana a `health`. `MainActivity` es `FlutterFragmentActivity` (lo pide `package:health`); minSdk 26.
 - Drawables que solo se nombran desde Dart deben ir en `res/raw/keep.xml`.

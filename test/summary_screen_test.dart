@@ -122,7 +122,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('summary-done')));
     await tester.pumpAndSettle();
-    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Kilofy'), findsOneWidget);
   });
 
   testWidgets('progress shows records and weekly volume', (tester) async {

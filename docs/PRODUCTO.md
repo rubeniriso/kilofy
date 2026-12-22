@@ -23,14 +23,16 @@ Inicio, Ejercicios y Rutinas, más:
 
 ## Inicio
 
-La rutina **actual** y el día de hoy: descanso, el entrenamiento que toca con sus pesos, o que el plan no tiene sesión. Desde aquí se empieza **Entrenar** o se registra a mano.
+Qué toca hoy en la rutina **actual**, a primera vista (épica #236):
 
-**Resumen de hoy** (épica #220, inspirado en la vista cliente de Pulso):
-
-- Antes de entrenar: cada ejercicio muestra **Anterior** (sus series de trabajo de la última vez), la tarjeta de hoy cuenta cuántos suben de peso y la duración estimada (45 s por serie más descansos), y debajo va **Última sesión** con reps hechas/objetivo, volumen y series en objetivo, con enlace a su resumen.
-- Con un entreno en marcha en Entrenar: tarjeta **En curso** con qué toca ahora, «N de M series», el descanso que queda y **Reanudar**; **Hasta ahora** con las cifras de lo hecho; cada ejercicio marcado como hecho, actual o pendiente.
-- Ya registrado: las 3 cifras (volumen frente a la vez anterior) y **Objetivo vs. real**, una fila por serie con su diferencia. En rutinas de progresión manual, si todas las series cumplen, **Aplicar** sube el peso solo en la próxima sesión de ese entreno (se deshace tocando otra vez).
-- Día de descanso: **Esta semana** (barra de volumen por día, entrenos previstos en contorno, sesiones hechas/previstas, volumen frente a la semana pasada y % de reps hechas) y **Última sesión**.
+- El título es lo que hay hoy: «Hoy toca Pierna A», «Pierna A en curso», «Pierna A, hecho» u «Hoy descansas».
+- La semana enseña qué entreno tiene cada día, los hechos con un tic y «N de M entrenos esta semana». Tocar un día lo abre debajo.
+- Una sola tarjeta con lo de hoy:
+  - Antes de entrenar: duración estimada (45 s por serie más descansos), cuántos suben de peso, los ejercicios en una línea (con más de 6 se pliegan) y **Entrenar**, **Registrar a mano** y **Hoy no puedo entrenar**. Tocar un ejercicio enseña su detalle y **Anterior** (sus series de la última vez).
+  - Con un entreno en marcha: qué toca ahora, «N de M series», el descanso que queda, cómo va cada ejercicio y **Reanudar**.
+  - Ya registrado: las cifras (volumen frente a la vez anterior) y **Objetivo vs. real**, una fila por serie con su diferencia. En rutinas de progresión manual, si todas las series cumplen, **Aplicar** sube el peso solo en la próxima sesión de ese entreno (se deshace tocando otra vez).
+  - Día de descanso: el próximo entreno con sus ejercicios, y hacerlo hoy.
+- Debajo, el próximo entreno, accesos a Plan, Progreso y Ejercicios, y **Última sesión** con reps hechas/objetivo, volumen y series en objetivo. En descanso, también **Esta semana** (volumen por día y % de reps hechas).
 
 Una serie está en objetivo si llega al mínimo del rango y al peso previsto. Calentamientos, drops, series por tiempo y cardio no cuentan.
 
@@ -55,7 +57,7 @@ Los días pasados sin registrar también se mueven (arrastrando en el calendario
 
 En rutinas dynamic no hay días fijos: Plan muestra **Próximos entrenos** (reordenables arrastrando, saltar el siguiente, volver a la rotación) e Inicio ofrece «Saltar X» y «Hoy descanso» (el entreno queda para el próximo día).
 
-Si se han saltado entrenos sin decir nada, la app pregunta: correr el calendario (el primer día perdido pasa a hoy) o darlos por perdidos y seguir igual. En los dos casos la progresión parte de la última sesión hecha, no de la que «tocaría».
+Si se han saltado entrenos sin decir nada, la app pregunta: **Hacerlo hoy** (corre el calendario y el primer día perdido pasa a hoy) o **Saltarlo** y seguir igual. También se puede registrar ese día, y en **Más opciones** correr más días o moverlo a un día libre. En los dos casos la progresión parte de la última sesión hecha, no de la que «tocaría».
 
 ## Rutinas
 

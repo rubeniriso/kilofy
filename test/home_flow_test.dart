@@ -69,9 +69,9 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 
-    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Kilofy'), findsOneWidget);
     expect(find.text('Push'), findsOneWidget);
-    expect(find.text('Workout'), findsOneWidget);
+    expect(find.text('Workout'), findsWidgets);
     expect(find.text('Log session'), findsOneWidget);
   });
 
@@ -82,15 +82,23 @@ void main() {
       final database = await _seed();
       await _pump(tester, database, anchor);
 
-      expect(find.text('StrongLifts'), findsOneWidget);
+      expect(find.text('StrongLifts · Week 1'), findsOneWidget);
       expect(find.text('Workout A'), findsOneWidget);
       expect(find.text('Squat'), findsOneWidget);
       expect(find.text('Bench Press'), findsOneWidget);
       expect(find.text('Barbell Row'), findsOneWidget);
       expect(find.text('Deadlift'), findsNothing);
       expect(find.text('Overhead Press'), findsNothing);
-      expect(find.text('5 × 5 · 20 kg'), findsNWidgets(2));
-      expect(find.text('5 × 5 · 30 kg'), findsOneWidget);
+      expect(find.text('5 × 5'), findsNWidgets(3));
+      expect(find.text('20 kg'), findsNWidgets(2));
+      expect(find.text('30 kg'), findsOneWidget);
+
+      // Tapping an exercise opens its full prescription.
+      await tester.tap(find.text('Squat'));
+      await tester.pumpAndSettle();
+      expect(find.text('5 × 5 · 20 kg'), findsOneWidget);
+      await tester.tap(find.text('Squat'));
+      await tester.pumpAndSettle();
 
       await tester.tap(find.text('Log session'));
       await tester.pump();
@@ -253,7 +261,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
 
-    expect(find.text('Rest'), findsOneWidget);
+    expect(find.text('Rest day'), findsOneWidget);
     await _pump(tester, database, addCalendarDays(anchor, 1));
     expect(find.text('Workout A'), findsOneWidget);
   });
@@ -273,7 +281,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
 
-    expect(find.text('Rest'), findsOneWidget);
+    expect(find.text('Rest day'), findsOneWidget);
     await _pump(tester, database, tuesday);
     expect(find.text('Workout A'), findsOneWidget);
     // Wednesday keeps its own workout.
@@ -307,8 +315,11 @@ void main() {
     _usePhone(tester);
     final database = await _seed();
     await _pump(tester, database, DateTime(2026, 11, 3));
-    expect(find.text('Rest'), findsOneWidget);
-    expect(find.text('Next: Workout B · Wed 4'), findsOneWidget);
+    expect(find.text('Rest day'), findsOneWidget);
+    // The next workout is there with its exercises.
+    expect(find.text('Tomorrow · Wed 4'), findsOneWidget);
+    expect(find.text('Workout B'), findsOneWidget);
+    expect(find.text('Deadlift'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('pull-next-workout')));
     await tester.pump();
@@ -349,6 +360,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsNothing);
 
+    await tester.ensureVisible(find.byKey(const Key('pull-next-instead')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('pull-next-instead')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('pull-next-confirm')));
@@ -501,8 +514,8 @@ void main() {
     _usePhone(tester);
     final database = await _seed();
     await _pump(tester, database, DateTime(2026, 11, 3));
-    expect(find.text('StrongLifts'), findsOneWidget);
-    expect(find.text('Rest'), findsOneWidget);
+    expect(find.textContaining('StrongLifts'), findsOneWidget);
+    expect(find.text('Rest day'), findsOneWidget);
     expect(find.text('Workout A'), findsNothing);
 
     await _pump(tester, database, addCalendarDays(anchor, templateLengthDays));

@@ -12,8 +12,9 @@ import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/l10n/home_strings.dart';
 import 'package:gym_app/l10n/stats_strings.dart';
 import 'package:gym_app/screens/autopilot_screen.dart';
-import 'package:gym_app/theme.dart';
 import 'package:gym_app/widgets/home_summary.dart';
+import 'package:gym_app/widgets/home_today.dart';
+import 'package:gym_app/widgets/ui.dart';
 
 /// The workout running in Train for [routineId] on [day], or null.
 AutopilotSession? liveSessionFor(
@@ -71,9 +72,16 @@ SessionScore scoreSteps(List<AutopilotStep> steps) {
 /// the rest left and a button back to it. Below it, the figures so far and
 /// where each exercise stands.
 class LiveSessionView extends ConsumerStatefulWidget {
-  const LiveSessionView({super.key, required this.session});
+  const LiveSessionView({
+    super.key,
+    required this.session,
+    required this.onLog,
+  });
 
   final AutopilotSession session;
+
+  /// Opens the log of today, for what was done outside Train.
+  final VoidCallback onLog;
 
   @override
   ConsumerState<LiveSessionView> createState() => _LiveSessionViewState();
@@ -112,132 +120,106 @@ class _LiveSessionViewState extends ConsumerState<LiveSessionView> {
         ? session.upcoming!
         : session.current;
     final started = session.startedAt;
-    final onPrimary = scheme.onPrimary;
+    final onHero = scheme.onPrimaryContainer;
     final score = scoreSteps(steps);
     return Column(
       key: const Key('live-session'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Material(
-          color: scheme.primary,
-          borderRadius: BorderRadius.circular(AppRadius.hero),
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: DefaultTextStyle.merge(
-              style: TextStyle(color: onPrimary),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+        HeroCard(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (started != null)
+                Text(
+                  [
+                    s.inProgress(clock.now().difference(started)),
+                    if (session.expectedEnd case final end?)
+                      '~${s.clockTime(end)}',
+                  ].join(' · '),
+                  key: const Key('live-elapsed'),
+                  style: theme.textTheme.labelLarge?.copyWith(color: onHero),
+                ),
+              const SizedBox(height: 10),
+              Text(
+                s.nowUp(),
+                style: theme.textTheme.labelLarge?.copyWith(color: onHero),
+              ),
+              Text(
+                '${s.exerciseName(current.exercise)} · '
+                '${current.warmup ? s.warmupNumber(current.number) : s.setOf(current.number, current.workCount).toLowerCase()}',
+                key: const Key('live-current'),
+                style: theme.textTheme.titleLarge?.copyWith(
+                  color: onHero,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              Text(
+                '${s.repsText(current.displayReps, current.range?.max)} · '
+                '${s.weightWithUnit(current.displayKg)}',
+                style: TextStyle(color: onHero),
+              ),
+              const SizedBox(height: 14),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  value: steps.isEmpty ? 0 : done / steps.length,
+                  minHeight: 8,
+                  color: scheme.primary,
+                  backgroundColor: scheme.surfaceContainerLowest,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Row(
                 children: [
-                  Row(
-                    children: [
-                      if (started != null)
-                        Flexible(
-                          flex: 2,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: onPrimary.withValues(alpha: 0.16),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              [
-                                s.inProgress(clock.now().difference(started)),
-                                if (session.expectedEnd case final end?)
-                                  '~${s.clockTime(end)}',
-                              ].join(' · '),
-                              key: const Key('live-elapsed'),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.labelLarge?.copyWith(
-                                color: onPrimary,
-                              ),
-                            ),
-                          ),
-                        ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          s.workoutName(session.form.workoutName),
-                          maxLines: 1,
-                          textAlign: TextAlign.end,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                  Expanded(
+                    child: Text(
+                      s.setsDoneOf(done, steps.length),
+                      key: const Key('live-progress'),
+                    ),
+                  ),
+                  if (resting)
+                    Text(
+                      s.restLeft(formatRestClock(session.restRemaining)),
+                      key: const Key('live-rest'),
+                      style: const TextStyle(
+                        fontFeatures: [FontFeature.tabularFigures()],
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    s.nowUp(),
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: onPrimary.withValues(alpha: 0.85),
                     ),
-                  ),
-                  Text(
-                    '${s.exerciseName(current.exercise)} · '
-                    '${current.warmup ? s.warmupNumber(current.number) : s.setOf(current.number, current.workCount).toLowerCase()}',
-                    key: const Key('live-current'),
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      color: onPrimary,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  Text(
-                    '${s.repsText(current.displayReps, current.range?.max)} · '
-                    '${s.weightWithUnit(current.displayKg)}',
-                    style: TextStyle(color: onPrimary.withValues(alpha: 0.9)),
-                  ),
-                  const SizedBox(height: 14),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: LinearProgressIndicator(
-                      value: steps.isEmpty ? 0 : done / steps.length,
-                      minHeight: 8,
-                      color: onPrimary,
-                      backgroundColor: onPrimary.withValues(alpha: 0.24),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          s.setsDoneOf(done, steps.length),
-                          key: const Key('live-progress'),
-                        ),
-                      ),
-                      if (resting)
-                        Text(
-                          s.restLeft(formatRestClock(session.restRemaining)),
-                          key: const Key('live-rest'),
-                          style: const TextStyle(
-                            fontFeatures: [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      key: const Key('live-resume'),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: onPrimary,
-                        foregroundColor: scheme.primary,
-                      ),
-                      onPressed: () => context.push(session.path),
-                      child: Text(s.resume()),
-                    ),
-                  ),
                 ],
               ),
-            ),
+              if (score.exercises.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                HeroPanel(
+                  children: [
+                    for (final exercise in score.exercises)
+                      _LiveExercise(
+                        exercise: exercise,
+                        current:
+                            exercise.exercise == current.exercise &&
+                            !current.done,
+                      ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                key: const Key('live-resume'),
+                onPressed: () => context.push(session.path),
+                icon: const Icon(Icons.play_arrow_rounded),
+                label: Text(s.resume()),
+              ),
+              TextButton(
+                style: heroLinkStyle(context),
+                onPressed: widget.onLog,
+                child: Text(s.logByHand()),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 16),
         if (score.doneSets > 0) ...[
+          const SizedBox(height: 12),
           Card(
             margin: EdgeInsets.zero,
             child: Padding(
@@ -252,14 +234,6 @@ class _LiveSessionViewState extends ConsumerState<LiveSessionView> {
               ),
             ),
           ),
-          const SizedBox(height: 12),
-        ],
-        for (final exercise in score.exercises) ...[
-          _LiveExercise(
-            exercise: exercise,
-            current: exercise.exercise == current.exercise && !current.done,
-          ),
-          const SizedBox(height: 8),
         ],
       ],
     );
@@ -288,20 +262,13 @@ class _LiveExercise extends StatelessWidget {
         '${exercise.sets.length} × '
         '${first.isRange ? '${first.minReps}–${first.topReps}' : first.minReps}'
         ' · ${s.weightWithUnit(first.targetKg)}';
-    return Card(
+    return ColoredBox(
       key: Key('live-${exercise.exercise.storageKey}'),
-      margin: EdgeInsets.zero,
-      shape: current
-          ? RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppRadius.card),
-              side: BorderSide(color: scheme.primary, width: 2),
-            )
-          : null,
-      color: finished || current
-          ? null
-          : scheme.surfaceContainerHighest.withValues(alpha: 0.5),
+      color: current
+          ? scheme.primary.withValues(alpha: 0.08)
+          : Colors.transparent,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         child: Row(
           children: [
             CircleAvatar(

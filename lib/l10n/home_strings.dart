@@ -1,4 +1,8 @@
+import 'package:gym_app/domain/dates.dart';
+import 'package:gym_app/domain/exercise.dart';
+import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/records.dart';
+import 'package:gym_app/domain/session_score.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/l10n/stats_strings.dart';
 
@@ -96,4 +100,104 @@ extension HomeStrings on AppStrings {
   String sessionsTile() => es ? 'Sesiones' : 'Sessions';
   String repsDoneTile() => es ? 'Reps hechas' : 'Reps done';
   String nextWorkout() => es ? 'Próximo entreno' : 'Next workout';
+
+  // Title and week.
+  String todayIs(String workout) => es ? 'Hoy toca $workout' : workout;
+  String workoutRunning(String workout) =>
+      es ? '$workout en curso' : '$workout in progress';
+  String workoutDone(String workout) =>
+      es ? '$workout, hecho' : '$workout, done';
+  String restToday() => es ? 'Hoy descansas' : 'Rest day';
+
+  /// "1 of 4 workouts this week".
+  String weekDone(int done, int planned) => es
+      ? '$done de $planned entrenos esta semana'
+      : '$done of $planned workouts this week';
+
+  /// For a dynamic routine, with no planned total.
+  String weekDoneOpen(int done) => es
+      ? '$done ${done == 1 ? 'entreno' : 'entrenos'} esta semana'
+      : '$done ${done == 1 ? 'workout' : 'workouts'} this week';
+
+  /// "4 × 5–6". Sets that differ from each other only count.
+  String setsByReps(PrescribedExercise exercise) {
+    final work = [
+      for (final set in exercise.plannedSets)
+        if (!set.warmup && !set.drop) set,
+    ];
+    final even = work.every(
+      (set) => set.reps == work.first.reps && set.repsMax == work.first.repsMax,
+    );
+    if (!even) {
+      return setCount(work.length);
+    }
+    final reps = work.isEmpty ? exercise.reps : work.first.reps;
+    final max = work.isEmpty ? exercise.repsMax : work.first.repsMax;
+    final unit = exercise.exercise.timed ? ' s' : '';
+    return '${exercise.sets} × ${repsLabel(reps, max)}$unit';
+  }
+
+  /// "72.5 kg", or how a bodyweight lift is loaded.
+  String loadText(PrescribedExercise exercise) {
+    final kg = exercise.weightKg;
+    if (exercise.exercise.isBodyweight) {
+      final added = load(kg ?? 0);
+      return added.isEmpty ? (es ? 'Corporal' : 'Bodyweight') : added;
+    }
+    return kg == null ? '—' : weightWithUnit(kg);
+  }
+
+  /// "5 exercises · 16 sets · ≈ 50 min".
+  String workoutSize(List<PrescribedExercise> exercises) {
+    final sets = exercises
+        .where((e) => e.exercise.kind == ExerciseKind.strength)
+        .fold<int>(0, (total, e) => total + e.sets);
+    final minutes = estimateMinutes(exercises);
+    return [
+      exerciseCount(exercises.length),
+      if (sets > 0) setCount(sets),
+      if (minutes > 0) aboutMinutes(minutes),
+    ].join(' · ');
+  }
+
+  String moreExercises(int count) => es ? 'Ver $count más' : 'Show $count more';
+
+  /// "Tomorrow · Thu 24" or "Next · Thu 24".
+  String nextOn(DateTime date, DateTime today) {
+    final tomorrow = addCalendarDays(dateOnly(today), 1) == dateOnly(date);
+    final when = tomorrow
+        ? (es ? 'Mañana' : 'Tomorrow')
+        : (es ? 'Próximo' : 'Next');
+    return '$when · ${shortDay(date)}';
+  }
+
+  String logByHand() => es ? 'Registrar a mano' : 'Log session';
+  String seeSummary() => es ? 'Ver resumen' : 'See summary';
+
+  // Workouts that passed without a session.
+  String notLogged(List<MissedWorkout> missed, DateTime today) {
+    if (missed.length > 1) {
+      return es
+          ? 'Hay ${missed.length} entrenos sin registrar'
+          : '${missed.length} workouts not logged';
+    }
+    final first = missed.first;
+    final name = first.workoutName == null
+        ? text('Workout')
+        : workoutName(first.workoutName!);
+    final yesterday =
+        addCalendarDays(dateOnly(first.date), 1) == dateOnly(today);
+    final when = yesterday ? (es ? 'Ayer' : 'Yesterday') : shortDay(first.date);
+    return es ? '$name sin registrar · $when' : '$name not logged · $when';
+  }
+
+  String missedHint() => es
+      ? 'Hazlo hoy y el plan se corre, o sáltalo y sigue igual.'
+      : 'Do it today and the plan shifts, or skip it and nothing moves.';
+  String doItToday() => es ? 'Hacerlo hoy' : 'Do it today';
+  String skipIt(int count) => es
+      ? (count == 1 ? 'Saltarlo' : 'Saltarlos')
+      : (count == 1 ? 'Skip it' : 'Skip them');
+  String moreOptions() => es ? 'Más opciones' : 'More options';
+  String fewerOptions() => es ? 'Menos opciones' : 'Fewer options';
 }

@@ -338,7 +338,8 @@ void main() {
 
     await tester.pumpWidget(GymApp(database: database, clock: () => monday));
     await tester.pumpAndSettle();
-    expect(find.text('Push'), findsOneWidget);
+    // The title, and Monday in the week.
+    expect(find.text('Push'), findsWidgets);
 
     await tester.tap(find.byTooltip('Open menu'));
     await tester.pumpAndSettle();
