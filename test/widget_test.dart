@@ -11,9 +11,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Kilofy'), findsOneWidget);
-    expect(find.text('No current routine.'), findsOneWidget);
+    expect(find.text('Create your first routine'), findsOneWidget);
     expect(
-      Theme.of(tester.element(find.text('No current routine.'))).useMaterial3,
+      Theme.of(tester.element(find.text('Create your first routine')))
+          .useMaterial3,
       isTrue,
     );
 
@@ -37,7 +38,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Kilofy'), findsOneWidget);
-    expect(find.text('No current routine.'), findsOneWidget);
+    expect(find.text('Create your first routine'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Open menu'));
     await tester.pumpAndSettle();
@@ -49,7 +50,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Kilofy'), findsOneWidget);
-    expect(find.text('No current routine.'), findsOneWidget);
+    expect(find.text('Create your first routine'), findsOneWidget);
     expect(find.byType(Drawer), findsNothing);
   });
 
@@ -60,15 +61,26 @@ void main() {
     await tester.pumpAndSettle();
 
     // Home without routines still offers it.
-    expect(find.text('No current routine.'), findsOneWidget);
+    expect(find.text('Create your first routine'), findsOneWidget);
     expect(find.byKey(const Key('new-routine')), findsOneWidget);
     await tester.tap(find.byKey(const Key('new-routine')));
     await tester.pumpAndSettle();
-    expect(find.text('Empty routine'), findsOneWidget);
-    await tester.tap(find.text('Empty routine'));
+    final empty = find.byKey(const ValueKey('program-empty'));
+    await tester.scrollUntilVisible(
+      empty,
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(empty);
+    await tester.pumpAndSettle();
+    await tester.tap(empty);
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Push');
     await tester.tap(find.widgetWithText(TextButton, 'Create'));
+    await tester.pumpAndSettle();
+    // Its editor replaced the steps, so back returns to Home.
+    expect(find.text('Workouts'), findsOneWidget);
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('Open menu'));
@@ -95,7 +107,7 @@ void main() {
     await tester.pumpAndSettle();
 
     Brightness brightness() {
-      return Theme.of(tester.element(find.text('No current routine.')))
+      return Theme.of(tester.element(find.text('Create your first routine')))
           .brightness;
     }
 

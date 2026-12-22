@@ -203,7 +203,8 @@ void _glance() {
   test('day cells keep the part of a workout name that tells it apart', () {
     expect(shortWorkoutLabel('Pierna A'), 'Pierna');
     expect(shortWorkoutLabel('Workout A'), 'A');
-    expect(shortWorkoutLabel('Día de peso muerto'), 'peso');
+    expect(shortWorkoutLabel('Día de peso muerto'), 'Peso');
+    expect(shortWorkoutLabel('Día de press de banca'), 'Banca');
     expect(shortWorkoutLabel('Press day'), 'Press');
     expect(shortWorkoutLabel('Day 1'), 'Day 1');
     expect(shortWorkoutLabel('Workout'), 'Workout');

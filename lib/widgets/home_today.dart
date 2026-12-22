@@ -240,7 +240,11 @@ String shortWorkoutLabel(String name) {
   if (telling.first.length <= 2 && name.trim().length <= 6) {
     return name.trim();
   }
-  return telling.first;
+  // "Press de banca" is "Banca": press alone fits half of the lifts.
+  final word = telling.length > 1 && telling.first.toLowerCase() == 'press'
+      ? telling[1]
+      : telling.first;
+  return word[0].toUpperCase() + word.substring(1);
 }
 
 /// The light panel inside the Home hero that holds its rows.

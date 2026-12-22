@@ -13,6 +13,7 @@ Future<void> main() async {
       restAlertSettings: preferences.restAlerts,
       backupSettings: preferences.backup,
       healthSettings: preferences.health,
+      homeTips: preferences.homeTips,
     ),
   );
 }

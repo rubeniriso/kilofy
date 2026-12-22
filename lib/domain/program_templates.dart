@@ -80,11 +80,28 @@ enum ProgramTemplate {
   /// Days per week to choose from, first is the default. Empty: fixed.
   final List<int> dayOptions;
 
+  /// Every number of training days this program can run on.
+  List<int> get daysPerWeek => switch (this) {
+    fiveThreeOne || upperLower => const [4],
+    fullBody => const [3],
+    pushPullLegs => dayOptions,
+  };
+
   /// What to prefill from an estimated one-rep max.
   double prefillFrom(double estimatedMaxKg) {
     return asksOneRepMax
         ? roundToStep(estimatedMaxKg, 2.5)
         : roundToStep(estimatedMaxKg * 0.75, 2.5);
+  }
+
+  /// The program for [days] without real weights, to preview its week.
+  TemplateFile preview(int days, String Function(String english) translate) {
+    return build(
+      name: name,
+      weightsKg: {for (final lift in inputs) lift: 0},
+      days: days,
+      translate: translate,
+    );
   }
 
   /// Builds the routine. [weightsKg] holds a weight for every input;

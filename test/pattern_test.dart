@@ -275,10 +275,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
 
     expect(find.text('Split'), findsOneWidget);
-    expect(find.text('Custom Pattern'), findsOneWidget);
-    await tester.tap(find.text('Split'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('Plan'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));

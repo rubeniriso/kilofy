@@ -10,14 +10,15 @@ import 'package:gym_app/domain/schedule.dart';
 import 'package:gym_app/domain/skipped.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/providers.dart';
-import 'package:gym_app/screens/routines_screen.dart';
 import 'package:gym_app/screens/session_summary_screen.dart';
 import 'package:gym_app/domain/session_score.dart';
 import 'package:gym_app/l10n/home_strings.dart';
 import 'package:gym_app/widgets/database_view.dart';
+import 'package:gym_app/widgets/home_empty.dart';
 import 'package:gym_app/widgets/home_live.dart';
 import 'package:gym_app/widgets/home_results.dart';
 import 'package:gym_app/widgets/home_summary.dart';
+import 'package:gym_app/widgets/home_tips.dart';
 import 'package:gym_app/widgets/home_today.dart';
 import 'package:gym_app/widgets/move_day.dart';
 import 'package:gym_app/widgets/prescription_lines.dart';
@@ -38,6 +39,50 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   /// Day picked in the week strip. Null shows today.
   DateTime? _selected;
 
+  final _scroll = ScrollController();
+  final _trainTip = GlobalKey();
+  final _weekTip = GlobalKey();
+  final _shortcutsTip = GlobalKey();
+  var _tipsOpen = false;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// Opens the first tips when the first routine has something to show.
+  void _offerTips(HomeData data) {
+    final tips = ref.read(homeTipsProvider);
+    // A routine without workouts yet has nothing to point at.
+    final ready = data.today is TodayWorkout || data.nextWorkout != null;
+    if (_tipsOpen || !tips.pending || !ready) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      // Home also rebuilds under the screens opened over it.
+      if (!mounted ||
+          _tipsOpen ||
+          !(ModalRoute.of(context)?.isCurrent ?? false)) {
+        return;
+      }
+      _tipsOpen = true;
+      await showHomeTips(
+        context,
+        targets: [_trainTip, _weekTip, _shortcutsTip],
+        scroll: _scroll,
+      );
+      tips.finish();
+      if (mounted && _scroll.hasClients) {
+        await _scroll.animateTo(
+          0,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final home = ref.watch(homeProvider);
@@ -46,15 +91,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       builder: (context, data) {
         final s = context.s;
         if (data.routineName == null) {
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-            children: [
-              _Message(s.text('No current routine.')),
-              const SizedBox(height: 16),
-              const NewRoutineButton(),
-            ],
-          );
+          return const HomeEmpty();
         }
+        _offerTips(data);
         final week = _week(ref, data);
         final live = data.routineId == null
             ? null
@@ -66,6 +105,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         final picked = _selected;
         final other = picked != null && picked != data.day ? picked : null;
         return ListView(
+          controller: _scroll,
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
           children: [
             Row(
@@ -91,6 +131,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             if (data.routineId != null) ...[
               const SizedBox(height: 16),
               HomeWeek(
+                key: _weekTip,
                 routineId: data.routineId!,
                 routineName: week == null
                     ? data.routineName!
@@ -194,7 +235,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           const SizedBox(height: 12),
           LastSessionCard(routineId: data.routineId!, day: data.day),
           const SizedBox(height: 12),
-          HomeShortcuts(routineId: data.routineId!),
+          HomeShortcuts(key: _shortcutsTip, routineId: data.routineId!),
         ],
       ],
       TodayNoSession() => [_Message(s.text('This plan has no session today.'))],
@@ -225,10 +266,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       TodayWorkout() when live != null => [
         LiveSessionView(session: live, onLog: () => context.push('/log')),
         const SizedBox(height: 12),
-        if (data.routineId != null) HomeShortcuts(routineId: data.routineId!),
+        if (data.routineId != null)
+          HomeShortcuts(key: _shortcutsTip, routineId: data.routineId!),
       ],
       TodayWorkout() => [
-        _TodayCard(data: data, today: today),
+        _TodayCard(data: data, today: today, trainTip: _trainTip),
         if (data.routineId != null) ...[
           if (data.nextWorkout case final next?) ...[
             const SizedBox(height: 12),
@@ -251,7 +293,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
           ],
           const SizedBox(height: 12),
-          HomeShortcuts(routineId: data.routineId!),
+          HomeShortcuts(key: _shortcutsTip, routineId: data.routineId!),
           if (!today.logged) ...[
             const SizedBox(height: 12),
             LastSessionCard(routineId: data.routineId!, day: data.day),
@@ -590,10 +632,17 @@ class _MissedWorkoutsCardState extends ConsumerState<MissedWorkoutsCard> {
 /// Today's workout in one card: how long it takes, its exercises and the
 /// buttons to do it. Once logged, its figures and results.
 class _TodayCard extends StatelessWidget {
-  const _TodayCard({required this.data, required this.today});
+  const _TodayCard({
+    required this.data,
+    required this.today,
+    required this.trainTip,
+  });
 
   final HomeData data;
   final TodayWorkout today;
+
+  /// Marks the Train button for the first tip.
+  final GlobalKey trainTip;
 
   @override
   Widget build(BuildContext context) {
@@ -658,11 +707,14 @@ class _TodayCard extends StatelessWidget {
           else ...[
             // Cardio alone has nothing for Train to run.
             if (today.hasStrength)
-              FilledButton.icon(
-                key: const Key('home-train'),
-                onPressed: () => context.push('/autopilot'),
-                icon: const Icon(Icons.play_arrow_rounded),
-                label: Text(s.text('Train')),
+              KeyedSubtree(
+                key: trainTip,
+                child: FilledButton.icon(
+                  key: const Key('home-train'),
+                  onPressed: () => context.push('/autopilot'),
+                  icon: const Icon(Icons.play_arrow_rounded),
+                  label: Text(s.text('Train')),
+                ),
               )
             else
               FilledButton.icon(

@@ -35,17 +35,9 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
+    // The new routine opens to add workouts, and is current from the start.
     expect(find.text('Push'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.star_border));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
     expect(find.byIcon(Icons.star), findsOneWidget);
-    await tester.tap(find.text('Push'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('Workouts'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('MONDAY'), findsWidgets);
     expect(find.text('Rest'), findsWidgets);
     await _scrollTo(tester, find.byKey(const Key('day-1')));
@@ -643,15 +635,6 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, 'Create'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.byIcon(Icons.star_border));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('Mixed'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('Workouts'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
     await _scrollTo(tester, find.byKey(const Key('day-1')));
     await tester.tap(
       find.descendant(
@@ -731,6 +714,9 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 
+    // First routine ever: the tips open over Home.
+    await tester.tap(find.byKey(const Key('home-tip-skip')));
+    await tester.pumpAndSettle();
     expect(find.text('30 min · 9 km/h'), findsOneWidget);
     expect(find.text('Warm-up · 8 km/h · 5 s'), findsOneWidget);
     expect(find.text('Interval 2 · 14 km/h · 5 s'), findsOneWidget);

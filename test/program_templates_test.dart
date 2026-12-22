@@ -185,16 +185,30 @@ void main() {
           .go('/routines/new');
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const ValueKey('program-12-week')), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('program-12-week')),
+        100,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.drag(find.byType(ListView).first, const Offset(0, 900));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('4 days'));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('program-upper_lower')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('program-next')));
       await tester.pumpAndSettle();
       for (final lift in ProgramTemplate.upperLower.inputs) {
         final field = find.byKey(ValueKey('program-weight-${lift.storageKey}'));
         await tester.ensureVisible(field);
         await tester.enterText(field, '60');
       }
-      await tester.ensureVisible(find.byKey(const ValueKey('program-create')));
+      await tester.tap(find.byKey(const ValueKey('program-next')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('program-create')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('home-tip-skip')));
       await tester.pumpAndSettle();
 
       // Home opens on the new current routine: Monday is Upper A.
