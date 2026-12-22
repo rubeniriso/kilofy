@@ -7,6 +7,7 @@ import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/domain/routine_kind.dart';
 import 'package:gym_app/widgets/routine_offset.dart';
+import 'package:gym_app/widgets/routine_guide.dart';
 import 'package:gym_app/widgets/routine_kind_picker.dart';
 import 'package:gym_app/domain/schedule.dart';
 import 'package:gym_app/domain/sprint.dart';
@@ -877,6 +878,7 @@ class _WorkoutsTab extends ConsumerWidget {
       return ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         children: [
+          RoutineGuide(routineId: routine.id),
           ..._settings(context, ref),
           Text(
             context.s.text(
@@ -911,6 +913,7 @@ class _WorkoutsTab extends ConsumerWidget {
       return ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         children: [
+          RoutineGuide(routineId: routine.id),
           ..._settings(context, ref),
           Text(
             context.s.text('Assign these workouts to numbered days on Plan.'),
@@ -941,6 +944,7 @@ class _WorkoutsTab extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       children: [
+        RoutineGuide(routineId: routine.id),
         ..._settings(context, ref),
         if (routine.isTemplate) ...[
           ..._startingWeights(context, theme),

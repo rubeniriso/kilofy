@@ -13,6 +13,7 @@ import 'package:gym_app/providers.dart';
 import 'package:gym_app/screens/session_summary_screen.dart';
 import 'package:gym_app/domain/session_score.dart';
 import 'package:gym_app/l10n/home_strings.dart';
+import 'package:gym_app/l10n/start_strings.dart';
 import 'package:gym_app/widgets/database_view.dart';
 import 'package:gym_app/widgets/home_empty.dart';
 import 'package:gym_app/widgets/home_live.dart';
@@ -22,6 +23,7 @@ import 'package:gym_app/widgets/home_tips.dart';
 import 'package:gym_app/widgets/home_today.dart';
 import 'package:gym_app/widgets/move_day.dart';
 import 'package:gym_app/widgets/prescription_lines.dart';
+import 'package:gym_app/widgets/routine_guide.dart';
 import 'package:gym_app/widgets/session_actions.dart';
 import 'package:gym_app/widgets/skip_today.dart';
 import 'package:gym_app/widgets/upcoming_workouts.dart';
@@ -94,6 +96,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           return const HomeEmpty();
         }
         _offerTips(data);
+        // A routine made from scratch that can't be followed yet.
+        final setup = data.routineId == null || data.nextWorkout != null
+            ? null
+            : ref.watch(routineSetupProvider(data.routineId!)).value;
+        if (setup != null && !setup.finished && data.today is! TodayWorkout) {
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+            children: [
+              PageHeading(eyebrow: data.routineName, title: s.finishRoutine()),
+              const SizedBox(height: 16),
+              RoutineGuide(routineId: data.routineId!),
+            ],
+          );
+        }
         final week = _week(ref, data);
         final live = data.routineId == null
             ? null

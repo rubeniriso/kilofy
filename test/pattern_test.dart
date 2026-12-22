@@ -551,6 +551,11 @@ void main() {
 
     await tester.tap(find.text('Workouts'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Bench'),
+      100,
+      scrollable: find.byType(Scrollable).last,
+    );
     expect(find.text('Bench'), findsOneWidget);
     expect(find.text('Change type'), findsOneWidget);
   });

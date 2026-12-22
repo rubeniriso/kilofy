@@ -485,6 +485,9 @@ void main() {
     await tester.tap(find.text('Workouts'));
     await tester.pumpAndSettle();
 
+    await _scrollTo(tester, find.byKey(const Key('week-start')), delta: 100);
+    await tester.ensureVisible(find.byKey(const Key('week-start')));
+    await tester.pumpAndSettle();
     expect(find.text('Starts on Monday'), findsOneWidget);
     await tester.tap(find.byKey(const Key('week-start')));
     await tester.pumpAndSettle();
@@ -657,16 +660,17 @@ void main() {
 
     await tester.tap(find.byKey(const Key('muscle-legs')));
     await tester.pump();
-    expect(find.text('Squat'), findsOneWidget);
+    // Also suggested on the workout under the picker.
+    expect(find.text('Squat'), findsWidgets);
     expect(find.text('Front Squat'), findsOneWidget);
-    expect(find.text('Bench Press'), findsNothing);
+    expect(find.text('Barbell · Chest'), findsNothing);
     expect(find.text('Jogging'), findsNothing);
 
     await tester.tap(find.byKey(const Key('muscle-cardio')));
     await tester.pump();
     expect(find.text('Jogging'), findsOneWidget);
     expect(find.text('Sprinting'), findsOneWidget);
-    expect(find.text('Squat'), findsNothing);
+    expect(find.text('Front Squat'), findsNothing);
     await tester.tap(find.byKey(const Key('exercise-jogging')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
@@ -780,8 +784,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Workouts'));
     await tester.pumpAndSettle();
-    await _scrollTo(tester, find.byTooltip('Edit workout').first);
-    await tester.tap(find.byTooltip('Edit workout').first);
+    await _scrollTo(tester, find.byTooltip('Edit workout'), delta: 100);
+    await tester.ensureVisible(find.byTooltip('Edit workout'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Edit workout'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
