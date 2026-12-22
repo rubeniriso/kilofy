@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:gym_app/backup/backup_providers.dart';
 import 'package:gym_app/data/gym_repository.dart';
 import 'package:gym_app/domain/routine_kind.dart';
 import 'package:gym_app/l10n/app_strings.dart';
@@ -12,6 +13,7 @@ import 'package:gym_app/providers.dart';
 import 'package:gym_app/domain/dates.dart';
 import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/schedule.dart';
+import 'package:gym_app/domain/template_file.dart';
 import 'package:gym_app/theme.dart';
 import 'package:gym_app/widgets/bottom_sheet.dart';
 import 'package:gym_app/widgets/database_view.dart';
@@ -197,7 +199,8 @@ Future<void> _followIfNone(GymRepository repository, int id) async {
   }
 }
 
-/// Asks for a shared template and creates its routine.
+/// Asks for a shared template, as a .json file or as text, and creates its
+/// routine.
 Future<void> importRoutine(BuildContext context, WidgetRef ref) async {
   final source = await showDialog<String>(
     context: context,
@@ -304,16 +307,17 @@ class _NewRoutineDialogState extends State<_NewRoutineDialog> {
   }
 }
 
-class _ImportDialog extends StatefulWidget {
+class _ImportDialog extends ConsumerStatefulWidget {
   const _ImportDialog();
 
   @override
-  State<_ImportDialog> createState() => _ImportDialogState();
+  ConsumerState<_ImportDialog> createState() => _ImportDialogState();
 }
 
-class _ImportDialogState extends State<_ImportDialog> {
+class _ImportDialogState extends ConsumerState<_ImportDialog> {
   final _source = TextEditingController();
   String? _error;
+  String? _fileError;
 
   @override
   void dispose() {
@@ -321,16 +325,51 @@ class _ImportDialogState extends State<_ImportDialog> {
     super.dispose();
   }
 
+  /// Imports the chosen file right away. A wrong one leaves the dialog open.
+  Future<void> _pickFile() async {
+    setState(() {
+      _error = null;
+      _fileError = null;
+    });
+    try {
+      final file = await ref.read(backupFilesProvider).pickBackup();
+      if (file == null || !mounted) {
+        return;
+      }
+      final source = utf8.decode(file.bytes);
+      decodeTemplate(source);
+      Navigator.pop(context, source);
+    } on FormatException {
+      _failFile('That file is not a template.');
+    } on ArgumentError {
+      _failFile('That file is not a template.');
+    } on Exception {
+      _failFile("The file couldn't be opened.");
+    }
+  }
+
+  void _failFile(String message) {
+    if (mounted) {
+      setState(() => _fileError = message);
+    }
+  }
+
   void _submit() {
     final source = _source.text.trim();
     if (source.isEmpty) {
-      setState(() => _error = 'Paste a template.');
+      setState(() {
+        _error = 'Paste a template.';
+        _fileError = null;
+      });
       return;
     }
     try {
       jsonDecode(source);
     } on FormatException {
-      setState(() => _error = 'That file is not a template.');
+      setState(() {
+        _error = 'That text is not a template.';
+        _fileError = null;
+      });
       return;
     }
     Navigator.pop(context, source);
@@ -339,17 +378,48 @@ class _ImportDialogState extends State<_ImportDialog> {
   @override
   Widget build(BuildContext context) {
     final s = context.s;
+    final theme = Theme.of(context);
     return AlertDialog(
       title: Text(s.text('Import template')),
-      content: TextField(
-        controller: _source,
-        autofocus: true,
-        minLines: 4,
-        maxLines: 8,
-        decoration: InputDecoration(
-          labelText: s.text('Template JSON'),
-          errorText: _error == null ? null : s.text(_error!),
-          alignLabelWithHint: true,
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            FilledButton.tonalIcon(
+              key: const Key('import-file'),
+              onPressed: _pickFile,
+              icon: const Icon(Icons.upload_file),
+              label: Text(s.text('Choose .json file')),
+            ),
+            if (_fileError != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  s.text(_fileError!),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.error,
+                  ),
+                ),
+              ),
+            const SizedBox(height: 16),
+            Text(
+              s.text('Or paste the text'),
+              style: theme.textTheme.labelLarge,
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              key: const Key('import-text'),
+              controller: _source,
+              minLines: 4,
+              maxLines: 8,
+              decoration: InputDecoration(
+                labelText: s.text('Template JSON'),
+                errorText: _error == null ? null : s.text(_error!),
+                alignLabelWithHint: true,
+              ),
+            ),
+          ],
         ),
       ),
       actions: [
