@@ -6,7 +6,7 @@ import 'package:saf_stream/saf_stream.dart';
 import 'package:saf_util/saf_util.dart';
 import 'package:share_plus/share_plus.dart';
 
-/// A backup file chosen to restore.
+/// A JSON file chosen to restore a backup or import a routine.
 class PickedBackup {
   const PickedBackup(this.name, this.bytes);
 
@@ -38,7 +38,8 @@ abstract class BackupFiles {
   /// Opens the share sheet with the file.
   Future<void> share(String name, Uint8List bytes);
 
-  /// Opens the system file picker. Null when cancelled.
+  /// Opens the system file picker for a JSON file: a backup or a routine
+  /// template. Null when cancelled.
   Future<PickedBackup?> pickBackup();
 
   /// Asks for a folder the app may keep writing to. Null when cancelled.

@@ -179,7 +179,7 @@ Volcado completo de **todas** las tablas Drift más las preferencias. Código en
 
 ## Exportar una rutina (`gym-template`)
 
-Desde la rutina, *Export* copia un JSON al portapapeles; *Import* lo crea en otro teléfono. Formato en `lib/domain/template_file.dart` (`encodeTemplate` / `decodeTemplate`):
+Desde la rutina, *Export* copia un JSON al portapapeles; *Import* lo crea en otro teléfono desde un archivo `.json` o pegando el texto. Formato en `lib/domain/template_file.dart` (`encodeTemplate` / `decodeTemplate`):
 
 ```json
 {

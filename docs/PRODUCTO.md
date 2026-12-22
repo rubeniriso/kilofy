@@ -69,7 +69,7 @@ Varias rutinas, una actual. La primera que se crea o importa queda como actual. 
   Mientras no se pueda seguir, la rutina y el Inicio enseñan una guía de tres pasos (crear un entreno, añadir ejercicios, repartirlos en la semana) con un botón para el siguiente; el editor de entrenos sugiere ejercicios que suelen ir con los que ya hay (`lib/domain/exercise_suggestions.dart`).
 - **Programa**: 5/3/1, Push/Pull/Legs de 3 o 6 días, full body 3 días o torso/pierna 4 días. Son tres pasos: días por semana y plantilla que encaje, pesos con − y + (de tus récords, o la barra vacía con **No sé mis pesos**) y repaso de la semana, donde se arrastran los entrenos a otro día y se pone nombre.
 - **Plantilla de 12 semanas** al estilo 5×5 (ver abajo).
-- **Importar** un JSON que otra persona te haya pasado. *Export* copia ese JSON, con o sin historial.
+- **Importar** un JSON que otra persona te haya pasado, eligiendo el archivo `.json` o pegando el texto. *Export* copia ese JSON, con o sin historial.
 
 Cada rutina tiene cuatro pestañas y se abre en Summary:
 
