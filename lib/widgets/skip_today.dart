@@ -187,6 +187,8 @@ Future<void> adjustDays(
     messenger.showSnackBar(SnackBar(content: Text('${error.message}')));
     return;
   }
+  // Undo is for the latest change: don't queue it behind an older one.
+  messenger.clearSnackBars();
   messenger.showSnackBar(
     SnackBar(
       content: Text(message),
@@ -706,7 +708,7 @@ class SkipToNextWorkoutButton extends ConsumerWidget {
       );
       return;
     }
-    await ref.mutate(
+    final picks = await ref.mutate(
       (repository) =>
           repository.pullNextWorkout(routineId: routineId, now: day),
     );
@@ -717,8 +719,11 @@ class SkipToNextWorkoutButton extends ConsumerWidget {
         action: SnackBarAction(
           label: undo,
           onPressed: () => ref.mutate(
-            (repository) =>
-                repository.undoPullNextWorkout(routineId: routineId, now: day),
+            (repository) => repository.undoPullNextWorkout(
+              routineId: routineId,
+              now: day,
+              picks: picks,
+            ),
           ),
         ),
       ),

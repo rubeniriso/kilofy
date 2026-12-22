@@ -298,7 +298,10 @@ void main() {
       expect(rest.nextWorkout?.date, wednesday);
       expect(rest.nextWorkout?.workoutName, 'Workout B');
 
-      await repository.pullNextWorkout(routineId: id, now: tuesday);
+      final picks = await repository.pullNextWorkout(
+        routineId: id,
+        now: tuesday,
+      );
       final pulled = await repository.loadHome(tuesday);
       expect((pulled.today as TodayWorkout).workoutName, 'Workout B');
       // Friday's A comes one day closer, to Thursday.
@@ -310,7 +313,11 @@ void main() {
       );
       expect((await repository.loadHome(wednesday)).today, isA<TodayRest>());
 
-      await repository.undoPullNextWorkout(routineId: id, now: tuesday);
+      await repository.undoPullNextWorkout(
+        routineId: id,
+        now: tuesday,
+        picks: picks,
+      );
       expect((await repository.loadHome(tuesday)).today, isA<TodayRest>());
     });
 

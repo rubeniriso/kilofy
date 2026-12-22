@@ -5,6 +5,7 @@ import 'package:gym_app/data/gym_repository.dart';
 import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/routine_kind.dart';
+import 'package:gym_app/domain/skipped.dart';
 import 'package:gym_app/domain/template_file.dart';
 
 void main() {
@@ -438,6 +439,112 @@ void main() {
     await repository.removeRoutineOffset(postpone.id, now: dec(16));
     expect(await workoutOn(repository, ids.routine, dec(16)), ids.b);
     expect(await repository.routineOffsets(ids.routine), hasLength(1));
+  });
+
+  test('postponing the plan takes the days moved by hand along', () async {
+    final repository = await open();
+    final ids = await weekly(repository);
+    // Saturday's D goes to Friday, by hand.
+    await repository.moveWorkoutTo(
+      routineId: ids.routine,
+      from: dec(12),
+      to: dec(11),
+    );
+    final before = await week(repository, ids.routine, dec(7));
+    expect(before, [ids.a, null, ids.b, ids.c, ids.d, null, null]);
+
+    await repository.postponeToday(
+      routineId: ids.routine,
+      now: dec(9),
+      days: 1,
+    );
+    expect(await week(repository, ids.routine, dec(7)), [
+      ids.a,
+      null,
+      null,
+      ids.b,
+      ids.c,
+      ids.d,
+      null,
+    ]);
+    final saturday = (await repository.planWeek(
+      ids.routine,
+      dec(7),
+      dec(9),
+    ))[5];
+    expect(saturday.movedFrom, dec(13));
+
+    final postpone = (await repository.routineOffsets(ids.routine)).single;
+    await repository.removeRoutineOffset(postpone.id, now: dec(9));
+    expect(await week(repository, ids.routine, dec(7)), before);
+  });
+
+  test('doing a missed workout today moves this week too', () async {
+    final repository = await open();
+    final ids = await weekly(repository);
+    await repository.logSession(
+      routineId: ids.routine,
+      loggedOn: dec(7),
+      workoutId: ids.a,
+      lifts: const [
+        LoggedLift(exercise: Exercise.squat, weightKg: 60, reps: [5, 5, 5]),
+      ],
+    );
+    // Thursday and Saturday were swapped by hand; Wednesday is missed.
+    await repository.rearrangeDays(
+      routineId: ids.routine,
+      days: [dec(10), dec(12)],
+      sources: [dec(12), dec(10)],
+    );
+    await repository.answerMissedWorkouts(
+      routineId: ids.routine,
+      now: dec(10),
+      choice: SkippedChoice.shift,
+    );
+    expect(await week(repository, ids.routine, dec(7)), [
+      ids.a,
+      null,
+      null,
+      ids.b,
+      ids.d,
+      null,
+      ids.c,
+    ]);
+  });
+
+  test('pulling the plan brings a moved workout, and undo puts every day '
+      'back', () async {
+    final repository = await open();
+    final ids = await weekly(repository);
+    await repository.moveWorkoutTo(
+      routineId: ids.routine,
+      from: dec(9),
+      to: dec(11),
+    );
+    await repository.skipDay(routineId: ids.routine, day: dec(10));
+    final before = await week(repository, ids.routine, dec(7));
+    expect(before, [ids.a, null, null, null, ids.b, ids.d, null]);
+
+    final picks = await repository.pullNextWorkout(
+      routineId: ids.routine,
+      now: dec(8),
+    );
+    expect(await week(repository, ids.routine, dec(7)), [
+      ids.a,
+      ids.b,
+      ids.d,
+      null,
+      ids.a,
+      null,
+      ids.b,
+    ]);
+
+    await repository.undoPullNextWorkout(
+      routineId: ids.routine,
+      now: dec(8),
+      picks: picks,
+    );
+    expect(await week(repository, ids.routine, dec(7)), before);
   });
 
   test('dragging days of one week moves only those dates', () async {

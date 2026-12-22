@@ -9,6 +9,7 @@ import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/l10n/home_strings.dart';
 import 'package:gym_app/providers.dart';
 import 'package:gym_app/theme.dart';
+import 'package:gym_app/widgets/calendar_drag.dart';
 import 'package:gym_app/widgets/home_summary.dart';
 import 'package:gym_app/widgets/prescription_lines.dart';
 import 'package:gym_app/widgets/ui.dart';
@@ -31,7 +32,8 @@ bool _hasWorkout(PlanDay day) =>
     (!day.isRest && (day.workoutName != null || day.needsWorkout));
 
 /// The week at a glance: which workout each day holds, which are done and
-/// how many are left. Tapping a day shows it below.
+/// how many are left. Tapping a day shows it below; dragging it with a long
+/// press moves its workout.
 class HomeWeek extends ConsumerWidget {
   const HomeWeek({
     super.key,
@@ -65,37 +67,25 @@ class HomeWeek extends ConsumerWidget {
     );
     final done = week.where((day) => day.logged).length;
     final planned = week.where(_hasWorkout).length;
-    final pick = selected == null ? null : dateOnly(selected!);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (week.length == 7) ...[
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (var index = 0; index < 7; index++) ...[
-                  if (index > 0) const SizedBox(width: 5),
-                  Expanded(
-                    child: _DayCell(
-                      key: Key('week-day-$index'),
-                      day: week[index],
-                      initial: s.weekdayInitials[index],
-                      planned: fixedDays && _hasWorkout(week[index]),
-                      missed: missed.any(
-                        (workout) =>
-                            dateOnly(workout.date) ==
-                            dateOnly(week[index].date),
-                      ),
-                      selected: pick == null
-                          ? week[index].isToday
-                          : dateOnly(week[index].date) == pick,
-                      onTap: () => onSelect(dateOnly(week[index].date)),
-                    ),
-                  ),
-                ],
-              ],
-            ),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final width = (constraints.maxWidth - 6 * _gap) / 7;
+              return IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var index = 0; index < 7; index++) ...[
+                      if (index > 0) const SizedBox(width: _gap),
+                      Expanded(child: _cell(s, week[index], index, width)),
+                    ],
+                  ],
+                ),
+              );
+            },
           ),
           const SizedBox(height: 8),
         ],
@@ -119,6 +109,34 @@ class HomeWeek extends ConsumerWidget {
           ],
         ),
       ],
+    );
+  }
+
+  static const _gap = 5.0;
+
+  /// A day of the strip. A long press drags its workout to another day of
+  /// this week, as in the calendars.
+  Widget _cell(AppStrings s, PlanDay day, int index, double width) {
+    final date = dateOnly(day.date);
+    final pick = selected == null ? null : dateOnly(selected!);
+    final cell = _DayCell(
+      key: Key('week-day-$index'),
+      day: day,
+      initial: s.weekdayInitials[index],
+      planned: fixedDays && _hasWorkout(day),
+      missed: missed.any((workout) => dateOnly(workout.date) == date),
+      selected: pick == null ? day.isToday : date == pick,
+      onTap: () => onSelect(date),
+    );
+    if (!fixedDays) {
+      return cell;
+    }
+    return DraggableDayCell(
+      routineId: routineId,
+      day: day,
+      radius: AppRadius.tile,
+      width: width,
+      child: cell,
     );
   }
 }

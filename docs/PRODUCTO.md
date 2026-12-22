@@ -28,7 +28,7 @@ Sin ninguna rutina, Inicio explica qué es una, enseña un ejemplo y los tres pa
 Qué toca hoy en la rutina **actual**, a primera vista (épica #236):
 
 - El título es lo que hay hoy: «Hoy toca Pierna A», «Pierna A en curso», «Pierna A, hecho» u «Hoy descansas».
-- La semana enseña qué entreno tiene cada día, los hechos con un tic y «N de M entrenos esta semana». Tocar un día lo abre debajo.
+- La semana enseña qué entreno tiene cada día, los hechos con un tic y «N de M entrenos esta semana». Tocar un día lo abre debajo. Mantener pulsado un entreno y arrastrarlo lo mueve a un descanso de esa semana, o lo intercambia con otro entreno; solo cambian esas fechas, con deshacer.
 - Una sola tarjeta con lo de hoy:
   - Antes de entrenar: duración estimada (45 s por serie más descansos), cuántos suben de peso, los ejercicios en una línea (con más de 6 se pliegan) y **Entrenar**, **Registrar a mano** y **Hoy no puedo entrenar**. Tocar un ejercicio enseña su detalle y **Anterior** (sus series de la última vez).
   - Con un entreno en marcha: qué toca ahora, «N de M series», el descanso que queda, cómo va cada ejercicio y **Reanudar**.
@@ -55,7 +55,7 @@ Los días registrados no se mueven. En Plan, **Esta semana** muestra los 7 días
 
 Los días pasados sin registrar también se mueven (arrastrando en el calendario de Plan o en el de actividad, o con «Mover este día» al abrirlos): a otro día libre de la semana anterior hasta dos semanas después de hoy, o se dejan de descanso. Solo cambian esas dos fechas, el resto de la rutina no se corre. Un entreno ya registrado se arrastra a otro día hasta hoy sin registro, para cuando se hizo otro día: se lleva sus series y notas, y el entreno que había en ese día pasa al suyo (o queda de descanso). El calendario de actividad muestra también los entrenos planeados de las rutinas semanales. Un día pasado se puede abrir en Entrenar: las series quedan apuntadas en ese día.
 
-**Desfase del calendario** (en Plan, rutinas semanales y de patrón): mueve todo el plan desde el día que elijas, N días más tarde (esos días quedan de descanso) o antes. La hoja lista todos los desfases, también los de posponer y adelantar, y cada uno se quita con la X. Quitar uno de posponer o adelantar no vuelve a preguntar por los entrenos que se perdieron.
+**Desfase del calendario** (en Plan, rutinas semanales y de patrón): mueve todo el plan desde el día que elijas, N días más tarde (esos días quedan de descanso) o antes. Los días movidos o cambiados a mano se corren con el plan, también en la semana en curso; los registrados no. La hoja lista todos los desfases, también los de posponer y adelantar, y cada uno se quita con la X. Quitar uno de posponer o adelantar no vuelve a preguntar por los entrenos que se perdieron.
 
 En rutinas dynamic no hay días fijos: Plan muestra **Próximos entrenos** (reordenables arrastrando, saltar el siguiente, volver a la rotación) e Inicio ofrece «Saltar X» y «Hoy descanso» (el entreno queda para el próximo día).
 

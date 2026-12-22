@@ -146,6 +146,8 @@ La plantilla de 12 semanas (A/B, lunes-miércoles-viernes) es una static con `an
    - `skip`: se dan por perdidos los entrenos saltados y el calendario sigue igual.
    - `shift`: formato antiguo de postpone (guarda el final del hueco).
 
+Al correr el plan (`postpone`, `pull`, `offset`), las filas de `day_picks` sin registrar desde ese día se corren igual (`_shiftPicks`); si no, los días cambiados a mano se quedarían con el plan viejo.
+
 La aritmética está en `lib/domain/skipped.dart` (`scheduleDate`, `inScheduleGap`). Reordenar días (`moveDay`) mueve el contenido y deja fijas las etiquetas.
 
 ### Progresión

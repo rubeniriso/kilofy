@@ -125,8 +125,8 @@ class _OffsetSheetState extends ConsumerState<_OffsetSheet> {
             Text(
               s.text(
                 'Moves the whole plan from a day on. Later puts rest days '
-                'first; earlier brings the next workouts forward. Logged days '
-                'and single-day moves stay on their dates.',
+                'first; earlier brings the next workouts forward. Days you '
+                'moved by hand go along; logged days stay on their dates.',
               ),
               style: theme.textTheme.bodySmall,
             ),

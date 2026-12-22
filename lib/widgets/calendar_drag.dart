@@ -67,6 +67,7 @@ Future<void> dropDay(
     messenger.showSnackBar(SnackBar(content: Text('${error.message}')));
     return;
   }
+  messenger.clearSnackBars();
   messenger.showSnackBar(
     SnackBar(
       content: Text(s.movedTo(to.date)),
@@ -89,12 +90,17 @@ class DraggableDayCell extends ConsumerWidget {
     required this.day,
     required this.child,
     this.radius = 8,
+    this.width,
   });
 
   final int routineId;
   final PlanDay day;
   final Widget child;
   final double radius;
+
+  /// Width of the cell while dragged. Null measures it, which can't be done
+  /// inside an [IntrinsicHeight].
+  final double? width;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -109,23 +115,32 @@ class DraggableDayCell extends ConsumerWidget {
       if (!drags) {
         return cell;
       }
-      return LayoutBuilder(
-        builder: (context, constraints) => LongPressDraggable<PlanDay>(
-          key: Key('plan-drag-$iso'),
-          data: day,
-          hapticFeedbackOnStart: true,
-          feedback: SizedBox(
-            width: constraints.maxWidth,
-            // A cell in a list row has no bounded height: keep its own.
-            height: constraints.hasBoundedHeight ? constraints.maxHeight : null,
-            child: Material(
-              elevation: 6,
-              color: Colors.transparent,
-              child: child,
+      Widget draggable(double width, double? height) =>
+          LongPressDraggable<PlanDay>(
+            key: Key('plan-drag-$iso'),
+            data: day,
+            hapticFeedbackOnStart: true,
+            feedback: SizedBox(
+              width: width,
+              height: height,
+              child: Material(
+                elevation: 6,
+                borderRadius: BorderRadius.circular(radius),
+                color: Colors.transparent,
+                child: child,
+              ),
             ),
-          ),
-          childWhenDragging: Opacity(opacity: 0.3, child: child),
-          child: cell,
+            childWhenDragging: Opacity(opacity: 0.3, child: child),
+            child: cell,
+          );
+      if (width case final width?) {
+        return draggable(width, null);
+      }
+      return LayoutBuilder(
+        builder: (context, constraints) => draggable(
+          constraints.maxWidth,
+          // A cell in a list row has no bounded height: keep its own.
+          constraints.hasBoundedHeight ? constraints.maxHeight : null,
         ),
       );
     }
