@@ -61,7 +61,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Kilofy'), findsOneWidget);
-    expect(find.text('No current routine.'), findsOneWidget);
+    expect(find.text('Create your first routine'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Open menu'));
     await tester.pumpAndSettle();
@@ -69,7 +69,7 @@ void main() {
     await tester.tap(find.byKey(const Key('language-spanish')));
     await tester.pumpAndSettle();
 
-    expect(find.text('No hay una rutina actual.'), findsOneWidget);
+    expect(find.text('Crea tu primera rutina'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Idioma'),
       -100,
@@ -87,7 +87,7 @@ void main() {
     await tester.tap(find.byKey(const Key('language-english')));
     await tester.pumpAndSettle();
 
-    expect(find.text('No current routine.'), findsOneWidget);
+    expect(find.text('Create your first routine'), findsOneWidget);
   });
 }
 

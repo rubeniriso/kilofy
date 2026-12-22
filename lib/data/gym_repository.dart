@@ -3789,15 +3789,18 @@ class GymRepository {
     required String name,
     required Map<Exercise, double> weightsKg,
     int? days,
+    List<TemplateWeekday>? weekdays,
     String Function(String english) translate = _identity,
   }) async {
-    final file = program.build(
+    final built = program.build(
       name: _requireName(name),
       weightsKg: weightsKg,
       days: days,
       translate: translate,
     );
-    final id = await importTemplate(file);
+    final id = await importTemplate(
+      weekdays == null ? built : built.withWeekdays(weekdays),
+    );
     await setCurrentRoutine(id);
     return id;
   }

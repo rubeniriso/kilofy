@@ -7,6 +7,7 @@ import 'package:gym_app/domain/dates.dart';
 import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/units.dart';
+import 'package:gym_app/home_tips_controller.dart';
 import 'package:gym_app/locale_controller.dart';
 import 'package:gym_app/theme_mode_controller.dart';
 import 'package:gym_app/weight_unit_controller.dart';
@@ -25,6 +26,13 @@ final localeControllerProvider = Provider<LocaleController>((ref) {
 
 final weightUnitControllerProvider = Provider<WeightUnitController>((ref) {
   final controller = WeightUnitController();
+  ref.onDispose(controller.dispose);
+  return controller;
+});
+
+/// The first tips on Home. The app overrides it with the saved one.
+final homeTipsProvider = Provider<HomeTipsController>((ref) {
+  final controller = HomeTipsController();
   ref.onDispose(controller.dispose);
   return controller;
 });

@@ -361,6 +361,9 @@ String _title(AppStrings s, String location) {
   if (location == '/exercises') {
     return s.text('Exercises');
   }
+  if (location == '/routines/new') {
+    return s.text('New routine');
+  }
   if (location.startsWith('/routines')) {
     return s.text('Routines');
   }

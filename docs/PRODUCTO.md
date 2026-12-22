@@ -23,6 +23,8 @@ Inicio, Ejercicios y Rutinas, más:
 
 ## Inicio
 
+Sin ninguna rutina, Inicio explica qué es una, enseña un ejemplo y los tres pasos para crearla, y ofrece **Crear rutina**, **Importar rutina** y **Restaurar copia**. Con rutinas pero ninguna actual, pide elegir una. La primera vez que hay un entreno que enseñar salen tres consejos sobre Entrenar, la semana y los accesos; se ven una sola vez (`homeTips` en `preferences.json`).
+
 Qué toca hoy en la rutina **actual**, a primera vista (épica #236):
 
 - El título es lo que hay hoy: «Hoy toca Pierna A», «Pierna A en curso», «Pierna A, hecho» u «Hoy descansas».
@@ -61,10 +63,10 @@ Si se han saltado entrenos sin decir nada, la app pregunta: **Hacerlo hoy** (cor
 
 ## Rutinas
 
-Varias rutinas, una actual. Al crear una se elige:
+Varias rutinas, una actual. La primera que se crea o importa queda como actual. Al crear una se elige:
 
 - **Desde cero**: static (sigue la semana), dynamic (cada día eliges el entrenamiento) o patrón (secuencia numerada que se repite desde una fecha, p. ej. Push, Pull, Legs, Rest, Rest). Una static se puede pasar a dynamic; no al revés.
-- **Programa**: 5/3/1, Push/Pull/Legs de 3 o 6 días, full body 3 días o torso/pierna 4 días. Los pesos se rellenan con tus récords.
+- **Programa**: 5/3/1, Push/Pull/Legs de 3 o 6 días, full body 3 días o torso/pierna 4 días. Son tres pasos: días por semana y plantilla que encaje, pesos con − y + (de tus récords, o la barra vacía con **No sé mis pesos**) y repaso de la semana, donde se arrastran los entrenos a otro día y se pone nombre.
 - **Plantilla de 12 semanas** al estilo 5×5 (ver abajo).
 - **Importar** un JSON que otra persona te haya pasado. *Export* copia ese JSON, con o sin historial.
 

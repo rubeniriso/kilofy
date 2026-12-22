@@ -7,6 +7,7 @@ import 'package:gym_app/backup/backup_files.dart';
 import 'package:gym_app/backup/backup_providers.dart';
 import 'package:gym_app/backup/backup_settings.dart';
 import 'package:gym_app/data/database.dart';
+import 'package:gym_app/home_tips_controller.dart';
 import 'package:gym_app/integrations/health_gateway.dart';
 import 'package:gym_app/integrations/health_settings.dart';
 import 'package:gym_app/integrations/integrations_binder.dart';
@@ -37,6 +38,7 @@ class GymApp extends StatelessWidget {
     this.backupFiles,
     this.healthSettings,
     this.health,
+    this.homeTips,
   });
 
   final ThemeModeController? themeMode;
@@ -65,6 +67,9 @@ class GymApp extends StatelessWidget {
   /// Health Connect itself. Tests pass a fake.
   final HealthGateway? health;
 
+  /// Whether the first tips are still to be shown, saved with the preferences.
+  final HomeTipsController? homeTips;
+
   @override
   Widget build(BuildContext context) {
     return ProviderScope(
@@ -87,6 +92,7 @@ class GymApp extends StatelessWidget {
         if (healthSettings != null)
           healthSettingsProvider.overrideWithValue(healthSettings!),
         if (health != null) healthGatewayProvider.overrideWithValue(health!),
+        if (homeTips != null) homeTipsProvider.overrideWithValue(homeTips!),
       ],
       child: const GymScaffold(),
     );

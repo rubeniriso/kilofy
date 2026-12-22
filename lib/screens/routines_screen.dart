@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:gym_app/data/gym_repository.dart';
 import 'package:gym_app/domain/routine_kind.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/providers.dart';
@@ -128,7 +129,7 @@ Future<void> showCreateRoutineSheet(BuildContext context, WidgetRef ref) {
               title: Text(sheetContext.s.text('Empty routine')),
               onTap: () {
                 Navigator.pop(sheetContext);
-                unawaited(_createEmpty(context, ref));
+                unawaited(createEmptyRoutine(context, ref));
               },
             ),
             ListTile(
@@ -146,7 +147,7 @@ Future<void> showCreateRoutineSheet(BuildContext context, WidgetRef ref) {
               title: Text(sheetContext.s.text('Import template')),
               onTap: () {
                 Navigator.pop(sheetContext);
-                unawaited(_import(context, ref));
+                unawaited(importRoutine(context, ref));
               },
             ),
           ],
@@ -156,7 +157,8 @@ Future<void> showCreateRoutineSheet(BuildContext context, WidgetRef ref) {
   );
 }
 
-Future<void> _createEmpty(BuildContext context, WidgetRef ref) async {
+/// Asks for a name and a type, and creates a routine without workouts.
+Future<void> createEmptyRoutine(BuildContext context, WidgetRef ref) async {
   final draft = await showDialog<_DraftRoutine>(
     context: context,
     builder: (context) => const _NewRoutineDialog(),
@@ -164,18 +166,39 @@ Future<void> _createEmpty(BuildContext context, WidgetRef ref) async {
   if (draft == null || !context.mounted) {
     return;
   }
-  await ref.mutate(
-    (repository) => repository.createRoutine(
+  final id = await ref.mutate((repository) async {
+    final id = await repository.createRoutine(
       draft.name,
       kind: draft.kind,
       patternStart: draft.kind == RoutineKind.customPattern
           ? ref.read(clockProvider)()
           : null,
-    ),
-  );
+    );
+    await _followIfNone(repository, id);
+    return id;
+  });
+  if (!context.mounted) {
+    return;
+  }
+  final editor = '/routines/$id?tab=3';
+  if (GoRouterState.of(context).matchedLocation == '/routines/new') {
+    // Back goes to where the new routine started, not to its steps.
+    context.pushReplacement(editor);
+  } else {
+    unawaited(context.push(editor));
+  }
 }
 
-Future<void> _import(BuildContext context, WidgetRef ref) async {
+/// A routine is current from the start when no other one is.
+Future<void> _followIfNone(GymRepository repository, int id) async {
+  final routines = await repository.listRoutines();
+  if (!routines.any((routine) => routine.isCurrent)) {
+    await repository.setCurrentRoutine(id);
+  }
+}
+
+/// Asks for a shared template and creates its routine.
+Future<void> importRoutine(BuildContext context, WidgetRef ref) async {
   final source = await showDialog<String>(
     context: context,
     builder: (context) => const _ImportDialog(),
@@ -184,9 +207,11 @@ Future<void> _import(BuildContext context, WidgetRef ref) async {
     return;
   }
   try {
-    final id = await ref.mutate(
-      (repository) => repository.importRoutine(source),
-    );
+    final id = await ref.mutate((repository) async {
+      final id = await repository.importRoutine(source);
+      await _followIfNone(repository, id);
+      return id;
+    });
     if (!context.mounted) {
       return;
     }

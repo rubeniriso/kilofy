@@ -55,6 +55,29 @@ class TemplateFile {
 
   /// Logged training, when the file was exported with it. Null otherwise.
   final TemplateHistory? history;
+
+  /// The same routine with its workouts on other days of the week.
+  TemplateFile withWeekdays(List<TemplateWeekday> weekdays) => TemplateFile(
+    name: name,
+    kind: kind,
+    increment: increment,
+    workouts: workouts,
+    restSeconds: restSeconds,
+    exerciseRestSeconds: exerciseRestSeconds,
+    progressionMode: progressionMode,
+    volume: volume,
+    rpe: rpe,
+    deload: deload,
+    anchorMonday: anchorMonday,
+    weekStart: weekStart,
+    startWeightsKg: startWeightsKg,
+    customExercises: customExercises,
+    weekdays: weekdays,
+    slots: slots,
+    patternStart: patternStart,
+    pattern: pattern,
+    history: history,
+  );
 }
 
 /// Everything the user logged on a routine: sessions with their sets, skipped

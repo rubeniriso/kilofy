@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:gym_app/backup/backup_settings.dart';
+import 'package:gym_app/home_tips_controller.dart';
 import 'package:gym_app/integrations/health_settings.dart';
 import 'package:gym_app/locale_controller.dart';
 import 'package:gym_app/rest_alerts/rest_alert_settings.dart';
@@ -26,6 +27,7 @@ class AppPreferences {
   final weightUnit = WeightUnitController();
   final backup = BackupSettings();
   final health = HealthSettings();
+  final homeTips = HomeTipsController();
 
   Future<void> _pending = Future.value();
 
@@ -57,6 +59,7 @@ class AppPreferences {
     weightUnit.addListener(_save);
     backup.addListener(_save);
     health.addListener(_save);
+    homeTips.addListener(_save);
   }
 
   @visibleForTesting
@@ -74,6 +77,9 @@ class AppPreferences {
     if (data['health'] case final Map<String, dynamic> saved) {
       health.apply(saved);
     }
+    if (data['homeTips'] case final Map<String, dynamic> saved) {
+      homeTips.apply(saved);
+    }
   }
 
   Map<String, dynamic> toJson() => {
@@ -85,6 +91,7 @@ class AppPreferences {
     ),
     'backup': backup.toJson(),
     'health': health.toJson(),
+    'homeTips': homeTips.toJson(),
   };
 
   /// Writes are chained so an older snapshot never lands after a newer one.
@@ -112,6 +119,7 @@ class AppPreferences {
     weightUnit.dispose();
     backup.dispose();
     health.dispose();
+    homeTips.dispose();
   }
 }
 
