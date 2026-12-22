@@ -66,6 +66,25 @@ bool inScheduleGap(DateTime day, Iterable<ScheduleShift> shifts) {
   return false;
 }
 
+/// Real date that what was on [day] moves to when [shift] is added, or null
+/// when a pull drops it.
+DateTime? dayAfterShift(DateTime day, ScheduleShift shift) {
+  final real = dateOnly(day);
+  final from = dateOnly(shift.from);
+  if (real.isBefore(from)) {
+    return real;
+  }
+  final moved = addCalendarDays(real, shift.days);
+  return moved.isBefore(from) ? null : moved;
+}
+
+/// Real date that what is on [day] goes back to when [shift] is removed.
+/// Days inside its gap stay.
+DateTime dayBeforeShift(DateTime day, ScheduleShift shift) {
+  final real = dateOnly(day);
+  return real.isBefore(shift.end) ? real : addCalendarDays(real, -shift.days);
+}
+
 /// First day that can count as missed.
 ///
 /// Nothing is missed before the first logged session. After that, the day

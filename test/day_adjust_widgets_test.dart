@@ -236,6 +236,32 @@ void main() {
     expect(labelIn('2026-12-09', 'C'), findsOneWidget);
   });
 
+  testWidgets('the week on Home moves a day by dragging it', (tester) async {
+    usePhone(tester);
+    final database = await seed(RoutineKind.staticWeek);
+    await pump(tester, database);
+    Finder day(int index) => find.byKey(Key('week-day-$index'));
+    Finder label(int index, String text) =>
+        find.descendant(of: day(index), matching: find.text(text));
+
+    // Friday onto Saturday, a rest day.
+    await dragTo(tester, day(4), day(5));
+    expect(label(4, 'C'), findsNothing);
+    expect(label(5, 'C'), findsOneWidget);
+    // Wednesday onto Saturday swaps them.
+    await dragTo(tester, day(2), day(5));
+    expect(label(2, 'C'), findsOneWidget);
+    expect(label(5, 'B'), findsOneWidget);
+    await tester.tap(find.text('Undo').last);
+    await tester.pumpAndSettle();
+    expect(label(2, 'B'), findsOneWidget);
+    expect(label(5, 'C'), findsOneWidget);
+    // A tap still opens the day.
+    await tester.tap(day(5));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('other-day')), findsOneWidget);
+  });
+
   testWidgets('the activity calendar drags a missed day to today and a '
       'logged one to the day it was done', (tester) async {
     usePhone(tester);

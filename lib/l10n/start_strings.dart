@@ -183,7 +183,8 @@ extension StartStrings on AppStrings {
           ),
           (
             'Tu semana, de un vistazo',
-            'Toca un día para ver qué entreno tiene. Los hechos llevan un tic.',
+            'Toca un día para ver qué entreno tiene. Mantenlo pulsado y '
+                'arrástralo para moverlo a otro día.',
           ),
           (
             'Cámbiala cuando quieras',
@@ -199,7 +200,8 @@ extension StartStrings on AppStrings {
           ),
           (
             'Your week at a glance',
-            'Tap a day to see its workout. The ones you did have a tick.',
+            'Tap a day to see its workout. Press and hold it, then drag, to '
+                'move it to another day.',
           ),
           (
             'Change it any time',

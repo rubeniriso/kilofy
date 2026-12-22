@@ -637,8 +637,8 @@ class GymRepository {
 
   /// Shifts the whole calendar of [routineId] from [from]: with positive
   /// [days] those days become rest and the plan comes that many days later;
-  /// with negative [days] the plan comes that many days earlier. Logged days
-  /// and single-day moves stay on their dates.
+  /// with negative [days] the plan comes that many days earlier. Days moved
+  /// or swapped by hand go along; logged days stay on their dates.
   Future<void> addRoutineOffset({
     required int routineId,
     required DateTime from,
@@ -696,20 +696,32 @@ class GymRepository {
     }
     final where = _db.update(_db.scheduleAdjustments)
       ..where((item) => item.id.equals(id));
-    if (row.kind == _offsetKind) {
-      await (_db.delete(
-        _db.scheduleAdjustments,
-      )..where((item) => item.id.equals(id))).go();
-      return;
-    }
+    final from = row.kind == _legacyShiftKind
+        ? addCalendarDays(parseIsoDate(row.fromDay), -row.shiftDays)
+        : parseIsoDate(row.fromDay);
     final today = formatIsoDate(dateOnly(now));
-    await where.write(
-      ScheduleAdjustmentsCompanion(
-        shiftDays: const Value(0),
-        kind: const Value(_skipKind),
-        fromDay: Value(row.fromDay.compareTo(today) > 0 ? row.fromDay : today),
-      ),
-    );
+    await _db.transaction(() async {
+      await _shiftPicks(
+        row.routineId,
+        (day) =>
+            dayBeforeShift(day, ScheduleShift(from: from, days: row.shiftDays)),
+      );
+      if (row.kind == _offsetKind) {
+        await (_db.delete(
+          _db.scheduleAdjustments,
+        )..where((item) => item.id.equals(id))).go();
+        return;
+      }
+      await where.write(
+        ScheduleAdjustmentsCompanion(
+          shiftDays: const Value(0),
+          kind: const Value(_skipKind),
+          fromDay: Value(
+            row.fromDay.compareTo(today) > 0 ? row.fromDay : today,
+          ),
+        ),
+      );
+    });
   }
 
   /// Moves today's workout and the rest of the plan [days] days later.
@@ -867,8 +879,9 @@ class GymRepository {
   }
 
   /// Brings the next planned workout to today, and the rest of the plan
-  /// with it. A workout planned for today is dropped.
-  Future<void> pullNextWorkout({
+  /// with it. A workout planned for today is dropped. Returns the day rows
+  /// it changed, for [undoPullNextWorkout].
+  Future<DayAdjustment> pullNextWorkout({
     required int routineId,
     required DateTime now,
   }) async {
@@ -882,7 +895,7 @@ class GymRepository {
     }
     // Skipping today first would leave a row that hides today's plan.
     await undoSkipToday(routineId: routineId, now: today);
-    await _addAdjustment(
+    return _addAdjustment(
       routineId,
       today,
       -calendarDaysBetween(today, next.date),
@@ -890,10 +903,11 @@ class GymRepository {
     );
   }
 
-  /// Takes back [pullNextWorkout] for today.
+  /// Takes back [pullNextWorkout] for today, with the [picks] it returned.
   Future<void> undoPullNextWorkout({
     required int routineId,
     required DateTime now,
+    required DayAdjustment picks,
   }) async {
     await (_db.delete(_db.scheduleAdjustments)..where(
           (row) =>
@@ -902,6 +916,7 @@ class GymRepository {
               row.kind.equals(_pullKind),
         ))
         .go();
+    await undoDayAdjustment(picks);
   }
 
   Future<Map<int, int>> _slotWorkouts(RoutineDetails routine) async {
@@ -931,22 +946,87 @@ class GymRepository {
     }
   }
 
-  Future<void> _addAdjustment(
+  /// Stores a calendar change and takes the days moved or swapped by hand
+  /// along with the plan. Returns those day rows as they were.
+  Future<DayAdjustment> _addAdjustment(
     int routineId,
     DateTime from,
     int days,
     String kind,
+  ) {
+    return _db.transaction(() async {
+      await _db
+          .into(_db.scheduleAdjustments)
+          .insert(
+            ScheduleAdjustmentsCompanion.insert(
+              routineId: routineId,
+              fromDay: formatIsoDate(from),
+              shiftDays: days,
+              kind: kind,
+            ),
+          );
+      if (days == 0) {
+        return DayAdjustment(routineId, const {});
+      }
+      return _shiftPicks(
+        routineId,
+        (day) => dayAfterShift(day, ScheduleShift(from: from, days: days)),
+      );
+    });
+  }
+
+  /// Moves the day rows of [routineId] to the date [move] gives, or drops
+  /// them when it gives null. Without this, days changed by hand would keep
+  /// the old plan while the rest of the calendar moves. Logged days stay.
+  Future<DayAdjustment> _shiftPicks(
+    int routineId,
+    DateTime? Function(DateTime day) move,
   ) async {
-    await _db
-        .into(_db.scheduleAdjustments)
-        .insert(
-          ScheduleAdjustmentsCompanion.insert(
-            routineId: routineId,
-            fromDay: formatIsoDate(from),
-            shiftDays: days,
-            kind: kind,
+    final picks = await _picksByDay(routineId);
+    final logged = await _loggedIsoDates(routineId);
+    String? target(String iso) {
+      if (logged.contains(iso)) {
+        return iso;
+      }
+      final day = move(parseIsoDate(iso));
+      return day == null ? null : formatIsoDate(day);
+    }
+
+    final after = <String, DayPick>{};
+    // Rows that keep their date win over the ones that land on it.
+    for (final stays in [true, false]) {
+      for (final pick in picks.values) {
+        final iso = target(pick.day);
+        if (iso == null || (iso == pick.day) != stays) {
+          continue;
+        }
+        if (!stays && logged.contains(iso)) {
+          continue;
+        }
+        final from = pick.movedFrom;
+        after.putIfAbsent(
+          iso,
+          () => pick.copyWith(
+            day: iso,
+            movedFrom: Value(from == null ? null : target(from)),
           ),
         );
+      }
+    }
+    final before = <String, DayPick?>{
+      for (final iso in {...picks.keys, ...after.keys})
+        if (picks[iso] != after[iso]) iso: picks[iso],
+    };
+    for (final iso in before.keys) {
+      await (_db.delete(_db.dayPicks)..where(
+            (row) => row.routineId.equals(routineId) & row.day.equals(iso),
+          ))
+          .go();
+      if (after[iso] case final pick?) {
+        await _db.into(_db.dayPicks).insert(pick);
+      }
+    }
+    return DayAdjustment(routineId, before);
   }
 
   /// Workout planned on calendar date [day], or null on rest, an empty

@@ -1339,7 +1339,7 @@ const _es = <String, String>{
   'Leave as rest': 'Dejar de descanso',
   'Day left as rest.': 'El día queda de descanso.',
   'Calendar offset': 'Desfase del calendario',
-  'Moves the whole plan from a day on. Later puts rest days first; earlier brings the next workouts forward. Logged days and single-day moves stay on their dates.': 'Mueve todo el plan a partir de un día. Retrasar mete días de descanso; adelantar trae antes los próximos entrenos. Los días registrados y los movidos a mano se quedan en su fecha.',
+  'Moves the whole plan from a day on. Later puts rest days first; earlier brings the next workouts forward. Days you moved by hand go along; logged days stay on their dates.': 'Mueve todo el plan a partir de un día. Retrasar mete días de descanso; adelantar trae antes los próximos entrenos. Los días movidos a mano van con él; los registrados se quedan en su fecha.',
   'The plan has no offset.': 'El plan no tiene desfase.',
   'Added by hand': 'Añadido a mano',
   'Postponed': 'Pospuesto',
