@@ -900,8 +900,6 @@ const _es = <String, String>{
   'Past day. The next sessions follow what you log here, unless they are already logged.': 'Día pasado. Las siguientes sesiones se recalculan con lo que registres aquí, salvo las que ya estén registradas.',
   'Train': 'Entrenar',
   'Autopilot': 'Autopilot',
-  'Runs on its own: logs each set as shown when you finish it.':
-      'Va solo: registra cada serie tal como está al terminarla.',
   'Day': 'Día',
   'Workout': 'Entrenamiento',
   'Progress': 'Progreso',
@@ -1447,4 +1445,11 @@ const _es = <String, String>{
   'Choose a routine in the app': 'Elige una rutina en la app',
   'Streak': 'Racha',
   'From Health Connect': 'De Health Connect',
+  'Skip rest': 'Saltar descanso',
+  'Reps done': 'Repeticiones hechas',
+  'Set saved': 'Serie guardada',
+  'Note': 'Nota',
+  'Timed sets follow each other on their own.': 'Las series por tiempo se encadenan solas.',
+  'Warm up': 'Calentar',
+  'Gear': 'Equipo',
 };

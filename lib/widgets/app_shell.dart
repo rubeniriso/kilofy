@@ -29,8 +29,11 @@ class AppShell extends StatelessWidget {
     final showMenu =
         location == '/' || location == '/routines' || location == '/exercises';
 
+    // These draw their own top row, with the day and its actions.
+    final ownBar = location.endsWith('/autopilot');
+
     return Scaffold(
-      appBar: AppBar(
+      appBar: ownBar ? null : AppBar(
         title: onHome ? const _Brand() : Text(_title(s, location)),
         centerTitle: onHome ? false : null,
         titleSpacing: onHome ? 0 : null,
@@ -275,7 +278,7 @@ class AppShell extends StatelessWidget {
       // or gestures), so no list or button stays under it. Screens don't
       // need their own bottom SafeArea.
       body: SafeArea(
-        top: false,
+        top: ownBar,
         child: Column(
           children: [
             AutopilotHeader(location: location),

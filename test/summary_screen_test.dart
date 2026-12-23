@@ -7,6 +7,8 @@ import 'package:gym_app/data/gym_repository.dart';
 import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/models.dart';
 
+import 'train_helpers.dart';
+
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   final thursday = DateTime(2026, 12, 10);
@@ -59,7 +61,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.byKey(const Key('autopilot-start')));
     await tester.pump();
-    await tester.tap(find.byKey(const Key('autopilot-toggle')));
+    await tapTrainMenu(tester, 'autopilot-toggle');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
     expect(
@@ -69,7 +71,7 @@ void main() {
     expect(find.text('Last time · 3 Dec', skipOffstage: false), findsOneWidget);
     expect(find.text('55 kg × 3, 3', skipOffstage: false), findsOneWidget);
 
-    await tester.tap(find.text('Next'));
+    await tester.tap(find.text('Set done'));
     await tester.pump();
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 100));
@@ -77,7 +79,7 @@ void main() {
     expect(find.byKey(const Key('record-badge')), findsOneWidget);
     await tester.pump(const Duration(seconds: 31));
     await tester.pump();
-    await tester.tap(find.text('Next'));
+    await tester.tap(find.text('Set done'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pump(const Duration(seconds: 121));

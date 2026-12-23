@@ -139,8 +139,7 @@ class AutopilotSession {
   final List<AutopilotStep> steps;
   var index = 0;
 
-  /// Runs on its own: each set is logged as shown when the lifter finishes
-  /// it, without stopping to check it.
+  /// Runs on its own: timed sets of an exercise follow each other.
   var autopilot = false;
 
   /// The rest that just ended can be stretched from the next set's screen.
@@ -511,14 +510,14 @@ class AutopilotController extends Notifier<AutopilotSession?> {
     _emit();
   }
 
-  /// The lifter finished the current set: start the rest. With autopilot
-  /// the set is logged as shown.
+  /// The lifter finished the current set: logs it as shown and starts the
+  /// rest. The rest screen can still correct it.
   Future<void> finishSet() async {
     final session = state;
     if (session == null || session.phase != AutopilotPhase.perform) {
       return;
     }
-    if (session.autopilot && !session.current.done) {
+    if (!session.current.done) {
       await logSet(session.current);
       if (state != session ||
           session.phase != AutopilotPhase.perform ||
@@ -529,13 +528,7 @@ class AutopilotController extends Notifier<AutopilotSession?> {
     if (session.current.group == null &&
         session.current.restSeconds == 0 &&
         session.upcoming?.drop == true) {
-      // Straight into the drop: the set is done as shown.
-      if (!session.current.done) {
-        await logSet(session.current);
-        if (state != session || !session.current.done) {
-          return;
-        }
-      }
+      // Straight into the drop.
       goToNextSet();
       return;
     }

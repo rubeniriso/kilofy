@@ -123,6 +123,11 @@ abstract final class WarmupPalette {
       ? const Color(0xFFFFDE9C)
       : const Color(0xFF4A3300);
 
+  /// Amber for text and icons straight on a surface: at least 4.5:1.
+  static Color text(Brightness brightness) => brightness == Brightness.dark
+      ? const Color(0xFFE0B54A)
+      : const Color(0xFF7A5600);
+
   static Color border(Brightness brightness) => brightness == Brightness.dark
       ? const Color(0xFFE0B54A)
       : const Color(0xFFB8860B);

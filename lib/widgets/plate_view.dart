@@ -18,9 +18,12 @@ Color plateColor(double kg) {
 
 /// The plates per side for a barbell weight, drawn on the bar and as chips.
 class PlateView extends StatelessWidget {
-  const PlateView({super.key, required this.load});
+  const PlateView({super.key, required this.load, this.compact = false});
 
   final PlateLoad load;
+
+  /// One line: a small bar and the plates in words, without a frame.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +33,10 @@ class PlateView extends StatelessWidget {
     final plates = load.perSide;
     final label = plates.isEmpty
         ? s.text('Empty bar')
-        : plates.map(s.weight).join(' · ');
+        : plates.map(s.weight).join(compact ? ' + ' : ' · ');
+    if (compact) {
+      return _compact(context, plates.isEmpty ? label : s.perSide(label));
+    }
     return Container(
       key: const Key('plate-view'),
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
@@ -136,6 +142,73 @@ class PlateView extends StatelessWidget {
     );
   }
 
+  Widget _compact(BuildContext context, String label) {
+    final s = context.s;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Padding(
+      key: const Key('plate-view'),
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          ExcludeSemantics(
+            child: SizedBox(
+              height: 46,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _bar(scheme, 20),
+                  for (final plate in load.perSide)
+                    Container(
+                      margin: const EdgeInsets.only(left: 2),
+                      width: plate >= 10 ? 9 : 7,
+                      height: 14 + 32 * (plate.clamp(1.25, 25) / 25),
+                      decoration: BoxDecoration(
+                        color: plateColor(plate),
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                  const SizedBox(width: 2),
+                  _bar(scheme, 14),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(
+                  s.barWeight(load.barKg),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                if (!load.exact)
+                  Text(
+                    load.belowBar
+                        ? s.text('Lighter than the bar.')
+                        : s.closestLoad(load.totalKg),
+                    key: const Key('plate-warning'),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.error,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _bar(ColorScheme scheme, double width) => Container(
     width: width,
     height: 8,
@@ -148,7 +221,9 @@ class PlateView extends StatelessWidget {
 
 /// [PlateView] for [targetKg] with the bar and plates of the user's gym.
 class GymPlateView extends ConsumerWidget {
-  const GymPlateView({super.key, required this.targetKg});
+  const GymPlateView({super.key, required this.targetKg, this.compact = false});
+
+  final bool compact;
 
   final double targetKg;
 
@@ -156,6 +231,7 @@ class GymPlateView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final gym = ref.watch(gymSetupProvider).value ?? GymSetup.kilograms;
     return PlateView(
+      compact: compact,
       load: loadBar(targetKg, barKg: gym.barKg, plates: gym.platesKg),
     );
   }

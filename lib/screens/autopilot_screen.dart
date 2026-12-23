@@ -21,6 +21,7 @@ import 'package:gym_app/widgets/extra_rest_icon.dart';
 import 'package:gym_app/widgets/gym_crowd_sheet.dart';
 import 'package:gym_app/widgets/superset_header.dart';
 import 'package:gym_app/widgets/rep_range.dart';
+import 'package:gym_app/widgets/screen_bar.dart';
 import 'package:gym_app/widgets/strength_set_row.dart';
 import 'package:gym_app/widgets/plate_view.dart';
 import 'package:gym_app/widgets/workout_changes.dart';
@@ -314,7 +315,11 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
         'add-set' => _addSet(shown!),
         'remove-set' => _removeSet(shown!),
         'add-exercise' => _addExercise(),
-        _ => _history(),
+        'autopilot' => _controller.setAutopilot(!session.autopilot),
+        'end' => _end(),
+        'history' => _history(),
+        // The rest changes the row leaves out: rest-minus-30…
+        _ => _controller.addRest(int.parse(value)),
       },
       itemBuilder: (context) => [
         if (shown != null) ...[
@@ -349,6 +354,39 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
           child: ListTile(
             leading: const Icon(Icons.history),
             title: Text(s.text('Changes today')),
+          ),
+        ),
+        if (session.phase == AutopilotPhase.rest)
+          for (final (seconds, key) in const [
+            (-30, 'rest-minus-30'),
+            (-5, 'rest-minus-5'),
+            (5, 'rest-plus-5'),
+          ])
+            PopupMenuItem(
+              key: Key(key),
+              value: '$seconds',
+              child: ListTile(
+                leading: const Icon(Icons.timer_outlined),
+                title: Text(s.restChange(seconds)),
+              ),
+            ),
+        if (session.phase != AutopilotPhase.finished)
+          CheckedPopupMenuItem(
+            key: const Key('autopilot-toggle'),
+            value: 'autopilot',
+            checked: session.autopilot,
+            child: Tooltip(
+              message: s.text('Timed sets follow each other on their own.'),
+              child: Text(s.text('Autopilot')),
+            ),
+          ),
+        const PopupMenuDivider(),
+        PopupMenuItem(
+          key: const Key('autopilot-end'),
+          value: 'end',
+          child: ListTile(
+            leading: const Icon(Icons.stop_circle_outlined),
+            title: Text(s.text('End workout')),
           ),
         ),
       ],
@@ -611,27 +649,33 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
     final session = ref.watch(autopilotProvider);
     final s = context.s;
     if (session == null) {
-      if (_loading) {
-        return const SizedBox.shrink();
-      }
       final preview = _preview;
-      if (preview != null) {
-        return _overview(preview);
-      }
-      if (_empty) {
-        return Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text(
-              s.text(
-                'Train mode is for strength sets. Intervals stay on the log.',
-              ),
-              textAlign: TextAlign.center,
-            ),
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ScreenBar(title: s.text('Train'), onBack: _leave),
+          Expanded(
+            child: _loading
+                ? const SizedBox.shrink()
+                : preview != null
+                ? _overview(preview)
+                : Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        _empty
+                            ? s.text(
+                                'Train mode is for strength sets. '
+                                'Intervals stay on the log.',
+                              )
+                            : s.todayMessage(_unavailable),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ),
           ),
-        );
-      }
-      return Center(child: Text(s.todayMessage(_unavailable)));
+        ],
+      );
     }
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -640,123 +684,49 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 8, 0),
-          child: Row(
+        ScreenBar(
+          title: s.workoutName(session.form.workoutName),
+          onBack: _leave,
+          subtitle: Row(
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      s.workoutName(session.form.workoutName),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleMedium,
-                    ),
-                    if (session.expectedEnd case final end?)
-                      Text(
-                        s.expectedEnd(end, session.timeLeft!),
-                        key: const Key('autopilot-eta'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              Text(
-                '${session.doneCount}/${steps.length}',
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-              IconButton(
-                key: const Key('autopilot-undo'),
-                tooltip: s.text('Undo last change'),
-                onPressed:
-                    !(ref
-                            .watch(
-                              dayHasChangesProvider((
-                                routineId: session.form.routineId,
-                                iso: formatIsoDate(session.form.day),
-                              )),
-                            )
-                            .value ??
-                        false)
-                    ? null
-                    : () => _undo(),
-                icon: const Icon(Icons.undo),
-              ),
-              _moreMenu(session),
-              IconButton(
-                key: const Key('autopilot-summary'),
-                tooltip: s.text('Summary'),
-                onPressed: () => showAutopilotSummary(context),
-                icon: const Icon(Icons.view_list_outlined),
-              ),
-              IconButton(
-                key: const Key('autopilot-end'),
-                tooltip: s.text('End workout'),
-                onPressed: _end,
-                icon: const Icon(Icons.close),
-              ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(8, 0, 8, 0),
-          child: Row(
-            children: [
-              IconButton(
-                key: const Key('autopilot-prev'),
-                tooltip: s.text('Previous set'),
-                onPressed: (session.viewIndex ?? session.liveIndex) > 0
-                    ? _controller.viewPrevious
-                    : null,
-                icon: const Icon(Icons.chevron_left),
-              ),
-              for (var index = 0; index < steps.length; index++) ...[
-                if (index > 0) const SizedBox(width: 3),
+              Text('${session.doneCount}/${steps.length}'),
+              if (session.expectedEnd case final end?)
                 Expanded(
-                  child: GestureDetector(
-                    key: Key('autopilot-progress-$index'),
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => _controller.viewStep(index),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: Container(
-                        height: index == session.viewIndex ? 8 : 4,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(2),
-                          color: steps[index].warmup && !steps[index].done
-                              ? WarmupPalette.border(theme.brightness)
-                              : steps[index].done
-                              ? scheme.primary
-                              : index == session.index &&
-                                    phase == AutopilotPhase.perform
-                              ? scheme.primary.withValues(alpha: 0.4)
-                              : scheme.surfaceContainerHighest,
-                        ),
-                      ),
-                    ),
+                  child: Text(
+                    ' · ${s.expectedEnd(end, session.timeLeft!)}',
+                    key: const Key('autopilot-eta'),
                   ),
                 ),
-              ],
-              IconButton(
-                key: const Key('autopilot-forward'),
-                tooltip: s.text('Next set'),
-                onPressed: _controller.canViewNext
-                    ? _controller.viewNext
-                    : null,
-                icon: const Icon(Icons.chevron_right),
-              ),
             ],
           ),
+          actions: [
+            IconButton(
+              key: const Key('autopilot-undo'),
+              tooltip: s.text('Undo last change'),
+              onPressed:
+                  !(ref
+                          .watch(
+                            dayHasChangesProvider((
+                              routineId: session.form.routineId,
+                              iso: formatIsoDate(session.form.day),
+                            )),
+                          )
+                          .value ??
+                      false)
+                  ? null
+                  : () => _undo(),
+              icon: const Icon(Icons.undo),
+            ),
+            IconButton(
+              key: const Key('autopilot-summary'),
+              tooltip: s.text('All sets'),
+              onPressed: () => showAutopilotSummary(context),
+              icon: const Icon(Icons.view_list_outlined),
+            ),
+            _moreMenu(session),
+          ],
         ),
+        _progress(session),
         Expanded(
           // Swipe left for the next set, right for the previous one.
           child: GestureDetector(
@@ -770,15 +740,19 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
                 _controller.viewPrevious();
               }
             },
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
-              children: [
+            child: ThumbLayout(
+              top: [
                 if (session.viewIndex != null)
                   ..._review(session, session.steps[session.viewIndex!])
                 else if (phase == AutopilotPhase.perform)
                   ..._perform(session.current)
                 else
                   ..._confirm(session),
+              ],
+              bottom: [
+                if (session.viewIndex == null &&
+                    phase == AutopilotPhase.perform)
+                  ..._performControls(session.current),
                 if (session.error != null) ...[
                   const SizedBox(height: 12),
                   Text(
@@ -794,7 +768,7 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
           top: false,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-            child: _withAutopilotTick(session, switch (phase) {
+            child: switch (phase) {
               _ when session.viewIndex != null => FilledButton.tonalIcon(
                 key: const Key('autopilot-back-live'),
                 onPressed: _controller.backToLive,
@@ -811,27 +785,35 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
                       session.upcoming?.groupTag != null =>
                 FilledButton(
                   key: const Key('superset-next'),
+                  style: _bigButton,
                   onPressed: _controller.finishSet,
                   child: Text(s.doneGoTo(session.upcoming!.groupTag!)),
                 ),
-              AutopilotPhase.perform => FilledButton(
+              AutopilotPhase.perform => FilledButton.icon(
+                key: const Key('autopilot-set-done'),
+                style: _bigButton,
                 onPressed: _controller.finishSet,
-                child: Text(s.text('Next')),
+                icon: const Icon(Icons.check),
+                label: Text(s.text('Set done')),
               ),
               AutopilotPhase.rest when !session.restOver => Row(
                 children: [
                   _pauseButton(session, 'autopilot'),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: FilledButton.tonal(
+                    child: FilledButton.icon(
+                      key: const Key('autopilot-skip-rest'),
+                      style: _bigButton,
                       onPressed: _controller.skipRest,
-                      child: Text(s.text('Skip')),
+                      icon: const Icon(Icons.skip_next),
+                      label: Text(s.text('Skip rest')),
                     ),
                   ),
                 ],
               ),
               AutopilotPhase.rest => FilledButton.icon(
                 key: const Key('autopilot-next-set'),
+                style: _bigButton,
                 onPressed: _controller.goToNextSet,
                 icon: const Icon(Icons.arrow_forward),
                 label: Text(
@@ -859,10 +841,63 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
                   ),
                 ],
               ),
-            }),
+            },
           ),
         ),
       ],
+    );
+  }
+
+  /// One dash per set, grouped by exercise. A tap opens that set; the list
+  /// of all sets and the swipe do the same.
+  Widget _progress(AutopilotSession session) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final steps = session.steps;
+    final shown = session.viewIndex ?? session.liveIndex;
+    return Semantics(
+      label: context.s.setsDone(session.doneCount, steps.length),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Row(
+          children: [
+            for (var index = 0; index < steps.length; index++) ...[
+              if (index > 0)
+                SizedBox(
+                  width: steps[index].exercise == steps[index - 1].exercise
+                      ? 2
+                      : 7,
+                ),
+              Expanded(
+                child: GestureDetector(
+                  key: Key('autopilot-progress-$index'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _controller.viewStep(index),
+                  child: SizedBox(
+                    height: 24,
+                    child: Center(
+                      child: Container(
+                        height: index == shown ? 8 : 5,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(4),
+                          color: steps[index].warmup && !steps[index].done
+                              ? WarmupPalette.border(theme.brightness)
+                              : steps[index].done
+                              ? scheme.primary
+                              : index == session.index &&
+                                    session.phase == AutopilotPhase.perform
+                              ? scheme.primary.withValues(alpha: 0.5)
+                              : scheme.surfaceContainerHighest,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 
@@ -895,6 +930,7 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
           Expanded(
             child: FilledButton.tonalIcon(
               key: const Key('hold-go'),
+              style: _bigButton,
               onPressed: _controller.startHoldNow,
               icon: const Icon(Icons.play_arrow),
               label: Text(s.holdStart(session.current.displayReps)),
@@ -906,6 +942,7 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
     if (!session.holding) {
       return FilledButton.icon(
         key: const Key('hold-start'),
+        style: _bigButton,
         onPressed: _controller.beginHold,
         icon: const Icon(Icons.timer_outlined),
         label: Text(s.holdStart(session.current.displayReps)),
@@ -918,6 +955,7 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
         Expanded(
           child: FilledButton.tonalIcon(
             key: const Key('hold-stop'),
+            style: _bigButton,
             onPressed: _controller.finishHold,
             icon: const Icon(Icons.stop),
             label: Text(
@@ -938,62 +976,37 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
     return ms <= 0 ? 0 : (ms + 999) ~/ 1000;
   }
 
-  /// Puts the autopilot tick beside the main button while sets remain.
-  Widget _withAutopilotTick(AutopilotSession session, Widget button) {
-    if (session.phase == AutopilotPhase.finished) {
-      return button;
-    }
-    final s = context.s;
-    return Row(
-      children: [
-        Tooltip(
-          message: s.text(
-            'Runs on its own: logs each set as shown when you finish it.',
-          ),
-          child: FilterChip(
-            key: const Key('autopilot-toggle'),
-            label: Text(s.text('Autopilot')),
-            selected: session.autopilot,
-            onSelected: _controller.setAutopilot,
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(child: button),
-      ],
-    );
-  }
+  /// The button of the moment, easy to hit between sets.
+  static final _bigButton = FilledButton.styleFrom(
+    minimumSize: const Size(64, 64),
+  );
 
   List<Widget> _perform(AutopilotStep step) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final s = context.s;
-    // A rep range keeps showing the range; the ruler takes the reps done.
-    final ranged = step.exercise.timed ? null : step.range;
     final brightness = theme.brightness;
     final session = ref.read(autopilotProvider)!;
     final form = session.form;
-    final linkedEquipment =
-        ref.watch(exerciseEquipmentProvider(step.exercise.storageKey)).value ??
-        const [];
+    final barbell = step.exercise.equipment == Equipment.barbell;
     return [
       if (step.group != null) ...[
-        const SizedBox(height: 8),
         SupersetHeader(step: step, next: session.upcoming),
-        const SizedBox(height: 16),
-      ] else
-        const SizedBox(height: 40),
+        const SizedBox(height: 12),
+      ],
       InkWell(
         key: const Key('autopilot-exercise-history'),
         borderRadius: BorderRadius.circular(12),
         onTap: () => openExerciseHistory(context, step.exercise),
         child: Text(
           s.exerciseName(step.exercise),
-          textAlign: TextAlign.center,
           style: theme.textTheme.headlineMedium,
         ),
       ),
-      const SizedBox(height: 8),
+      const SizedBox(height: 4),
       if (step.warmup)
         Align(
+          alignment: Alignment.centerLeft,
           child: Container(
             key: const Key('autopilot-warmup-badge'),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
@@ -1013,56 +1026,81 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
       else
         Text(
           stepTitle(s, step),
-          textAlign: TextAlign.center,
-          style: theme.textTheme.titleLarge?.copyWith(
-            color: theme.colorScheme.primary,
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontSize: 18,
+            color: scheme.primary,
           ),
         ),
-      const SizedBox(height: 32),
+      LastTimeCard(
+        day: form.day,
+        exercise: step.exercise,
+        targetReps: step.targetReps,
+        equipmentId: step.equipmentId,
+      ),
+      const SizedBox(height: 14),
       // Tap the weight to change it, or the reps, before doing the set.
-      Align(
-        child: Material(
-          color: theme.colorScheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(24),
-          child: InkWell(
-            key: const Key('autopilot-perform-edit'),
-            borderRadius: BorderRadius.circular(24),
-            onTap: () => _edit(step),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 10, 14, 10),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: Text(
-                      strengthSetLabel(
-                        step.displayKg,
-                        ranged == null ? step.displayReps : ranged.min,
-                        repsMax: ranged != null
-                            ? ranged.max
-                            : step.edited
-                            ? null
-                            : step.placeholderRepsMax,
-                        exercise: step.exercise,
-                        unit: context.s.unit,
-                      ),
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.displaySmall?.copyWith(
-                        fontWeight: FontWeight.w500,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+      Card(
+        margin: EdgeInsets.zero,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            InkWell(
+              key: const Key('autopilot-perform-edit'),
+              onTap: () => _edit(step),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            s.text(step.exercise.timed ? 'Duration' : 'Weight'),
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              _loadLabel(step),
+                              key: const Key('autopilot-load'),
+                              style: theme.textTheme.displayMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: -1,
+                                height: 1.15,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Icon(
-                    Icons.edit_outlined,
-                    semanticLabel: s.text('Edit set'),
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ],
+                    CircleAvatar(
+                      radius: 24,
+                      backgroundColor: scheme.secondaryContainer,
+                      foregroundColor: scheme.onSecondaryContainer,
+                      child: Icon(
+                        Icons.edit_outlined,
+                        semanticLabel: s.text('Edit set'),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
+            if (barbell) ...[
+              const Divider(height: 1, indent: 16, endIndent: 16),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: GymPlateView(targetKg: step.displayKg, compact: true),
+              ),
+            ],
+          ],
         ),
       ),
       // A timed set shows its countdown big while it runs.
@@ -1080,9 +1118,7 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
           textAlign: TextAlign.center,
           style: theme.textTheme.displayLarge?.copyWith(
             fontWeight: FontWeight.w600,
-            color: session.paused
-                ? theme.colorScheme.onSurfaceVariant
-                : theme.colorScheme.primary,
+            color: session.paused ? scheme.onSurfaceVariant : scheme.primary,
             fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
@@ -1093,73 +1129,123 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
             textAlign: TextAlign.center,
           ),
       ],
+      ExerciseNotes(
+        routineId: form.routineId,
+        workoutId: form.workoutId,
+        day: form.day,
+        exercise: step.exercise,
+        hideEmpty: true,
+      ),
+    ];
+  }
+
+  /// The load of a set on its own. The reps have their own ruler.
+  String _loadLabel(AutopilotStep step) {
+    final s = context.s;
+    if (step.exercise.timed) {
+      return '${step.displayReps} s';
+    }
+    if (step.exercise.isBodyweight) {
+      final load = s.load(step.displayKg);
+      return load.isEmpty ? s.text('Bodyweight') : load;
+    }
+    return s.weightWithUnit(step.displayKg);
+  }
+
+  /// Reps and the less used actions, at the bottom of the set screen.
+  List<Widget> _performControls(AutopilotStep step) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final s = context.s;
+    final form = ref.read(autopilotProvider)!.form;
+    // A rep range keeps showing the range; the ruler takes the reps done.
+    final ranged = step.exercise.timed ? null : step.range;
+    final target = ranged == null
+        ? '${step.placeholderReps}'
+        : '${ranged.min}–${ranged.max}';
+    return [
       // Slide or step the reps done; timed sets count seconds on their own.
       if (!step.exercise.timed) ...[
-        const SizedBox(height: 20),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                s.text('Reps done'),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+            Text(
+              s.targetReps(target),
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: scheme.primary,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
         RepRangeRuler(
           key: const Key('autopilot-rep-ruler'),
           range: ranged,
+          caption: false,
           value: step.displayReps,
           // A range already fits the row; − / + stay in the set sheet.
           steppers: ranged == null,
           onChanged: (reps) =>
               _controller.editSet(step, step.displayKg, reps, rpe: step.rpe),
         ),
+        const SizedBox(height: 14),
       ],
-      const SizedBox(height: 28),
-      Wrap(
-        alignment: WrapAlignment.center,
-        spacing: 10,
-        runSpacing: 10,
+      Row(
         children: [
           if (ref.read(autopilotProvider)?.canExtendRest ?? false)
-            OutlinedButton.icon(
+            _Tool(
               key: const Key('autopilot-extra-rest'),
-              onPressed: _controller.extendRest,
-              icon: const ExtraRestIcon(),
-              label: Text(s.extraRest(extraRestSeconds)),
+              icon: const ExtraRestIcon(size: 22),
+              label: s.extraRest(extraRestSeconds),
+              onTap: _controller.extendRest,
             ),
-          if (linkedEquipment.isNotEmpty || step.equipmentId != null)
-            OutlinedButton.icon(
-              key: const Key('autopilot-equipment'),
-              onPressed: () => _pickEquipment(step),
-              icon: const Icon(Icons.precision_manufacturing_outlined),
-              label: Text(
-                equipmentName(
-                      ref.watch(equipmentItemsProvider).value,
-                      step.equipmentId,
-                    ) ??
-                    s.text('Equipment'),
-              ),
-            ),
-          OutlinedButton.icon(
-            key: const Key('autopilot-swap'),
-            onPressed: () => _swap(step),
-            icon: const Icon(Icons.swap_horiz),
-            label: Text(s.text('Swap exercise')),
-          ),
           if (_controller.canAddWarmup)
-            OutlinedButton.icon(
+            _Tool(
               key: const Key('autopilot-add-warmup'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: WarmupPalette.border(brightness),
-                side: BorderSide(color: WarmupPalette.border(brightness)),
-              ),
-              onPressed: () => _addWarmup(step),
-              icon: const Icon(Icons.local_fire_department_outlined),
-              label: Text(s.text('Add warm-up')),
+              icon: const Icon(Icons.local_fire_department_outlined, size: 22),
+              label: s.text('Warm up'),
+              color: WarmupPalette.text(theme.brightness),
+              onTap: () => _addWarmup(step),
             ),
-        ],
-      ),
-      const SizedBox(height: 12),
-      ExerciseAids(
-        routineId: form.routineId,
-        workoutId: form.workoutId,
-        day: form.day,
-        exercise: step.exercise,
-        targetReps: step.targetReps,
-        weightKg: step.displayKg,
-        equipmentId: step.equipmentId,
+          _Tool(
+            key: const Key('autopilot-swap'),
+            icon: const Icon(Icons.swap_horiz, size: 22),
+            label: s.text('Swap'),
+            semanticLabel: s.text('Swap exercise'),
+            onTap: () => _swap(step),
+          ),
+          _Tool(
+            key: const Key('autopilot-equipment'),
+            icon: const Icon(Icons.precision_manufacturing_outlined, size: 22),
+            label:
+                equipmentName(
+                  ref.watch(equipmentItemsProvider).value,
+                  step.equipmentId,
+                ) ??
+                s.text('Gear'),
+            onTap: () => _pickEquipment(step),
+          ),
+          _Tool(
+            key: const Key('autopilot-note'),
+            icon: const Icon(Icons.sticky_note_2_outlined, size: 22),
+            label: s.text('Note'),
+            onTap: () => editExerciseNotes(
+              context,
+              ref,
+              routineId: form.routineId,
+              workoutId: form.workoutId,
+              day: form.day,
+              exercise: step.exercise,
+            ),
+          ),
+        ].expandGap(8),
       ),
     ];
   }
@@ -1298,11 +1384,11 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
             letterSpacing: 1.2,
           ),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 12),
         Center(
           child: SizedBox(
-            width: 196,
-            height: 196,
+            width: 172,
+            height: 172,
             child: Stack(
               fit: StackFit.expand,
               children: [
@@ -1341,78 +1427,48 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
             ),
           ),
         ),
-        const SizedBox(height: 24),
-        // The rest can be shortened or lengthened; beside it, a drop of
-        // the set just done ends the rest and comes straight away.
-        // The button stretches to the height of the rest buttons, whatever
-        // their density.
-        Stack(
+        const SizedBox(height: 18),
+        // The usual changes; the other steps are in the menu. A drop of the
+        // set just done ends the rest and comes straight away.
+        Row(
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    children: [
-                      for (final sign in const [-1, 1]) ...[
-                        if (sign == 1) const SizedBox(height: 10),
-                        Row(
-                          children: [
-                            for (final extra in const [5, 10, 30]) ...[
-                              Expanded(
-                                child: OutlinedButton(
-                                  key: Key(
-                                    'rest-${sign < 0 ? 'minus' : 'plus'}-$extra',
-                                  ),
-                                  // Narrow, to leave room for the drop.
-                                  style: OutlinedButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 4,
-                                    ),
-                                  ),
-                                  onPressed: () =>
-                                      _controller.addRest(sign * extra),
-                                  child: Text(sign < 0 ? '−$extra' : '+$extra'),
-                                ),
-                              ),
-                              if (extra != 30) const SizedBox(width: 10),
-                            ],
-                          ],
-                        ),
-                      ],
-                    ],
+            for (final seconds in const [-10, 10, 30]) ...[
+              Expanded(
+                child: OutlinedButton(
+                  key: Key(
+                    'rest-${seconds < 0 ? 'minus' : 'plus'}-${seconds.abs()}',
                   ),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 52),
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    textStyle: theme.textTheme.titleMedium,
+                  ),
+                  onPressed: () => _controller.addRest(seconds),
+                  child: Text(s.restStep(seconds), maxLines: 1),
                 ),
-                if (_canDropNow(session)) const SizedBox(width: 94),
-              ],
-            ),
-            if (_canDropNow(session))
-              Positioned(
-                top: 0,
-                bottom: 0,
-                right: 0,
-                width: 84,
+              ),
+              if (seconds != 30) const SizedBox(width: 8),
+            ],
+            if (_canDropNow(session)) ...[
+              const SizedBox(width: 8),
+              Expanded(
                 child: FilledButton.tonal(
                   key: const Key('autopilot-add-drop'),
-                  onPressed: () => _addDropNow(confirming),
                   style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
+                    minimumSize: const Size(0, 52),
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
                   ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(Icons.south),
-                      const SizedBox(height: 4),
-                      Text(s.text('Drop set'), textAlign: TextAlign.center),
-                    ],
+                  onPressed: () => _addDropNow(confirming),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(s.text('Drop set')),
                   ),
                 ),
               ),
+            ],
           ],
         ),
-        const SizedBox(height: 28),
+        const SizedBox(height: 16),
       ] else ...[
         Text(
           s.text('Last set'),
@@ -1432,7 +1488,8 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
                     // During the rest, the set just done is "Last set".
                     if (resting)
                       TextSpan(
-                        text: '${s.text('Last set')} · ',
+                        text:
+                            '${s.text(confirming.done ? 'Set saved' : 'Last set')} · ',
                         style: theme.textTheme.labelLarge?.copyWith(
                           color: scheme.onSurfaceVariant,
                         ),
@@ -1490,7 +1547,7 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
         ),
       ],
       if (resting) ...[
-        const SizedBox(height: 14),
+        const SizedBox(height: 10),
         _UpNextCard(
           current: confirming,
           upcoming: upcoming,
@@ -1498,6 +1555,68 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
         ),
       ],
     ];
+  }
+}
+
+extension on List<Widget> {
+  /// Each child with the same width, [gap] apart.
+  List<Widget> expandGap(double gap) => [
+    for (final (index, child) in indexed) ...[
+      if (index > 0) SizedBox(width: gap),
+      Expanded(child: child),
+    ],
+  ];
+}
+
+/// A small tile with an icon over its name, for the less used actions of a
+/// set.
+class _Tool extends StatelessWidget {
+  const _Tool({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.color,
+    this.semanticLabel,
+  });
+
+  final Widget icon;
+  final String label;
+  final String? semanticLabel;
+  final Color? color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = this.color ?? theme.colorScheme.onSurface;
+    return Material(
+      color: theme.colorScheme.surfaceContainer,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+          child: Column(
+            children: [
+              IconTheme.merge(
+                data: IconThemeData(color: color),
+                child: icon,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                semanticsLabel: semanticLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelMedium?.copyWith(color: color),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -1528,9 +1647,7 @@ class _UpNextCard extends StatelessWidget {
       key: const Key('autopilot-up-next'),
       padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
       decoration: BoxDecoration(
-        color: switching
-            ? scheme.secondaryContainer
-            : scheme.surfaceContainerHigh,
+        color: scheme.primaryContainer,
         borderRadius: BorderRadius.circular(24),
       ),
       child: next == null
@@ -1645,7 +1762,7 @@ class _UpNextCard extends StatelessWidget {
                 ),
                 if (next.exercise.equipment == Equipment.barbell) ...[
                   const SizedBox(height: 12),
-                  GymPlateView(targetKg: next.displayKg),
+                  GymPlateView(targetKg: next.displayKg, compact: true),
                 ],
               ],
             ),

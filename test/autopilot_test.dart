@@ -6,6 +6,8 @@ import 'package:gym_app/data/gym_repository.dart';
 import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/models.dart';
 
+import 'train_helpers.dart';
+
 void main() {
   final anchor = DateTime(2026, 11, 2);
 
@@ -16,7 +18,7 @@ void main() {
 
     await _openAutopilot(tester);
     expect(find.byKey(const Key('autopilot-header')), findsNothing);
-    await tester.tap(find.text('Next'));
+    await tester.tap(find.text('Set done'));
     await tester.pump();
     expect(find.text('Rest'), findsOneWidget);
 
@@ -38,7 +40,7 @@ void main() {
     expect(find.text('1:20'), findsOneWidget);
     expect(find.byKey(const Key('autopilot-header')), findsNothing);
 
-    await tester.tap(find.text('Skip'));
+    await tester.tap(find.text('Skip rest'));
     await tester.pump();
     expect(find.text('Set 2 of 5'), findsOneWidget);
 
@@ -55,9 +57,9 @@ void main() {
     await _pump(tester, database, anchor);
 
     await _openAutopilot(tester);
-    await tester.tap(find.text('Next'));
+    await tester.tap(find.text('Set done'));
     await tester.pump();
-    await tester.tap(find.byKey(const Key('autopilot-end')));
+    await tapTrainMenu(tester, 'autopilot-end');
     await tester.pumpAndSettle();
     expect(find.text('End workout?'), findsOneWidget);
     await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
@@ -65,6 +67,33 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Kilofy'), findsOneWidget);
     expect(find.byKey(const Key('autopilot-header')), findsNothing);
+  });
+
+  testWidgets('«Set done» saves the set without autopilot', (tester) async {
+    _usePhone(tester);
+    final database = await _seed(restSeconds: 90);
+    await _pump(tester, database, anchor);
+
+    await _openAutopilot(tester);
+    await tester.tap(find.byKey(const Key('autopilot-set-done')));
+    await tester.pump();
+    expect(find.text('1/15'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('autopilot-skip-rest')));
+    await tester.pump();
+    expect(find.text('Set 2 of 5'), findsOneWidget);
+
+    final form = await tester.runAsync(
+      () => GymRepository(database).loadLogForm(anchor),
+    );
+    final squat = form!.exercises.firstWhere(
+      (exercise) => exercise.exercise == Exercise.squat,
+    );
+    expect(squat.strengthSets.where((set) => set.done), hasLength(1));
+
+    await tapTrainMenu(tester, 'autopilot-end');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('the next set comes up when the rest ends and can wait more', (
@@ -76,13 +105,13 @@ void main() {
 
     await _openAutopilot(tester);
     expect(find.byKey(const Key('autopilot-extra-rest')), findsNothing);
-    await tester.tap(find.text('Next'));
+    await tester.tap(find.text('Set done'));
     await tester.pump();
 
     await tester.pump(const Duration(seconds: 91));
     await tester.pump();
     expect(find.text('Set 2 of 5'), findsOneWidget);
-    expect(find.text('Next'), findsOneWidget);
+    expect(find.text('Set done'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('autopilot-extra-rest')));
     await tester.pump();
@@ -93,9 +122,9 @@ void main() {
     await tester.pump(const Duration(seconds: 31));
     await tester.pump();
     expect(find.text('Set 2 of 5'), findsOneWidget);
-    expect(find.text('Next'), findsOneWidget);
+    expect(find.text('Set done'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('autopilot-end')));
+    await tapTrainMenu(tester, 'autopilot-end');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
     await tester.pumpAndSettle();
@@ -109,9 +138,9 @@ void main() {
     await _pump(tester, database, anchor);
 
     await _openAutopilot(tester);
-    await tester.tap(find.byKey(const Key('autopilot-toggle')));
+    await tapTrainMenu(tester, 'autopilot-toggle');
     await tester.pump();
-    await tester.tap(find.text('Next'));
+    await tester.tap(find.text('Set done'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.text('Rest'), findsOneWidget);
@@ -120,9 +149,9 @@ void main() {
     await tester.pump(const Duration(seconds: 31));
     await tester.pump();
     expect(find.text('Set 2 of 5'), findsOneWidget);
-    expect(find.text('Next'), findsOneWidget);
+    expect(find.text('Set done'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('autopilot-end')));
+    await tapTrainMenu(tester, 'autopilot-end');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
     await tester.pumpAndSettle();
@@ -134,7 +163,7 @@ void main() {
     await _pump(tester, database, anchor);
 
     await _openAutopilot(tester);
-    await tester.tap(find.text('Next'));
+    await tester.tap(find.text('Set done'));
     await tester.pump();
     final card = find.byKey(const Key('autopilot-up-next'));
     expect(
@@ -151,9 +180,9 @@ void main() {
     );
 
     for (var set = 1; set < 5; set++) {
-      await tester.tap(find.text('Skip'));
+      await tester.tap(find.text('Skip rest'));
       await tester.pump();
-      await tester.tap(find.text('Next'));
+      await tester.tap(find.text('Set done'));
       await tester.pump();
     }
     expect(
@@ -164,7 +193,7 @@ void main() {
       find.descendant(of: card, matching: find.text('Set 1 of 5')),
       findsOneWidget,
     );
-    await tester.tap(find.byKey(const Key('autopilot-end')));
+    await tapTrainMenu(tester, 'autopilot-end');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
     await tester.pumpAndSettle();
@@ -191,12 +220,9 @@ void main() {
     await tester.tap(find.byKey(const Key('autopilot-start')));
     await tester.pump();
     expect(find.text('Set 1 of 5'), findsOneWidget);
-    await tester.tap(find.text('Next'));
+    await tester.tap(find.text('Set done'));
     await tester.pump();
-    await tester.tap(find.byKey(const Key('set-squat-0')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
-    await tester.tap(find.text('Skip'));
+    await tester.tap(find.text('Skip rest'));
     await tester.pump();
 
     await tester.tap(find.byKey(const Key('autopilot-summary')));
@@ -213,7 +239,7 @@ void main() {
     );
     await tester.tapAt(const Offset(20, 20));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('autopilot-end')));
+    await tapTrainMenu(tester, 'autopilot-end');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
     await tester.pumpAndSettle();
@@ -254,7 +280,7 @@ void main() {
     await tester.tapAt(const Offset(20, 20));
     await tester.pumpAndSettle();
     for (var set = 0; set < 5; set++) {
-      await tester.tap(find.text('Next'));
+      await tester.tap(find.text('Set done'));
       await tester.pump();
       if (set == 4) {
         final card = find.byKey(const Key('autopilot-up-next'));
@@ -263,11 +289,11 @@ void main() {
           findsOneWidget,
         );
       }
-      await tester.tap(find.text('Skip'));
+      await tester.tap(find.text('Skip rest'));
       await tester.pump();
     }
     expect(find.text('Barbell Row'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('autopilot-end')));
+    await tapTrainMenu(tester, 'autopilot-end');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
     await tester.pumpAndSettle();
@@ -281,21 +307,17 @@ void main() {
       await _pump(tester, database, anchor);
 
       await _openAutopilot(tester);
-      await tester.tap(find.text('Next'));
+      await tester.tap(find.text('Set done'));
       await tester.pump();
-      await tester.tap(find.byKey(const Key('set-squat-0')));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
-      await tester.tap(find.text('Skip'));
+      await tester.tap(find.text('Skip rest'));
       await tester.pump();
       expect(find.text('Set 2 of 5'), findsOneWidget);
-      await tester.tap(find.text('Next'));
+      await tester.tap(find.text('Set done'));
       await tester.pump();
       await tester.pump(const Duration(seconds: 10));
       expect(find.text('1:20'), findsOneWidget);
 
-      await tester.tap(find.byKey(const Key('autopilot-prev')));
-      await tester.pump();
+      await swipeSet(tester, forward: false);
       expect(find.text('Set 1 of 5'), findsOneWidget);
       expect(find.byKey(const Key('autopilot-review-done')), findsOneWidget);
       expect(find.text('Rest · 1:20'), findsOneWidget);
@@ -309,8 +331,7 @@ void main() {
 
       expect(find.textContaining('Rest · 1:'), findsOneWidget);
 
-      await tester.tap(find.byKey(const Key('autopilot-forward')));
-      await tester.pump();
+      await swipeSet(tester, forward: true);
       expect(find.text('Rest'), findsOneWidget);
       expect(find.byKey(const Key('autopilot-back-live')), findsNothing);
 
@@ -322,7 +343,7 @@ void main() {
       );
       expect(squat.strengthSets.first.loggedReps, 3);
 
-      await tester.tap(find.byKey(const Key('autopilot-end')));
+      await tapTrainMenu(tester, 'autopilot-end');
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
       await tester.pumpAndSettle();
@@ -337,11 +358,8 @@ void main() {
     await _pump(tester, database, anchor);
 
     await _openAutopilot(tester);
-    await tester.tap(find.text('Next'));
+    await tester.tap(find.text('Set done'));
     await tester.pump();
-    await tester.tap(find.byKey(const Key('set-squat-0')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
     await tester.tap(find.byKey(const Key('autopilot-mark-warmup')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
@@ -350,7 +368,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Warm-up 1'), findsOneWidget);
 
-    await tester.tap(find.text('Skip'));
+    await tester.tap(find.text('Skip rest'));
     await tester.pump();
     expect(find.text('Set 1 of 4'), findsOneWidget);
 
@@ -363,7 +381,7 @@ void main() {
     expect(squat.strengthSets.first.warmup, isTrue);
     expect(squat.strengthSets.first.done, isTrue);
 
-    await tester.tap(find.byKey(const Key('autopilot-end')));
+    await tapTrainMenu(tester, 'autopilot-end');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
     await tester.pumpAndSettle();
@@ -387,14 +405,13 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
-    expect(find.text('30 kg × 3'), findsOneWidget);
+    expectTrainSet(tester, '30 kg', 3);
 
-    await tester.tap(find.byKey(const Key('autopilot-forward')));
-    await tester.pump();
+    await swipeSet(tester, forward: true);
     expect(find.text('Set 2 of 5'), findsOneWidget);
     expect(find.text('30 kg × 3'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('autopilot-end')));
+    await tapTrainMenu(tester, 'autopilot-end');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
     await tester.pumpAndSettle();
@@ -407,10 +424,10 @@ void main() {
     await _pump(tester, database, anchor);
 
     await _openAutopilot(tester);
-    await tester.tap(find.text('Next'));
+    await tester.tap(find.text('Set done'));
     await tester.pump();
     expect(
-      find.textContaining('Last set · Squat', findRichText: true),
+      find.textContaining('Set saved · Squat', findRichText: true),
       findsOneWidget,
     );
     final card = find.byKey(const Key('autopilot-up-next'));
@@ -422,7 +439,7 @@ void main() {
     );
     expect(
       find.descendant(of: card, matching: find.text('Empty bar')),
-      findsWidgets,
+      findsOneWidget,
     );
 
     await tester.tap(find.byKey(const Key('autopilot-up-next-edit')));
@@ -438,16 +455,16 @@ void main() {
     await tester.ensureVisible(find.byKey(const Key('plate-view')));
     await tester.pump();
     expect(
-      find.descendant(of: card, matching: find.text('10')),
+      find.descendant(of: card, matching: find.text('10 per side')),
       findsOneWidget,
     );
 
-    await tester.tap(find.text('Skip'));
+    await tester.tap(find.text('Skip rest'));
     await tester.pump();
-    expect(find.text('Set 2 of 5', skipOffstage: false), findsOneWidget);
-    expect(find.text('40 kg × 4', skipOffstage: false), findsOneWidget);
+    expect(find.text('Set 2 of 5'), findsOneWidget);
+    expectTrainSet(tester, '40 kg', 4);
 
-    await tester.tap(find.byKey(const Key('autopilot-end')));
+    await tapTrainMenu(tester, 'autopilot-end');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
     await tester.pumpAndSettle();
@@ -481,7 +498,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.byKey(const Key('autopilot-start')));
     await tester.pump();
-    await tester.tap(find.text('Next'));
+    await tester.tap(find.text('Set done'));
     await tester.pump();
     final card = find.byKey(const Key('autopilot-up-next'));
     expect(
@@ -489,7 +506,7 @@ void main() {
       findsOneWidget,
     );
 
-    await tester.tap(find.byKey(const Key('autopilot-end')));
+    await tapTrainMenu(tester, 'autopilot-end');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
     await tester.pumpAndSettle();
@@ -573,19 +590,21 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.byKey(const Key('autopilot-start')));
     await tester.pump();
-    expect(find.text('55 kg × 4–6'), findsOneWidget);
+    expect(find.text('55 kg'), findsOneWidget);
+    expect(find.text('target 4–6'), findsOneWidget);
     await tester.tap(find.byKey(const Key('rep-ruler-6')));
     await tester.pump();
-    // The big label keeps the range; the reps go to the set.
-    expect(find.text('55 kg × 4–6'), findsOneWidget);
-    await tester.tap(find.text('Next'));
+    // The target keeps the range; the reps go to the set.
+    expect(find.text('target 4–6'), findsOneWidget);
+    expectTrainSet(tester, '55 kg', 6);
+    await tester.tap(find.text('Set done'));
     await tester.pump();
     expect(find.text('55 kg × 6'), findsOneWidget);
     expect(find.byKey(const Key('range-bar-bench_press-0')), findsOneWidget);
     // Inside the range is not an override of the plan.
     expect(find.byKey(const Key('override-bench_press-0')), findsNothing);
 
-    await tester.tap(find.byKey(const Key('autopilot-end')));
+    await tapTrainMenu(tester, 'autopilot-end');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
     await tester.pumpAndSettle();
@@ -602,22 +621,22 @@ void main() {
     // − / + still step one rep.
     await tester.tap(find.byKey(const Key('rep-ruler-plus')));
     await tester.pump();
-    expect(find.text('20 kg × 6'), findsOneWidget);
+    expectTrainSet(tester, '20 kg', 6);
     await tester.tap(find.byKey(const Key('rep-ruler-minus')));
     await tester.pump();
-    expect(find.text('20 kg × 5'), findsOneWidget);
+    expectTrainSet(tester, '20 kg', 5);
     // Dragging the row left adds reps, dragging up adds them too.
     final tick = tester.getSize(find.byKey(const Key('rep-ruler-5'))).width;
     await tester.drag(ruler, Offset(-tick * 2.5, 0));
     await tester.pump();
-    expect(find.text('20 kg × 7'), findsOneWidget);
+    expectTrainSet(tester, '20 kg', 7);
     await tester.drag(ruler, Offset(0, tick * 3.5));
     await tester.pump();
-    expect(find.text('20 kg × 4'), findsOneWidget);
+    expectTrainSet(tester, '20 kg', 4);
     // Tapping a count next to it picks it.
     await tester.tap(find.byKey(const Key('rep-ruler-5')));
     await tester.pump();
-    expect(find.text('20 kg × 5'), findsOneWidget);
+    expectTrainSet(tester, '20 kg', 5);
   });
 
   testWidgets('a set can be deleted from the log after confirming', (
@@ -715,7 +734,7 @@ void main() {
     expect(find.text('Bench Press'), findsOneWidget);
     expect(find.text('Set 1 of 5'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('autopilot-end')));
+    await tapTrainMenu(tester, 'autopilot-end');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
     await tester.pumpAndSettle();
@@ -738,7 +757,7 @@ void main() {
     expect(find.text('Set 1 of 5'), findsOneWidget);
     expect(find.byKey(const Key('autopilot-review-pending')), findsNothing);
 
-    await tester.tap(find.byKey(const Key('autopilot-end')));
+    await tapTrainMenu(tester, 'autopilot-end');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
     await tester.pumpAndSettle();
@@ -756,9 +775,9 @@ void main() {
     await tester.enterText(find.byType(TextField).last, '4');
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
-    expect(find.text('25 kg × 4'), findsOneWidget);
+    expectTrainSet(tester, '25 kg', 4);
 
-    await tester.tap(find.byKey(const Key('autopilot-end')));
+    await tapTrainMenu(tester, 'autopilot-end');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
     await tester.pumpAndSettle();
@@ -778,29 +797,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('autopilot-warmup-badge')), findsOneWidget);
     expect(find.text('Warm-up 1'), findsOneWidget);
-    expect(find.text('10 kg × 5'), findsOneWidget);
+    expectTrainSet(tester, '10 kg', 5);
 
-    await tester.tap(find.text('Next'));
+    await tester.tap(find.text('Set done'));
     await tester.pump();
-    await tester.tap(find.byKey(const Key('set-squat-0')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
     final card = find.byKey(const Key('autopilot-up-next'));
     expect(
       find.descendant(of: card, matching: find.text('Set 1 of 5')),
       findsOneWidget,
     );
-    await tester.tap(find.text('Skip'));
+    await tester.tap(find.text('Skip rest'));
     await tester.pump();
     expect(find.text('Set 1 of 5'), findsOneWidget);
     expect(find.byKey(const Key('autopilot-add-warmup')), findsOneWidget);
 
-    await tester.tap(find.text('Next'));
+    await tester.tap(find.text('Set done'));
     await tester.pump();
-    await tester.tap(find.byKey(const Key('set-squat-1')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
-    await tester.tap(find.text('Skip'));
+    await tester.tap(find.text('Skip rest'));
     await tester.pump();
     expect(find.text('Set 2 of 5'), findsOneWidget);
     expect(find.byKey(const Key('autopilot-add-warmup')), findsNothing);
@@ -818,7 +831,7 @@ void main() {
     expect(squat.strengthSets[1].loggedKg, 20);
     expect(squat.strengthSets[2].done, isFalse);
 
-    await tester.tap(find.byKey(const Key('autopilot-end')));
+    await tapTrainMenu(tester, 'autopilot-end');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
     await tester.pumpAndSettle();
@@ -830,12 +843,9 @@ void main() {
     await _pump(tester, database, anchor);
 
     await _openAutopilot(tester);
-    await tester.tap(find.text('Next'));
+    await tester.tap(find.text('Set done'));
     await tester.pump();
-    await tester.tap(find.byKey(const Key('set-squat-0')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
-    await tester.tap(find.text('Skip'));
+    await tester.tap(find.text('Skip rest'));
     await tester.pump();
 
     await tester.tap(find.byKey(const Key('autopilot-swap')));
@@ -857,11 +867,8 @@ void main() {
 
     expect(find.text('Front Squat'), findsOneWidget);
     expect(find.text('Set 1 of 4'), findsOneWidget);
-    await tester.tap(find.text('Next'));
+    await tester.tap(find.text('Set done'));
     await tester.pump();
-    await tester.tap(find.byKey(const Key('set-front_squat-0')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
 
     final lifts = await tester.runAsync(() async {
       final repository = GymRepository(database);
@@ -872,7 +879,7 @@ void main() {
     expect(byExercise[Exercise.squat]!.reps, hasLength(1));
     expect(byExercise[Exercise.frontSquat]!.reps, hasLength(1));
 
-    await tester.tap(find.byKey(const Key('autopilot-end')));
+    await tapTrainMenu(tester, 'autopilot-end');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
     await tester.pumpAndSettle();
@@ -886,7 +893,7 @@ void main() {
     await _pump(tester, database, anchor);
 
     await _openAutopilot(tester);
-    await tester.tap(find.text('Next'));
+    await tester.tap(find.text('Set done'));
     await tester.pump();
     expect(find.text('Rest'), findsOneWidget);
     await tester.scrollUntilVisible(
@@ -901,9 +908,6 @@ void main() {
     );
     expect(chip.selected, isTrue);
 
-    await tester.tap(find.byKey(const Key('set-squat-0')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
     final form = await tester.runAsync(
       () => GymRepository(database).loadLogForm(anchor),
     );
@@ -912,7 +916,7 @@ void main() {
     );
     expect(squat.strengthSets.first.loggedRpe, 8.5);
 
-    await tester.tap(find.byKey(const Key('autopilot-end')));
+    await tapTrainMenu(tester, 'autopilot-end');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
     await tester.pumpAndSettle();
@@ -924,7 +928,7 @@ void main() {
     await _pump(tester, database, anchor);
 
     await _openAutopilot(tester);
-    await tester.tap(find.text('Next'));
+    await tester.tap(find.text('Set done'));
     await tester.pump();
     await tester.scrollUntilVisible(
       find.text('Up next'),
@@ -932,7 +936,7 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.byKey(const Key('autopilot-rpe-8')), findsNothing);
-    await tester.tap(find.byKey(const Key('autopilot-end')));
+    await tapTrainMenu(tester, 'autopilot-end');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
     await tester.pumpAndSettle();
@@ -944,16 +948,16 @@ void main() {
     await _pump(tester, database, anchor);
 
     await _openAutopilot(tester);
-    await tester.tap(find.text('Next'));
+    await tester.tap(find.text('Set done'));
     await tester.pump();
     expect(find.text('of 1:30'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('rest-minus-30')));
+    await tapTrainMenu(tester, 'rest-minus-30');
     await tester.pump();
     expect(find.text('of 1:00'), findsOneWidget);
     await tester.tap(find.byKey(const Key('rest-plus-10')));
     await tester.pump();
     expect(find.text('of 1:10'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('autopilot-end')));
+    await tapTrainMenu(tester, 'autopilot-end');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
     await tester.pumpAndSettle();

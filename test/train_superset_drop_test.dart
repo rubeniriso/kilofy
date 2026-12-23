@@ -7,6 +7,8 @@ import 'package:gym_app/data/database.dart';
 import 'package:gym_app/data/gym_repository.dart';
 import 'package:gym_app/domain/exercise.dart';
 
+import 'train_helpers.dart';
+
 void main() {
   final monday = DateTime(2026, 11, 2);
 
@@ -44,7 +46,7 @@ void main() {
   }
 
   Future<void> endTrain(WidgetTester tester) async {
-    await tester.tap(find.byKey(const Key('autopilot-end')));
+    await tapTrainMenu(tester, 'autopilot-end');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
     await tester.pumpAndSettle();
@@ -62,7 +64,7 @@ void main() {
     await startTrain(tester, database);
 
     // One squat set done: its rest is running.
-    await tester.tap(find.text('Next'));
+    await tester.tap(find.text('Set done'));
     await tester.pump();
     expect(find.text('Rest'), findsWidgets);
 
@@ -123,7 +125,7 @@ void main() {
     final database = await seed();
     await startTrain(tester, database);
 
-    await tester.tap(find.text('Next'));
+    await tester.tap(find.text('Set done'));
     await tester.pump();
     expect(find.text('Rest'), findsWidgets);
 
@@ -136,7 +138,7 @@ void main() {
     // Straight into the drop, no rest left.
     expect(find.text('Rest'), findsNothing);
     expect(find.text('Drop 1'), findsOneWidget);
-    expect(find.text('48 kg × 5'), findsOneWidget);
+    expectTrainSet(tester, '48 kg', 5);
     final steps = session(tester).steps;
     expect(steps[0].restSeconds, 0);
     expect(steps[1].drop, isTrue);

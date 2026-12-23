@@ -8,6 +8,8 @@ import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/records.dart';
 
+import 'train_helpers.dart';
+
 void main() {
   final monday = DateTime(2026, 11, 2);
 
@@ -125,11 +127,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Set 1 of 5'), findsOneWidget);
 
-    await tester.tap(find.text('Next'));
+    await tester.tap(find.text('Set done'));
     await tester.pump();
     // No rest: the drop is up and the set before it is logged.
     expect(find.text('Drop 1'), findsOneWidget);
-    expect(find.text('48 kg × 5'), findsOneWidget);
+    expectTrainSet(tester, '48 kg', 5);
     final form = await tester.runAsync(
       () => GymRepository(database).loadLogForm(monday),
     );
@@ -140,7 +142,7 @@ void main() {
     expect(squat.strengthSets[1].drop, isTrue);
     expect(squat.strengthSets, hasLength(6));
 
-    await tester.tap(find.byKey(const Key('autopilot-end')));
+    await tapTrainMenu(tester, 'autopilot-end');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
     await tester.pumpAndSettle();

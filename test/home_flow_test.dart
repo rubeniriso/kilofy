@@ -10,6 +10,8 @@ import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/schedule.dart';
 
+import 'train_helpers.dart';
+
 void main() {
   final anchor = DateTime(2026, 11, 2);
 
@@ -896,17 +898,13 @@ void main() {
     await tester.tap(find.byKey(const Key('autopilot-start')));
     await tester.pump();
     expect(find.text('Set 1 of 5'), findsOneWidget);
-    expect(find.text('Next'), findsOneWidget);
-    await tester.tap(find.text('Next'));
+    expect(find.text('Set done'), findsOneWidget);
+    await tester.tap(find.text('Set done'));
     await tester.pump();
     expect(find.text('Rest'), findsOneWidget);
-    expect(find.text('+5'), findsOneWidget);
-    expect(find.text('+10'), findsOneWidget);
-    expect(find.text('+30'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('set-squat-0')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
-    await tester.tap(find.text('+5'));
+    expect(find.text('+10 s'), findsOneWidget);
+    expect(find.text('+30 s'), findsOneWidget);
+    await tapTrainMenu(tester, 'rest-plus-5');
     await tester.pump(const Duration(seconds: 3));
     expect(find.text('Set 1 of 5'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
