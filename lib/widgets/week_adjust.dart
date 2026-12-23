@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:gym_app/domain/dates.dart';
 import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/schedule.dart';
 import 'package:gym_app/l10n/app_strings.dart';
+import 'package:gym_app/l10n/home_strings.dart';
 import 'package:gym_app/providers.dart';
+import 'package:gym_app/theme.dart';
 import 'package:gym_app/widgets/database_view.dart';
 import 'package:gym_app/widgets/plan_day_card.dart';
 import 'package:gym_app/widgets/skip_today.dart';
+import 'package:gym_app/widgets/swap_workout.dart';
 
 /// The 7 dated plan days of one week of a routine.
 final planWeekProvider =
@@ -24,7 +28,7 @@ final planWeekProvider =
       );
     });
 
-/// "This week" of a weekly routine: dated day cards that can be dragged to
+/// "This week" of a weekly or pattern routine: dated day cards that can be dragged to
 /// move workouts on those dates only. Arrows change the week.
 class WeekAdjustView extends ConsumerStatefulWidget {
   const WeekAdjustView({
@@ -89,21 +93,15 @@ class _WeekAdjustViewState extends ConsumerState<WeekAdjustView> {
             ),
           ],
         ),
-        Text(
-          s.text('Drag a day to move it. Only these dates change.'),
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 4),
         DatabaseView(
           value: week,
           builder: (context, days) => Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _WeekList(
+                routineId: widget.routineId,
                 days: days,
-                today: today,
                 onMove: (sources) => adjustDays(
                   ref,
                   messenger,
@@ -114,6 +112,12 @@ class _WeekAdjustViewState extends ConsumerState<WeekAdjustView> {
                     days: [for (final day in days) day.date],
                     sources: sources,
                   ),
+                ),
+              ),
+              Text(
+                s.text('Drag a day to move it. Only these dates change.'),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
               if (days.any(
@@ -151,20 +155,17 @@ class _WeekAdjustViewState extends ConsumerState<WeekAdjustView> {
 
 class _WeekList extends StatelessWidget {
   const _WeekList({
+    required this.routineId,
     required this.days,
-    required this.today,
     required this.onMove,
   });
 
+  final int routineId;
   final List<PlanDay> days;
-  final DateTime today;
   final void Function(List<DateTime> sources) onMove;
-
-  bool _movable(PlanDay day) => !day.logged && !day.needsWorkout;
 
   @override
   Widget build(BuildContext context) {
-    final s = context.s;
     return ReorderableListView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
@@ -182,41 +183,190 @@ class _WeekList extends StatelessWidget {
         sources.insert(to, moved);
         onMove(sources);
       },
-      itemBuilder: (context, index) {
-        final day = days[index];
-        final iso = formatIsoDate(day.date);
-        final notes = [
-          if (day.isToday) s.text('Today'),
-          if (day.logged) s.text('Logged'),
-          if (day.movedFrom != null) s.fromDay(day.movedFrom!),
-          if (day.movedTo != null) s.movedToDay(day.movedTo!),
-        ];
-        return Padding(
-          key: ValueKey(iso),
-          padding: const EdgeInsets.only(bottom: 8),
-          child: PlanDayCard(
-            key: Key('week-day-$iso'),
-            label: s.shortDay(day.date),
-            title: day.isRest
-                ? s.text('Rest')
-                : day.needsWorkout
-                ? s.text('Choose a workout')
-                : s.workoutName(day.workoutName ?? 'Workout'),
-            subtitle: notes.isEmpty ? null : notes.join(' · '),
-            isRest: day.isRest,
-            dragHandle: _movable(day)
-                ? ReorderableDragStartListener(
-                    key: Key('week-drag-$iso'),
-                    index: index,
-                    child: const Padding(
-                      padding: EdgeInsets.all(8),
-                      child: Icon(Icons.drag_indicator),
+      itemBuilder: (context, index) => Padding(
+        key: ValueKey(formatIsoDate(days[index].date)),
+        padding: const EdgeInsets.only(bottom: 8),
+        child: _WeekDay(routineId: routineId, day: days[index], index: index),
+      ),
+    );
+  }
+}
+
+/// A day of the week: done, planned or rest. Today also has what can be
+/// done with it.
+class _WeekDay extends ConsumerWidget {
+  const _WeekDay({
+    required this.routineId,
+    required this.day,
+    required this.index,
+  });
+
+  final int routineId;
+  final PlanDay day;
+  final int index;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = context.s;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final iso = formatIsoDate(day.date);
+    final planned = !day.isRest && !day.needsWorkout && !day.logged;
+    final view = planned
+        ? ref.watch(dayProvider((routineId: routineId, iso: iso))).value
+        : null;
+    final home = day.isToday
+        ? ref.watch(routineHomeProvider(routineId)).value
+        : null;
+    final color = day.isToday ? scheme.onPrimaryContainer : scheme.onSurface;
+    final muted = day.isToday
+        ? scheme.onPrimaryContainer
+        : scheme.onSurfaceVariant;
+    final notes = [
+      if (day.isToday) s.text('Today'),
+      if (day.logged) s.text('Logged'),
+      if (day.movedFrom != null) s.fromDay(day.movedFrom!),
+      if (day.movedTo != null) s.movedToDay(day.movedTo!),
+      if (view is TodayWorkout) s.workoutSize(view.exercises),
+    ];
+    final drag = ReorderableDragStartListener(
+      key: Key('week-drag-$iso'),
+      index: index,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Icon(
+          Icons.drag_indicator,
+          color: muted,
+          semanticLabel: s.text('Move day'),
+        ),
+      ),
+    );
+    final trailing = day.logged
+        ? Padding(
+            padding: const EdgeInsets.all(12),
+            child: Icon(Icons.check_circle, color: scheme.primary),
+          )
+        : day.isRest
+        ? IconButton(
+            tooltip: s.text('Choose a workout'),
+            onPressed: () =>
+                swapWorkout(context, ref, routineId: routineId, day: day.date),
+            icon: Icon(Icons.add, color: muted),
+          )
+        : day.needsWorkout
+        ? const SizedBox(width: 48)
+        : drag;
+    final trains = day.isToday && planned && home != null && !home.skippedToday;
+    final row = InkWell(
+      onTap: () => context.push('/routines/$routineId/days/$iso'),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(4, 10, 4, 10),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 52,
+              child: Column(
+                children: [
+                  Text(
+                    s.weekdayInitials[day.date.weekday - 1],
+                    style: theme.textTheme.bodySmall?.copyWith(color: muted),
+                  ),
+                  Text(
+                    '${day.date.day}',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: day.isRest ? muted : color,
                     ),
-                  )
-                : const SizedBox(width: 40),
-          ),
-        );
-      },
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 4),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    day.isRest
+                        ? s.text('Rest')
+                        : day.needsWorkout
+                        ? s.text('Choose a workout')
+                        : s.workoutName(day.workoutName ?? 'Workout'),
+                    style: day.isRest
+                        ? theme.textTheme.bodyLarge?.copyWith(color: muted)
+                        : theme.textTheme.titleMedium?.copyWith(color: color),
+                  ),
+                  if (notes.isNotEmpty)
+                    Text(
+                      notes.join(' · '),
+                      style: theme.textTheme.bodySmall?.copyWith(color: muted),
+                    ),
+                ],
+              ),
+            ),
+            if (trains)
+              Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: FilledButton(
+                  key: const Key('plan-train'),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 48),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                  ),
+                  onPressed: () => context.push(
+                    view is TodayWorkout && !view.hasStrength
+                        ? '/routines/$routineId/log'
+                        : '/routines/$routineId/autopilot',
+                  ),
+                  child: Text(s.text('Train')),
+                ),
+              ),
+            trailing,
+          ],
+        ),
+      ),
+    );
+    final radius = BorderRadius.circular(AppRadius.card);
+    final body = day.isToday
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              row,
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: TodayOptions(routineId: routineId),
+              ),
+            ],
+          )
+        : row;
+    final key = Key('week-day-$iso');
+    if (day.isRest && !day.isToday) {
+      return CustomPaint(
+        key: key,
+        foregroundPainter: DashedBorderPainter(
+          color: scheme.outlineVariant,
+          radius: AppRadius.card,
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: radius,
+          clipBehavior: Clip.antiAlias,
+          child: body,
+        ),
+      );
+    }
+    return Material(
+      key: key,
+      color: day.isToday
+          ? scheme.primaryContainer
+          : scheme.surfaceContainerLowest,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: radius,
+        side: day.isToday
+            ? BorderSide.none
+            : BorderSide(color: scheme.outlineVariant),
+      ),
+      child: body,
     );
   }
 }

@@ -73,7 +73,7 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, 'Create'));
     await tester.pumpAndSettle();
     // Its editor replaced the steps, so back returns to Home.
-    expect(find.text('Workouts'), findsOneWidget);
+    expect(find.text('Typical week'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 

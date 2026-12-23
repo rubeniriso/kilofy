@@ -7,7 +7,7 @@ import 'package:gym_app/providers.dart';
 const _monthsBack = 120;
 const _monthsAhead = 24;
 
-/// One month at a time, starting on the current month. Swipe up or down, or
+/// One month at a time, starting on the current month. Swipe sideways, or
 /// use the arrows, to move between months.
 class MonthPager extends ConsumerStatefulWidget {
   const MonthPager({super.key, required this.monthBuilder, this.height});
@@ -56,7 +56,6 @@ class _MonthPagerState extends ConsumerState<MonthPager> {
     final pages = PageView.builder(
       key: const Key('calendar-months'),
       controller: _pages,
-      scrollDirection: Axis.vertical,
       itemCount: _monthsBack + _monthsAhead + 1,
       onPageChanged: (page) => setState(() => _page = page),
       itemBuilder: (context, page) =>
@@ -72,7 +71,7 @@ class _MonthPagerState extends ConsumerState<MonthPager> {
               key: const Key('calendar-previous-month'),
               tooltip: s.text('Previous month'),
               onPressed: _page > 0 ? () => _goTo(_page - 1) : null,
-              icon: const Icon(Icons.keyboard_arrow_up),
+              icon: const Icon(Icons.chevron_left),
             ),
             Expanded(
               child: Text(
@@ -94,7 +93,7 @@ class _MonthPagerState extends ConsumerState<MonthPager> {
               onPressed: _page < _monthsBack + _monthsAhead
                   ? () => _goTo(_page + 1)
                   : null,
-              icon: const Icon(Icons.keyboard_arrow_down),
+              icon: const Icon(Icons.chevron_right),
             ),
           ],
         ),

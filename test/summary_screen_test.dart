@@ -150,8 +150,7 @@ void main() {
     await openRoutines(tester);
     await tester.tap(find.text('Week'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('routine-progress')));
-    await tester.pumpAndSettle();
+    await tapRoutineMenu(tester, 'routine-progress');
 
     await tester.tap(find.byKey(const Key('progress-view-1')));
     await tester.pumpAndSettle();

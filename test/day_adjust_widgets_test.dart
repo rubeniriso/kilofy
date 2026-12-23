@@ -54,11 +54,11 @@ void main() {
     return database;
   }
 
-  Future<void> openPlan(WidgetTester tester) async {
+  Future<void> openPlan(WidgetTester tester, {int view = 1}) async {
     await openRoutines(tester);
     await tester.tap(find.text('Mine').hitTestable());
     await tester.pumpAndSettle();
-    await openRoutineView(tester, 1);
+    await openRoutineView(tester, view);
   }
 
   testWidgets('this week drags a day and resets the week', (tester) async {
@@ -67,8 +67,7 @@ void main() {
     await pump(tester, database);
     await openPlan(tester);
 
-    await tester.tap(find.byKey(const Key('plan-view-week')));
-    await tester.pumpAndSettle();
+    await openRoutineView(tester, 0);
     expect(find.byKey(const Key('week-day-2026-12-07')), findsOneWidget);
     expect(find.byKey(const Key('reset-week')), findsNothing);
 
@@ -138,7 +137,7 @@ void main() {
     usePhone(tester);
     final database = await seed(RoutineKind.dynamicDay);
     await pump(tester, database);
-    await openPlan(tester);
+    await openPlan(tester, view: 0);
 
     final skip = find.byKey(const Key('upcoming-skip'));
     await tester.ensureVisible(skip);
@@ -215,8 +214,6 @@ void main() {
     await pump(tester, database);
     await openPlan(tester);
 
-    await tester.ensureVisible(cell('2026-12-12'));
-    await tester.pumpAndSettle();
     final friday = labelIn('2026-12-11', 'C');
     expect(friday, findsOneWidget);
     expect(labelIn('2026-12-12', 'C'), findsNothing);
@@ -327,9 +324,11 @@ void main() {
     await tester.pumpAndSettle();
     await openPlan(tester);
 
-    await tester.ensureVisible(cell('2026-12-09'));
-    await tester.pumpAndSettle();
     await tester.tap(cell('2026-12-09'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('plan-open-day')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('plan-open-day')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('train-day-2026-12-09')), findsOneWidget);
     expect(find.byKey(const Key('move-day-2026-12-09')), findsOneWidget);
@@ -358,21 +357,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // One day later from today.
-    // The month calendar takes vertical swipes: jump to the top instead.
-    tester
-        .state<ScrollableState>(
-          find
-              .descendant(
-                of: find.byKey(const Key('plan-list')),
-                matching: find.byType(Scrollable),
-              )
-              .first,
-        )
-        .position
-        .jumpTo(0);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('routine-offset')));
-    await tester.pumpAndSettle();
+    await tapRoutineMenu(tester, 'routine-offset');
     expect(find.byKey(const Key('offset-none')), findsOneWidget);
     await tester.tap(find.byKey(const Key('offset-add')));
     await tester.pumpAndSettle();

@@ -47,34 +47,40 @@ class MoveDayButton extends ConsumerWidget {
     final s = context.s;
     return TextButton.icon(
       key: Key('move-day-${formatIsoDate(day)}'),
-      onPressed: () => _open(context, ref),
+      onPressed: () => moveDay(context, ref, routineId: routineId, day: day),
       icon: const Icon(Icons.event_repeat_outlined, size: 18),
       label: Text(s.text('Move this day')),
     );
   }
+}
 
-  Future<void> _open(BuildContext context, WidgetRef ref) async {
-    final s = context.s;
-    final messenger = ScaffoldMessenger.of(context);
-    final choice = await showAppBottomSheet<_MoveChoice>(
-      context: context,
-      isScrollControlled: true,
-      builder: (context) => _MoveSheet(routineId: routineId, day: day),
-    );
-    if (choice == null || !context.mounted) {
-      return;
-    }
-    final to = choice.to;
-    await adjustDays(
-      ref,
-      messenger,
-      message: to == null ? s.text('Day left as rest.') : s.movedTo(to),
-      undoLabel: s.text('Undo'),
-      action: (repository) => to == null
-          ? repository.skipDay(routineId: routineId, day: day)
-          : repository.moveWorkoutTo(routineId: routineId, from: day, to: to),
-    );
+/// Asks for the day to move the workout of [day] to, and moves it.
+Future<void> moveDay(
+  BuildContext context,
+  WidgetRef ref, {
+  required int routineId,
+  required DateTime day,
+}) async {
+  final s = context.s;
+  final messenger = ScaffoldMessenger.of(context);
+  final choice = await showAppBottomSheet<_MoveChoice>(
+    context: context,
+    isScrollControlled: true,
+    builder: (context) => _MoveSheet(routineId: routineId, day: day),
+  );
+  if (choice == null || !context.mounted) {
+    return;
   }
+  final to = choice.to;
+  await adjustDays(
+    ref,
+    messenger,
+    message: to == null ? s.text('Day left as rest.') : s.movedTo(to),
+    undoLabel: s.text('Undo'),
+    action: (repository) => to == null
+        ? repository.skipDay(routineId: routineId, day: day)
+        : repository.moveWorkoutTo(routineId: routineId, from: day, to: to),
+  );
 }
 
 /// A free day to move to, or null [to] to leave the day as rest.

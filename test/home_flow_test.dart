@@ -37,8 +37,7 @@ void main() {
 
     // The new routine opens to add workouts, and is current from the start.
     expect(find.text('Push'), findsOneWidget);
-    expect(find.byIcon(Icons.star), findsOneWidget);
-    expect(find.text('MONDAY'), findsWidgets);
+    expect(find.text('Mon'), findsOneWidget);
     expect(find.text('Rest'), findsWidgets);
     await _scrollTo(tester, find.byKey(const Key('day-1')));
     await tester.tap(
@@ -400,7 +399,7 @@ void main() {
     expect(find.text('Next workout moved to today.'), findsOneWidget);
   });
 
-  testWidgets('the routine summary can skip today', (tester) async {
+  testWidgets('the week of a routine can skip today', (tester) async {
     _usePhone(tester);
     final database = await _seed();
     await _pump(tester, database, anchor);
@@ -420,7 +419,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('You skipped today.'), findsOneWidget);
-    expect(find.text('Skipped'), findsOneWidget);
     await tester.tap(find.byKey(const Key('undo-skip-today')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
@@ -452,8 +450,7 @@ void main() {
     await tester.tap(find.text('StrongLifts').hitTestable());
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Share'));
-    await tester.pumpAndSettle();
+    await tapRoutineMenu(tester, 'routine-share');
     expect(find.text('Routine only'), findsOneWidget);
     expect(find.text('Routine and logs'), findsOneWidget);
     await tester.tap(find.byKey(const Key('export-routine-logs')));
@@ -474,7 +471,7 @@ void main() {
     await openRoutines(tester);
     await tester.tap(find.text('StrongLifts').hitTestable());
     await tester.pumpAndSettle();
-    await openRoutineView(tester, 1);
+    await openRoutineView(tester, 0);
 
     expect(find.byKey(const Key('today-options')), findsOneWidget);
     await tester.tap(
@@ -511,7 +508,13 @@ void main() {
     await _scrollTo(tester, find.byKey(const Key('week-start')), delta: 100);
     await tester.ensureVisible(find.byKey(const Key('week-start')));
     await tester.pumpAndSettle();
-    expect(find.text('Starts on Monday'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('week-start')),
+        matching: find.text('Monday'),
+      ),
+      findsOneWidget,
+    );
     await tester.tap(find.byKey(const Key('week-start')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('week-start-3')));
@@ -519,7 +522,13 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
 
-    expect(find.text('Starts on Wednesday'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('week-start')),
+        matching: find.text('Wednesday'),
+      ),
+      findsOneWidget,
+    );
     expect(
       tester.getTopLeft(find.byKey(const Key('day-3'))).dy,
       lessThan(tester.getTopLeft(find.byKey(const Key('day-1'))).dy),
@@ -554,25 +563,8 @@ void main() {
 
     await openRoutineView(tester, 1);
     expect(find.byKey(const Key('day-1')), findsNothing);
-    expect(find.text('This week'), findsNWidgets(2));
-    expect(
-      find.text('Today is Workout A. Tap a day to see the workout.'),
-      findsOneWidget,
-    );
     expect(find.text('A'), findsWidgets);
     expect(find.text('B'), findsWidgets);
-    await tester.scrollUntilVisible(
-      find.byKey(const Key('calendar-next-month')),
-      300,
-      scrollable: find
-          .descendant(
-            of: find.byKey(const Key('plan-list')),
-            matching: find.byType(Scrollable),
-          )
-          .first,
-    );
-    await tester.ensureVisible(find.byKey(const Key('calendar-next-month')));
-    await tester.pumpAndSettle();
     expect(find.text('November 2026'), findsOneWidget);
     await tester.tap(find.byKey(const Key('calendar-next-month')));
     await tester.pumpAndSettle();
@@ -582,20 +574,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('November 2026'), findsOneWidget);
 
+    // A tap shows the day under the calendar.
+    await tester.tap(find.byKey(const Key('plan-grid-2026-11-04')));
+    await tester.pumpAndSettle();
     expect(
       find.descendant(
-        of: find.byKey(const Key('plan-2026-11-03')),
-        matching: find.text('Log session'),
-      ),
-      findsNothing,
-    );
-    expect(
-      find.descendant(
-        of: find.byKey(const Key('plan-2026-11-02')),
-        matching: find.text('Log session'),
+        of: find.byKey(const Key('plan-selected-day')),
+        matching: find.text('Workout B'),
       ),
       findsOneWidget,
     );
+    expect(find.byKey(const Key('plan-move-day')), findsOneWidget);
+    await openRoutineView(tester, 0);
 
     await _openPlanDay(tester, '2026-11-04');
     expect(find.widgetWithText(AppBar, 'Day'), findsOneWidget);
@@ -798,10 +788,10 @@ void main() {
     await tester.tap(find.text('Push').hitTestable());
     await tester.pumpAndSettle();
     await openRoutineView(tester, 2);
-    await _scrollTo(tester, find.byTooltip('Edit workout'), delta: 100);
-    await tester.ensureVisible(find.byTooltip('Edit workout'));
+    await _scrollTo(tester, find.text('Heavy'), delta: 100);
+    await tester.ensureVisible(find.text('Heavy'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Edit workout'));
+    await tester.tap(find.text('Heavy'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
@@ -856,8 +846,7 @@ void main() {
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('routine-progress')));
-    await tester.pumpAndSettle();
+    await tapRoutineMenu(tester, 'routine-progress');
     expect(find.text('Bench Press'), findsOneWidget);
     expect(find.text('No sessions yet'), findsOneWidget);
     await tester.tap(find.text('Bench Press'));
@@ -890,8 +879,7 @@ void main() {
     await openRoutines(tester);
     await tester.tap(find.text('Push').hitTestable());
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('routine-progress')));
-    await tester.pumpAndSettle();
+    await tapRoutineMenu(tester, 'routine-progress');
     expect(find.text('60 kg'), findsOneWidget);
     await tester.tap(find.text('Bench Press'));
     await tester.pumpAndSettle();
@@ -936,7 +924,7 @@ Future<void> _openPlanDay(WidgetTester tester, String iso) async {
       .first;
   tester.state<ScrollableState>(scrollable).position.jumpTo(0);
   await tester.pump();
-  final day = find.byKey(Key('plan-$iso'));
+  final day = find.byKey(Key('week-day-$iso'));
   await tester.scrollUntilVisible(day, 250, scrollable: scrollable);
   await tester.ensureVisible(day);
   await tester.pumpAndSettle();

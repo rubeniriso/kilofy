@@ -115,7 +115,7 @@ Preguntar antes de añadir dependencias.
 | `/log`, `/routines/:id/log?day=YYYY-MM-DD` | Registrar sesión, también días pasados |
 | `/summary?routine=&day=` | Resumen de una sesión terminada |
 | `/routines`, `/routines/new`, `/routines/new/template` | Lista, nueva rutina (programas), plantilla de 12 semanas |
-| `/routines/:id?tab=0..2` | Una rutina abierta desde la lista: Summary, Days, Workouts |
+| `/routines/:id?tab=0..2` | Una rutina abierta desde la lista: esta semana, mes, rutina |
 | `/routines/:id/days/:iso` | Un día del plan |
 | `/routines/:id/workouts/:workoutId` | Editor de un entrenamiento |
 | `/routines/:id/progress` | Progreso de esa rutina |

@@ -143,7 +143,7 @@ class RoutineGuide extends ConsumerWidget {
         );
       default:
         if (setup.routine.isPattern) {
-          unawaited(context.push('/routines/$routineId?tab=1'));
+          unawaited(context.push('/routines/$routineId?tab=2'));
         } else {
           await pickWorkoutDays(context, ref, setup.routine, setup.firstReady!);
         }

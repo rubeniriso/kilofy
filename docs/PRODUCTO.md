@@ -55,11 +55,11 @@ En rutinas semanales solo cambian fechas concretas, nunca la plantilla, y todo t
 - Saltar hoy.
 - «Hacer hoy el del jueves»: trae otro día a hoy y ese día queda de descanso. En descanso, «Elegir otro día» deja escoger cuál.
 
-Los días registrados no se mueven. En Plan, **Esta semana** muestra los 7 días con fecha: se arrastran para cambiarlos solo esa semana, con flechas para cambiar de semana, etiquetas «Del jueves» / «Pasó al miércoles» y **Restablecer semana**. **Todas las semanas** es la vista de siempre. En su calendario mensual se mantiene pulsado un día con entreno y se arrastra: sobre un descanso lo mueve, sobre otro entreno los intercambia. Solo cambian esas fechas, con deshacer.
+Los días registrados no se mueven. En Plan, **Esta semana** muestra los 7 días con fecha: se arrastran para cambiarlos solo esa semana, con flechas para cambiar de semana, etiquetas «Del jueves» / «Pasó al miércoles» y **Restablecer semana**. Hoy lleva *Entrenar* y las opciones de «Hoy no puedo entrenar». En **Mes** se mantiene pulsado un día con entreno y se arrastra: sobre un descanso lo mueve, sobre otro entreno los intercambia. Solo cambian esas fechas, con deshacer.
 
 Los días pasados sin registrar también se mueven (arrastrando en el calendario de Plan o en el de actividad, o con «Mover este día» al abrirlos): a otro día libre de la semana anterior hasta dos semanas después de hoy, o se dejan de descanso. Solo cambian esas dos fechas, el resto de la rutina no se corre. Un entreno ya registrado se arrastra a otro día hasta hoy sin registro, para cuando se hizo otro día: se lleva sus series y notas, y el entreno que había en ese día pasa al suyo (o queda de descanso). El calendario de actividad muestra también los entrenos planeados de las rutinas semanales. Un día pasado se puede abrir en Entrenar: las series quedan apuntadas en ese día.
 
-**Desfase del calendario** (en Plan, rutinas semanales y de patrón): mueve todo el plan desde el día que elijas, N días más tarde (esos días quedan de descanso) o antes. Los días movidos o cambiados a mano se corren con el plan, también en la semana en curso; los registrados no. La hoja lista todos los desfases, también los de posponer y adelantar, y cada uno se quita con la X. Quitar uno de posponer o adelantar no vuelve a preguntar por los entrenos que se perdieron.
+**Desfase del calendario** (en ⋮ de Plan, rutinas semanales y de patrón): mueve todo el plan desde el día que elijas, N días más tarde (esos días quedan de descanso) o antes. Los días movidos o cambiados a mano se corren con el plan, también en la semana en curso; los registrados no. La hoja lista todos los desfases, también los de posponer y adelantar, y cada uno se quita con la X. Quitar uno de posponer o adelantar no vuelve a preguntar por los entrenos que se perdieron.
 
 En rutinas dynamic no hay días fijos: Plan muestra **Próximos entrenos** (reordenables arrastrando, saltar el siguiente, volver a la rotación) e Inicio ofrece «Saltar X» y «Hoy descanso» (el entreno queda para el próximo día).
 
@@ -75,13 +75,17 @@ Varias rutinas, una actual. La primera que se crea o importa queda como actual. 
 - **Plantilla de 12 semanas** al estilo 5×5 (ver abajo).
 - **Importar** un JSON que otra persona te haya pasado, eligiendo el archivo `.json` o pegando el texto. *Export* copia ese JSON, con o sin historial.
 
-Cada rutina tiene cuatro pestañas y se abre en Summary:
+Plan enseña la rutina actual; las demás se abren igual desde *Cambiar rutina*. Cada una tiene tres vistas:
 
-**Summary.** Lo que toca hoy. En una dynamic, si aún no has registrado el día, puedes cambiar el entrenamiento. También están las opciones de «Hoy no puedo entrenar» y *Editar registro* si ya está hecho.
+**Esta semana.** Los 7 días con fecha: lo hecho, lo previsto con su duración y los descansos, con + para poner un entreno. Tocar un día abre sus objetivos y deja registrarlo (también días pasados) o cambiarlo por otro entrenamiento o descanso.
 
-**Plan.** En una static, la semana y un calendario por meses (en la de 12 semanas, también la cuadrícula). Los días se reordenan arrastrando: las etiquetas se quedan y el contenido se mueve. Cualquier día se abre para ver los objetivos, registrarlo (también días pasados) o hacer swap a otro entrenamiento o a descanso. Un día ya registrado no cambia aunque se mueva el plan. En una dynamic, Plan es la lista de entrenamientos y el que toca hoy.
+**Mes.** El calendario: relleno lo hecho, con borde lo previsto. Tocar un día lo enseña debajo, con *Ver entreno* y *Mover este día*. Un día ya registrado no cambia aunque se mueva el plan.
 
-**Workouts.** La semana (Rest o Workout por día) y el editor de cada entrenamiento:
+En una dynamic, en vez de esas dos está **Próximos**: la lista de entrenamientos y el orden en que tocan.
+
+**Rutina.** La semana tipo (o el patrón), que se reordena arrastrando: las etiquetas se quedan y el contenido se mueve. Debajo, los ajustes: progresión, incrementos, descansos y día en que empieza la semana. Tocar un día abre el editor de su entrenamiento.
+
+Cambiar el tipo, desfasar el calendario y compartir la rutina están en ⋮.
 
 - Fuerza: series, repeticiones (fijas o rango, p. ej. 8–12) y peso. El peso es de ese entrenamiento, no del ejercicio en general. Cada serie se puede editar una a una, y los calentamientos van aparte, con otro color.
 - Peso corporal: solo reps, con lastre (+) o asistencia (−). La plancha va en segundos.

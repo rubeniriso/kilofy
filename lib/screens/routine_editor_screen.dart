@@ -18,21 +18,15 @@ import 'package:gym_app/screens/plan_tab_screen.dart';
 import 'package:gym_app/widgets/bottom_sheet.dart';
 import 'package:gym_app/widgets/screen_bar.dart';
 import 'package:gym_app/widgets/database_view.dart';
-import 'package:gym_app/widgets/plan_day_card.dart';
-import 'package:gym_app/widgets/plan_summary.dart';
-import 'package:gym_app/widgets/prescription_lines.dart';
-import 'package:gym_app/widgets/session_actions.dart';
-import 'package:gym_app/widgets/skip_today.dart';
+import 'package:gym_app/widgets/list_card.dart';
+import 'package:gym_app/widgets/plan_month.dart';
 import 'package:gym_app/widgets/upcoming_workouts.dart';
 import 'package:gym_app/widgets/week_adjust.dart';
-import 'package:gym_app/widgets/ui.dart';
 import 'package:gym_app/widgets/next_adjustments_list.dart';
 import 'package:gym_app/widgets/rpe_settings_dialog.dart';
 import 'package:gym_app/widgets/volume_settings_dialog.dart';
 import 'package:gym_app/widgets/duration_picker.dart';
-import 'package:gym_app/widgets/gym_icons.dart';
 import 'package:gym_app/widgets/increment_picker.dart';
-import 'package:gym_app/widgets/workout_pick.dart';
 
 class RoutineEditorScreen extends ConsumerStatefulWidget {
   const RoutineEditorScreen({
@@ -44,7 +38,7 @@ class RoutineEditorScreen extends ConsumerStatefulWidget {
 
   final int routineId;
 
-  /// View to open first: 0 today, 1 plan, 2 workouts.
+  /// View to open first: 0 this week, 1 month, 2 routine.
   final int initialTab;
 
   /// The current routine on the Plan tab, not a routine opened from the list.
@@ -61,9 +55,13 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
   @override
   Widget build(BuildContext context) {
     final details = ref.watch(routineDetailsProvider(widget.routineId));
+    // Kept loaded for the label in the menu.
+    ref.watch(routineOffsetsProvider(widget.routineId));
     return DatabaseView(
       value: details,
       builder: (context, routine) {
+        // A dynamic routine has no month.
+        final tab = routine.isDynamic && _tab == 1 ? 0 : _tab;
         return SafeArea(
           top: false,
           child: Column(
@@ -77,36 +75,18 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
               ] else
                 ScreenBar(title: routine.name, actions: _actions(routine)),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Wrap(
-                  spacing: 8,
-                  children: [
-                    TextButton(
-                      key: const Key('change-type'),
-                      onPressed: () => _changeType(routine),
-                      child: Text(context.s.text('Change type')),
-                    ),
-                    TextButton.icon(
-                      key: const Key('change-progression'),
-                      onPressed: () => _changeProgression(routine),
-                      icon: const Icon(Icons.trending_up, size: 18),
-                      label: Text(
-                        '${context.s.text('Progression')}: '
-                        '${context.s.progressionMode(routine.progressionMode)}',
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                 child: SegmentedButton<int>(
                   showSelectedIcon: false,
                   segments: [
-                    for (final (index, label) in const [
-                      (0, 'Summary'),
-                      (1, 'Days'),
-                      (2, 'Workouts'),
+                    for (final (index, label) in [
+                      if (routine.isDynamic)
+                        (0, 'Upcoming')
+                      else ...[
+                        (0, 'This week'),
+                        (1, 'Month'),
+                      ],
+                      (2, 'Routine'),
                     ])
                       ButtonSegment(
                         value: index,
@@ -117,16 +97,17 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
                         ),
                       ),
                   ],
-                  selected: {_tab},
+                  selected: {tab},
                   onSelectionChanged: (selection) =>
                       setState(() => _tab = selection.first),
                 ),
               ),
               Expanded(
-                child: switch (_tab) {
-                  0 => _SummaryTab(routine: routine),
-                  1 => _PlanTab(routine: routine),
-                  _ => _WorkoutsTab(routine: routine),
+                child: switch (tab) {
+                  0 when routine.isDynamic => _DynamicPlan(routine: routine),
+                  0 => _WeekView(routine: routine),
+                  1 => _MonthView(routine: routine),
+                  _ => _RoutineView(routine: routine),
                 },
               ),
             ],
@@ -138,32 +119,66 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
 
   List<Widget> _actions(RoutineDetails routine) {
     final s = context.s;
-    return [
-      IconButton(
-        tooltip: s.text('Share'),
-        onPressed: () => _export(routine),
-        icon: const Icon(Icons.ios_share),
+    PopupMenuItem<VoidCallback> item(
+      String key,
+      IconData icon,
+      String label,
+      VoidCallback action, {
+      bool enabled = true,
+    }) => PopupMenuItem(
+      key: Key(key),
+      value: action,
+      enabled: enabled,
+      child: ListTile(
+        enabled: enabled,
+        leading: Icon(icon),
+        title: Text(label),
       ),
-      if (!widget.inTab) ...[
-        IconButton(
-          key: const Key('routine-progress'),
-          tooltip: s.text('Progress'),
-          onPressed: () => context.push('/routines/${routine.id}/progress'),
-          icon: const Icon(Icons.show_chart),
-        ),
-        IconButton(
-          tooltip: s.text('Make current'),
-          onPressed: routine.isCurrent
-              ? null
-              : () => ref.mutate(
-                  (repository) => repository.setCurrentRoutine(routine.id),
-                ),
-          style: IconButton.styleFrom(
-            disabledForegroundColor: Theme.of(context).colorScheme.primary,
+    );
+    return [
+      PopupMenuButton<VoidCallback>(
+        key: const Key('routine-more'),
+        tooltip: s.text('More'),
+        onSelected: (action) => action(),
+        itemBuilder: (context) => [
+          if (!widget.inTab) ...[
+            item(
+              'routine-make-current',
+              routine.isCurrent ? Icons.star : Icons.star_border,
+              s.text(routine.isCurrent ? 'Current routine' : 'Make current'),
+              () => ref.mutate(
+                (repository) => repository.setCurrentRoutine(routine.id),
+              ),
+              enabled: !routine.isCurrent,
+            ),
+            item(
+              'routine-progress',
+              Icons.show_chart,
+              s.text('Progress'),
+              () => this.context.push('/routines/${routine.id}/progress'),
+            ),
+          ],
+          item(
+            'change-type',
+            Icons.category_outlined,
+            s.text('Change type'),
+            () => _changeType(routine),
           ),
-          icon: Icon(routine.isCurrent ? Icons.star : Icons.star_border),
-        ),
-      ],
+          if (!routine.isDynamic)
+            item(
+              'routine-offset',
+              Icons.swap_horiz,
+              offsetLabel(s, ref, routine.id),
+              () => showRoutineOffset(this.context, routine.id),
+            ),
+          item(
+            'routine-share',
+            Icons.ios_share,
+            s.text('Share'),
+            () => _export(routine),
+          ),
+        ],
+      ),
     ];
   }
 
@@ -177,22 +192,6 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
     }
     await ref.mutate(
       (repository) => repository.setRoutineKind(routine.id, picked),
-    );
-  }
-
-  Future<void> _changeProgression(RoutineDetails routine) async {
-    final picked = await showDialog<ProgressionMode>(
-      context: context,
-      builder: (context) => _ProgressionDialog(
-        initial: routine.progressionMode,
-        advanced: ref.read(advancedModeProvider).value ?? false,
-      ),
-    );
-    if (picked == null || picked == routine.progressionMode || !mounted) {
-      return;
-    }
-    await ref.mutate(
-      (repository) => repository.setProgressionMode(routine.id, picked),
     );
   }
 
@@ -368,187 +367,41 @@ class _ProgressionDialogState extends State<_ProgressionDialog> {
   }
 }
 
-class _SummaryTab extends ConsumerWidget {
-  const _SummaryTab({required this.routine});
+/// The dated days of a week, today first in reach.
+class _WeekView extends StatelessWidget {
+  const _WeekView({required this.routine});
 
   final RoutineDetails routine;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final home = ref.watch(routineHomeProvider(routine.id));
-    return DatabaseView(
-      value: home,
-      builder: (context, data) {
-        final theme = Theme.of(context);
-        final s = context.s;
-        final today = data.today;
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-          children: [
-            Text(
-              s.longDate(data.day),
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 16),
-            ...switch (today) {
-              TodayNone() || TodayNoSession() => [
-                Text(s.text('This plan has no session today.')),
-              ],
-              TodayRest() => [
-                Text(s.text('Rest'), style: theme.textTheme.headlineMedium),
-                if (data.nextWorkout != null) ...[
-                  const SizedBox(height: 8),
-                  PullNextWorkoutButton(
-                    routineId: routine.id,
-                    day: data.day,
-                    next: data.nextWorkout!,
-                    weekly: routine.kind == RoutineKind.staticWeek,
-                  ),
-                ],
-              ],
-              TodayNeedsWorkout() => [
-                Text(s.text('Add a workout, then choose it for today.')),
-              ],
-              TodayWorkout() => [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        s.workoutName(today.workoutName),
-                        style: theme.textTheme.headlineSmall,
-                      ),
-                    ),
-                    if (data.skippedToday) InfoPill(s.text('Skipped')),
-                  ],
-                ),
-                if (!today.logged && !data.skippedToday && !routine.isDynamic)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: CantTrainTodayButton(
-                      routineId: routine.id,
-                      day: data.day,
-                      next: data.nextWorkout,
-                      weekly: routine.kind == RoutineKind.staticWeek,
-                    ),
-                  ),
-                if (today.choices.length > 1 && !today.logged) ...[
-                  const SizedBox(height: 12),
-                  WorkoutPick(
-                    routineId: routine.id,
-                    day: data.day,
-                    workouts: today.choices,
-                    selectedId: today.workoutId,
-                  ),
-                ],
-                const SizedBox(height: 16),
-                for (final exercise in today.exercises) ...[
-                  ExerciseCard(
-                    kind: exercise.exercise.kind,
-                    title: s.exerciseName(exercise.exercise),
-                    subtitle: PrescriptionLines(exercise: exercise),
-                  ),
-                  const SizedBox(height: 10),
-                ],
-                const SizedBox(height: 14),
-                if (data.skippedToday)
-                  SkippedTodayBar(routineId: routine.id, day: data.day)
-                else
-                  SessionActions(
-                    logged: today.logged,
-                    autopilot: today.hasStrength,
-                    onLog: () => context.push('/routines/${routine.id}/log'),
-                    onAutopilot: () =>
-                        context.push('/routines/${routine.id}/autopilot'),
-                  ),
-              ],
-            },
-          ],
-        );
-      },
+  Widget build(BuildContext context) {
+    return ListView(
+      key: const Key('plan-list'),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      children: [
+        WeekAdjustView(routineId: routine.id, weekStart: routine.weekStart),
+      ],
     );
   }
 }
 
-class _PlanTab extends ConsumerWidget {
-  const _PlanTab({required this.routine});
+class _MonthView extends StatelessWidget {
+  const _MonthView({required this.routine});
 
   final RoutineDetails routine;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (routine.isDynamic) {
-      return _DynamicPlan(routine: routine);
-    }
-    if (routine.isPattern) {
-      return _PatternPlan(routine: routine);
-    }
-    final plan = ref.watch(planDaysProvider(routine.id));
-    final thisWeek = ref.watch(_planThisWeekProvider);
-    final s = context.s;
-    return DatabaseView(
-      value: plan,
-      builder: (context, days) {
-        return ListView(
-          key: const Key('plan-list'),
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-          children: [
-            TodayOptions(routineId: routine.id),
-            RoutineOffsetButton(routineId: routine.id),
-            SegmentedButton<bool>(
-              key: const Key('plan-view'),
-              showSelectedIcon: false,
-              segments: [
-                ButtonSegment(
-                  value: true,
-                  label: Text(
-                    s.text('This week'),
-                    key: const Key('plan-view-week'),
-                  ),
-                ),
-                ButtonSegment(
-                  value: false,
-                  label: Text(
-                    s.text('All weeks'),
-                    key: const Key('plan-view-all'),
-                  ),
-                ),
-              ],
-              selected: {thisWeek},
-              onSelectionChanged: (value) =>
-                  ref.read(_planThisWeekProvider.notifier).set(value.first),
-            ),
-            const SizedBox(height: 16),
-            if (thisWeek)
-              WeekAdjustView(
-                routineId: routine.id,
-                weekStart: routine.weekStart,
-              )
-            else ...[
-              if (routine.isTemplate) ...[
-                Text(s.weekOneStarts(routine.anchorMonday!)),
-                const SizedBox(height: 12),
-              ],
-              PlanSummary(routineId: routine.id, days: days),
-            ],
-          ],
-        );
-      },
+  Widget build(BuildContext context) {
+    final anchor = routine.anchorMonday;
+    return ListView(
+      key: const Key('plan-list'),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      children: [
+        if (anchor != null) Text(context.s.weekOneStarts(anchor)),
+        PlanMonthView(routineId: routine.id),
+      ],
     );
   }
-}
-
-/// Which view the weekly Plan tab shows: "This week" or "All weeks".
-final _planThisWeekProvider = NotifierProvider<_PlanThisWeek, bool>(
-  _PlanThisWeek.new,
-);
-
-class _PlanThisWeek extends Notifier<bool> {
-  @override
-  bool build() => false;
-
-  void set(bool value) => state = value;
 }
 
 class _DynamicPlan extends ConsumerWidget {
@@ -580,7 +433,7 @@ class _DynamicPlan extends ConsumerWidget {
             ),
             const SizedBox(height: 12),
             if (routine.workouts.isEmpty)
-              Text(s.text('Add a workout in Workouts.'))
+              Text(s.text('Add a workout in Routine.'))
             else
               for (final workout in routine.workouts)
                 ListTile(
@@ -615,78 +468,95 @@ class _DynamicPlan extends ConsumerWidget {
   }
 }
 
-class _WorkoutsTab extends ConsumerWidget {
-  const _WorkoutsTab({required this.routine});
+/// The routine itself: the days it repeats, its workouts and its settings.
+class _RoutineView extends ConsumerWidget {
+  const _RoutineView({required this.routine});
 
   final RoutineDetails routine;
 
   List<Widget> _settings(BuildContext context, WidgetRef ref) {
     final s = context.s;
-    final muted = Theme.of(context).textTheme.labelSmall
-        ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
-    Widget labelled(String label, Widget child) => Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: muted),
-        child,
-      ],
-    );
     return [
-      Wrap(
-        spacing: 16,
-        runSpacing: 8,
+      SectionLabel(s.text('Routine settings')),
+      ListCard(
         children: [
-          labelled(
-            s.text('Rest between sets'),
-            IconValueButton(
-              key: const Key('routine-set-rest'),
-              icon: const StopwatchIcon(),
-              value: formatDuration(routine.restSeconds),
-              onPressed: () => _editRest(context, ref),
-            ),
-          ),
-          labelled(
-            s.text('Rest between exercises'),
-            IconValueButton(
-              key: const Key('routine-exercise-rest'),
-              icon: const StopwatchIcon(),
-              value: formatDuration(routine.exerciseRestSeconds),
-              onPressed: () => _editRest(context, ref, betweenExercises: true),
-            ),
+          ListRow(
+            key: const Key('change-progression'),
+            title: s.text('Progression'),
+            value: s.progressionMode(routine.progressionMode),
+            onTap: () => _changeProgression(context, ref),
           ),
           if (routine.progressionMode != ProgressionMode.none)
-            labelled(
-              s.text('Weight increments'),
-              IconValueButton(
-                icon: const PlateUpIcon(),
-                value: context.s.increment(routine.increment),
-                onPressed: () => _editIncrement(context, ref),
-              ),
+            ListRow(
+              key: const Key('routine-increment'),
+              title: s.text('Weight increments'),
+              value: s.increment(routine.increment),
+              onTap: () => _editIncrement(context, ref),
             ),
           if (routine.progressionMode == ProgressionMode.linearVolume)
-            labelled(
-              s.text('Volume step'),
-              IconValueButton(
-                key: const Key('volume-settings'),
-                icon: const Icon(Icons.stacked_bar_chart, size: 20),
-                value: context.s.volumeSummary(routine.volume),
-                onPressed: () => _editVolume(context, ref),
-              ),
+            ListRow(
+              key: const Key('volume-settings'),
+              title: s.text('Volume step'),
+              value: s.volumeSummary(routine.volume),
+              onTap: () => _editVolume(context, ref),
             ),
           if (routine.progressionMode == ProgressionMode.rpe)
-            labelled(
-              'RPE',
-              IconValueButton(
-                key: const Key('rpe-settings'),
-                icon: const Icon(Icons.speed, size: 20),
-                value: context.s.rpeSummary(routine.rpe),
-                onPressed: () => _editRpe(context, ref),
-              ),
+            ListRow(
+              key: const Key('rpe-settings'),
+              title: 'RPE',
+              value: s.rpeSummary(routine.rpe),
+              onTap: () => _editRpe(context, ref),
+            ),
+          ListRow(
+            key: const Key('routine-set-rest'),
+            title: s.text('Rest between sets'),
+            value: formatDuration(routine.restSeconds),
+            onTap: () => _editRest(context, ref),
+          ),
+          ListRow(
+            key: const Key('routine-exercise-rest'),
+            title: s.text('Rest between exercises'),
+            value: formatDuration(routine.exerciseRestSeconds),
+            onTap: () => _editRest(context, ref, betweenExercises: true),
+          ),
+          if (routine.isStatic && !routine.isTemplate)
+            ListRow(
+              key: const Key('week-start'),
+              title: s.text('The week starts on'),
+              value: s.weekday(routine.weekStart),
+              onTap: () => _pickWeekStart(context, ref),
+            ),
+          if (routine.isPattern)
+            ListRow(
+              key: const Key('pattern-start'),
+              title: s.text('Start date'),
+              value: routine.patternStart == null
+                  ? s.text('Choose a start date')
+                  : s.dayAndMonth(routine.patternStart!),
+              onTap: () => _pickStart(context, ref),
             ),
         ],
       ),
       NextAdjustmentsList(routineId: routine.id),
     ];
+  }
+
+  Future<void> _changeProgression(BuildContext context, WidgetRef ref) async {
+    final picked = await showDialog<ProgressionMode>(
+      context: context,
+      builder: (context) => _ProgressionDialog(
+        initial: routine.progressionMode,
+        advanced: ref.read(advancedModeProvider).value ?? false,
+      ),
+    );
+    if (picked == null ||
+        picked == routine.progressionMode ||
+        !context.mounted) {
+      return;
+    }
+    await ref.mutate(
+      (repository) => repository.setProgressionMode(routine.id, picked),
+    );
   }
 
   Future<void> _pickWeekStart(BuildContext context, WidgetRef ref) async {
@@ -825,128 +695,123 @@ class _WorkoutsTab extends ConsumerWidget {
     context.push('/routines/${routine.id}/workouts/$id');
   }
 
+  Future<void> _pickStart(BuildContext context, WidgetRef ref) async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: routine.patternStart ?? DateTime.now(),
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (picked == null || !context.mounted) {
+      return;
+    }
+    await ref.mutate(
+      (repository) =>
+          repository.setPatternStart(routineId: routine.id, start: picked),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final s = context.s;
     final theme = Theme.of(context);
-    if (routine.isDynamic) {
-      return ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-        children: [
-          RoutineGuide(routineId: routine.id),
-          ..._settings(context, ref),
-          Text(
-            context.s.text(
-              'This routine is dynamic. Pick the workout each day.',
-            ),
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 12),
-          if (routine.isTemplate) ..._startingWeights(context, theme),
-          for (final workout in routine.workouts)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(context.s.workoutName(workout.name)),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => context.push(
-                '/routines/${routine.id}/workouts/${workout.id}',
-              ),
-            ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(
-              onPressed: () => _createWorkout(context, ref),
-              child: Text(context.s.text('New workout')),
-            ),
-          ),
-        ],
-      );
-    }
-    if (routine.isPattern) {
-      return ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-        children: [
-          RoutineGuide(routineId: routine.id),
-          ..._settings(context, ref),
-          Text(
-            context.s.text('Assign these workouts to numbered days on Plan.'),
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 12),
-          for (final workout in routine.workouts)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(context.s.workoutName(workout.name)),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => context.push(
-                '/routines/${routine.id}/workouts/${workout.id}',
-              ),
-            ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(
-              onPressed: () => _createWorkout(context, ref),
-              child: Text(context.s.text('New workout')),
-            ),
-          ),
-        ],
-      );
-    }
+    final muted = theme.textTheme.bodyMedium?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      key: const Key('routine-list'),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
       children: [
         RoutineGuide(routineId: routine.id),
-        ..._settings(context, ref),
-        if (routine.isTemplate) ...[
-          ..._startingWeights(context, theme),
-          for (final workout in routine.workouts)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(context.s.workoutName(workout.name)),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => context.push(
-                '/routines/${routine.id}/workouts/${workout.id}',
+        if (routine.isPattern) ...[
+          SectionLabel(s.text('Pattern')),
+          if (routine.pattern.isEmpty)
+            Text(s.text('Add a day to build the sequence.'), style: muted)
+          else
+            _ReorderableDays(
+              routineId: routine.id,
+              positions: [for (final day in routine.pattern) day.position],
+              enabled: true,
+              itemBuilder: (context, index, handle) => _PatternDayEditor(
+                routine: routine,
+                day: routine.pattern[index],
+                handle: handle,
               ),
             ),
-          const SizedBox(height: 8),
-        ],
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                context.s.text('Week'),
-                style: theme.textTheme.titleMedium,
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => ref.mutate(
+                (repository) => repository.addPatternDay(routine.id),
               ),
+              icon: const Icon(Icons.add, size: 18),
+              label: Text(s.text('Add day')),
             ),
-            if (!routine.isTemplate)
-              TextButton.icon(
-                key: const Key('week-start'),
-                onPressed: () => _pickWeekStart(context, ref),
-                icon: const Icon(Icons.first_page, size: 18),
-                label: Text(context.s.weekStartsOn(routine.weekStart)),
-              ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        _ReorderableDays(
-          routineId: routine.id,
-          positions: [for (final day in routine.days) day.weekday],
-          enabled: !routine.isTemplate,
-          itemBuilder: (context, index, handle) => _DayEditor(
-            routine: routine,
-            day: routine.days[index],
-            handle: handle,
           ),
-        ),
+          Text(
+            s.text(
+              'Numbered days repeat from the start date. After the last day, the sequence starts again.',
+            ),
+            style: muted,
+          ),
+        ] else if (!routine.isDynamic) ...[
+          SectionLabel(s.text('Typical week')),
+          _ReorderableDays(
+            routineId: routine.id,
+            positions: [for (final day in routine.days) day.weekday],
+            enabled: !routine.isTemplate,
+            itemBuilder: (context, index, handle) => _DayEditor(
+              routine: routine,
+              day: routine.days[index],
+              handle: handle,
+            ),
+          ),
+        ],
+        // On a plain week every workout is on its day.
+        if (!routine.isStatic || routine.isTemplate) ...[
+          SectionLabel(s.text('Workouts')),
+          if (routine.workouts.isNotEmpty)
+            ListCard(
+              children: [
+                for (final workout in routine.workouts)
+                  ListRow(
+                    title: s.workoutName(workout.name),
+                    subtitle: _exerciseCount(context, ref, workout.id),
+                    onTap: () => context.push(
+                      '/routines/${routine.id}/workouts/${workout.id}',
+                    ),
+                  ),
+              ],
+            ),
+          if (!routine.isTemplate)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => _createWorkout(context, ref),
+                icon: const Icon(Icons.add, size: 18),
+                label: Text(s.text('New workout')),
+              ),
+            ),
+        ],
+        if (routine.isTemplate) ...[
+          const SizedBox(height: 12),
+          ..._startingWeights(context, theme),
+        ],
+        ..._settings(context, ref),
       ],
     );
   }
 }
 
-/// Weekly or pattern days as capsules that can be dragged into a new order.
+/// "5 exercises", once the workout is loaded.
+String? _exerciseCount(BuildContext context, WidgetRef ref, int workoutId) {
+  final details = ref.watch(workoutDetailsProvider(workoutId)).value;
+  return details == null
+      ? null
+      : context.s.exerciseCount(details.exercises.length);
+}
+
+/// Weekly or pattern days as rows of a card that can be dragged into a new order.
 ///
 /// Day labels stay put and the content moves, so the item at [positions]
 /// index `from` lands on index `to` and the days in between shift one place.
@@ -963,7 +828,7 @@ class _ReorderableDays extends ConsumerWidget {
   /// Weekday or pattern position of each item, in order.
   final List<int> positions;
 
-  /// False shows the capsules without drag handles.
+  /// False shows the rows without drag handles.
   final bool enabled;
 
   final Widget Function(BuildContext context, int index, Widget? handle)
@@ -971,18 +836,25 @@ class _ReorderableDays extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    Widget row(BuildContext context, int index, Widget? handle) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (index > 0) const Divider(height: 1, indent: 16),
+        itemBuilder(context, index, handle),
+      ],
+    );
     if (!enabled) {
-      return Column(
-        children: [
-          for (var index = 0; index < positions.length; index++)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: itemBuilder(context, index, null),
-            ),
-        ],
+      return Card(
+        margin: EdgeInsets.zero,
+        child: Column(
+          children: [
+            for (var index = 0; index < positions.length; index++)
+              row(context, index, null),
+          ],
+        ),
       );
     }
-    return ReorderableListView.builder(
+    final list = ReorderableListView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       buildDefaultDragHandles: false,
@@ -996,7 +868,7 @@ class _ReorderableDays extends ConsumerWidget {
             return Transform.scale(
               scale: 1 + 0.03 * t,
               child: Material(
-                color: Colors.transparent,
+                color: Theme.of(context).colorScheme.surfaceContainerLowest,
                 elevation: 6 * t,
                 borderRadius: BorderRadius.circular(AppRadius.tile),
                 child: child,
@@ -1019,7 +891,7 @@ class _ReorderableDays extends ConsumerWidget {
         final handle = ReorderableDragStartListener(
           index: index,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+            padding: const EdgeInsets.all(12),
             child: Icon(
               Icons.drag_indicator,
               semanticLabel: context.s.text('Move day'),
@@ -1030,13 +902,11 @@ class _ReorderableDays extends ConsumerWidget {
         return ReorderableDelayedDragStartListener(
           key: ValueKey('plan-day-${positions[index]}'),
           index: index,
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: itemBuilder(context, index, handle),
-          ),
+          child: row(context, index, handle),
         );
       },
     );
+    return Card(margin: EdgeInsets.zero, child: list);
   }
 
   Future<void> _move(
@@ -1118,6 +988,113 @@ Future<int?> _pickDayWorkout(
   );
 }
 
+/// One day of the typical week or of the pattern. A tap edits its workout,
+/// or chooses one when it has none.
+class _DayRow extends StatelessWidget {
+  const _DayRow({
+    super.key,
+    required this.label,
+    required this.title,
+    required this.isRest,
+    this.count,
+    this.handle,
+    this.onEdit,
+    this.onSwap,
+    this.onAssign,
+    this.onRemove,
+  });
+
+  /// "Mon", or the number of a pattern day.
+  final String label;
+  final String title;
+  final bool isRest;
+
+  /// "5 exercises".
+  final String? count;
+  final Widget? handle;
+  final VoidCallback? onEdit;
+  final VoidCallback? onSwap;
+  final VoidCallback? onAssign;
+  final VoidCallback? onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final s = context.s;
+    final actions = [
+      if (onEdit != null) ('day-edit', 'Edit workout', onEdit!),
+      if (onSwap != null) ('day-swap', 'Change workout', onSwap!),
+      if (onRemove != null) ('day-remove', 'Remove day', onRemove!),
+    ];
+    return InkWell(
+      onTap: onEdit ?? onAssign ?? onSwap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56),
+        child: Row(
+          children: [
+            handle ?? const SizedBox(width: 16),
+            SizedBox(
+              width: 38,
+              child: Text(
+                label,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: isRest ? scheme.onSurfaceVariant : scheme.primary,
+                ),
+              ),
+            ),
+            const SizedBox(width: 4),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: isRest
+                          ? theme.textTheme.bodyLarge?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            )
+                          : theme.textTheme.titleMedium,
+                    ),
+                    if (count != null)
+                      Text(
+                        count!,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            if (onAssign != null)
+              IconButton(
+                tooltip: s.text('Choose a workout'),
+                onPressed: onAssign,
+                icon: const Icon(Icons.add),
+              ),
+            if (actions.isNotEmpty)
+              PopupMenuButton<VoidCallback>(
+                tooltip: s.text('More'),
+                onSelected: (action) => action(),
+                itemBuilder: (context) => [
+                  for (final (key, label, action) in actions)
+                    PopupMenuItem(
+                      key: Key(key),
+                      value: action,
+                      child: Text(s.text(label)),
+                    ),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _DayEditor extends ConsumerWidget {
   const _DayEditor({required this.routine, required this.day, this.handle});
 
@@ -1142,18 +1119,16 @@ class _DayEditor extends ConsumerWidget {
       title = s.text('Workout');
     }
     final hasWorkout = !day.isRest && day.workoutId != null;
-    return PlanDayCard(
+    final open = day.isRest || (!_slotDay && day.workoutId == null);
+    return _DayRow(
       key: Key('day-${day.weekday}'),
-      label: s.weekday(day.weekday),
+      label: s.weekday(day.weekday).substring(0, 3),
       title: title,
       isRest: day.isRest,
-      dragHandle: handle,
-      onAssign: day.isRest || (!_slotDay && day.workoutId == null)
-          ? () => _assign(context, ref)
-          : null,
-      onSwap: day.isRest || (!_slotDay && day.workoutId == null)
-          ? null
-          : () => _chooseWorkout(context, ref),
+      count: hasWorkout ? _exerciseCount(context, ref, day.workoutId!) : null,
+      handle: handle,
+      onAssign: open ? () => _assign(context, ref) : null,
+      onSwap: open ? null : () => _chooseWorkout(context, ref),
       onEdit: hasWorkout
           ? () => context.push(
               '/routines/${routine.id}/workouts/${day.workoutId}',
@@ -1220,98 +1195,6 @@ class _DayEditor extends ConsumerWidget {
   }
 }
 
-class _PatternPlan extends ConsumerWidget {
-  const _PatternPlan({required this.routine});
-
-  final RoutineDetails routine;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final plan = ref.watch(planDaysProvider(routine.id));
-    final theme = Theme.of(context);
-    final s = context.s;
-    return DatabaseView(
-      value: plan,
-      builder: (context, days) {
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-          children: [
-            TodayOptions(routineId: routine.id),
-            RoutineOffsetButton(routineId: routine.id),
-            Text(s.text('Pattern'), style: theme.textTheme.titleMedium),
-            const SizedBox(height: 4),
-            Text(
-              s.text(
-                'Numbered days repeat from the start date. After the last day, the sequence starts again.',
-              ),
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                onPressed: () => _pickStart(context, ref),
-                child: Text(
-                  routine.patternStart == null
-                      ? s.text('Choose a start date')
-                      : s.startsOn(routine.patternStart!),
-                ),
-              ),
-            ),
-            if (routine.pattern.isEmpty)
-              Text(s.text('Add a day to build the sequence.'))
-            else
-              _ReorderableDays(
-                routineId: routine.id,
-                positions: [for (final day in routine.pattern) day.position],
-                enabled: true,
-                itemBuilder: (context, index, handle) => _PatternDayEditor(
-                  routine: routine,
-                  day: routine.pattern[index],
-                  handle: handle,
-                ),
-              ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                onPressed: () {
-                  ref.mutate(
-                    (repository) => repository.addPatternDay(routine.id),
-                  );
-                },
-                child: Text(s.text('Add day')),
-              ),
-            ),
-            if (routine.pattern.isNotEmpty) ...[
-              const SizedBox(height: 16),
-              Text(s.text('Calendar'), style: theme.textTheme.titleMedium),
-              const SizedBox(height: 8),
-              PlanSummary(routineId: routine.id, days: days),
-            ],
-          ],
-        );
-      },
-    );
-  }
-
-  Future<void> _pickStart(BuildContext context, WidgetRef ref) async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: routine.patternStart ?? DateTime.now(),
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2100),
-    );
-    if (picked == null || !context.mounted) {
-      return;
-    }
-    await ref.mutate(
-      (repository) =>
-          repository.setPatternStart(routineId: routine.id, start: picked),
-    );
-  }
-}
-
 class _PatternDayEditor extends ConsumerWidget {
   const _PatternDayEditor({
     required this.routine,
@@ -1333,13 +1216,13 @@ class _PatternDayEditor extends ConsumerWidget {
     } else {
       title = s.workoutName(day.workoutName ?? 'Workout');
     }
-    return PlanDayCard(
+    return _DayRow(
       key: Key('pattern-day-${day.position}'),
-      number: day.position,
+      label: '${day.position}',
       title: title,
-      subtitle: '${s.text('Day')} ${day.position}',
       isRest: day.isRest,
-      dragHandle: handle,
+      count: hasWorkout ? _exerciseCount(context, ref, day.workoutId!) : null,
+      handle: handle,
       onSwap: hasWorkout ? () => _chooseWorkout(context, ref) : null,
       onEdit: hasWorkout
           ? () => context.push(
