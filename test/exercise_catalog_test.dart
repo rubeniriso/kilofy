@@ -225,57 +225,45 @@ void main() {
 
     await openMore(tester, 'exercises');
 
+    await tester.tap(find.byKey(const Key('filter-muscle')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('muscle-legs')), findsWidgets);
     expect(find.byKey(const Key('muscle-arms')), findsNothing);
-    expect(find.text('Arms'), findsNothing);
-    expect(find.text('Equipment'), findsOneWidget);
-    expect(find.byKey(const Key('equipment-barbell')), findsOneWidget);
-    expect(find.byKey(const Key('equipment-cable')), findsOneWidget);
-    expect(find.byKey(const Key('equipment-dumbbell')), findsOneWidget);
-    expect(find.byKey(const Key('equipment-none')), findsOneWidget);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const Key('equipment-none')));
-    await tester.pump();
+    await pickFilter(tester, 'equipment', 'none');
     expect(find.text('Pull-Up'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('muscle-cardio')));
-    await tester.pump();
+    await pickFilter(tester, 'muscle', 'cardio');
     expect(find.text('Jogging'), findsOneWidget);
     expect(find.text('Sprinting'), findsOneWidget);
     expect(find.text('Squat'), findsNothing);
-    expect(find.text('Bodyweight · Cardio'), findsWidgets);
-    await tester.tap(find.byKey(const Key('muscle-all')));
-    await tester.pump();
+    expect(find.text('Bodyweight'), findsWidgets);
+    await pickFilter(tester, 'muscle', 'all');
 
-    await tester.tap(find.byKey(const Key('equipment-cable')));
-    await tester.pump();
+    await pickFilter(tester, 'equipment', 'cable');
     expect(find.text('Lat Pulldown'), findsOneWidget);
     expect(find.text('Jogging'), findsNothing);
     expect(find.text('No exercises match.'), findsNothing);
 
-    await tester.tap(find.byKey(const Key('equipment-barbell')));
-    await tester.pump();
-    await tester.tap(find.byKey(const Key('muscle-legs')));
-    await tester.pump();
+    await pickFilter(tester, 'equipment', 'barbell');
+    await pickFilter(tester, 'muscle', 'legs');
     expect(find.text('Squat'), findsOneWidget);
     expect(find.text('Front Squat'), findsOneWidget);
     expect(find.text('Goblet Squat'), findsNothing);
     expect(find.text('Jogging'), findsNothing);
 
-    await tester.tap(find.byKey(const Key('muscle-all')));
-    await tester.pump();
-    await tester.tap(find.byKey(const Key('equipment-all')));
-    await tester.pump();
+    await pickFilter(tester, 'muscle', 'all');
+    await pickFilter(tester, 'equipment', 'all');
 
-    await tester.tap(find.byKey(const Key('muscle-biceps')));
-    await tester.pump();
+    await pickFilter(tester, 'muscle', 'biceps');
     expect(find.text('Barbell Curl'), findsOneWidget);
     expect(find.text('Skull Crusher'), findsNothing);
-    await tester.tap(find.byKey(const Key('muscle-triceps')));
-    await tester.pump();
+    await pickFilter(tester, 'muscle', 'triceps');
     expect(find.text('Skull Crusher'), findsOneWidget);
     expect(find.text('Barbell Curl'), findsNothing);
 
-    await tester.tap(find.byKey(const Key('muscle-biceps')));
-    await tester.pump();
+    await pickFilter(tester, 'muscle', 'biceps');
     await tester.tap(find.byKey(const Key('catalog-create-exercise')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('new-equipment-cable')), findsOneWidget);
@@ -307,12 +295,11 @@ void main() {
     );
     expect(find.text('Concentration Curl'), findsOneWidget);
     expect(
-      tester
-          .widget<ListTile>(
-            find.byKey(const Key('exercise-custom_concentration_curl')),
-          )
-          .subtitle,
-      isA<Text>().having((text) => text.data, 'text', 'Dumbbell · Biceps'),
+      find.descendant(
+        of: find.byKey(const Key('exercise-custom_concentration_curl')),
+        matching: find.text('Dumbbell'),
+      ),
+      findsOneWidget,
     );
 
     await tester.tap(find.byType(BackButton));
@@ -331,15 +318,7 @@ void main() {
     await tester.tap(find.text('Day 1'));
     await tester.pumpAndSettle();
 
-    final add = tester.getCenter(
-      find.widgetWithText(OutlinedButton, 'Add exercise'),
-    );
-    final plus = tester.getCenter(
-      find.byKey(const Key('workout-create-exercise')),
-    );
-    expect(plus.dx, greaterThan(add.dx));
-
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Add exercise'));
+    await tester.tap(find.byKey(const Key('workout-add-exercise')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('equipment-cable')), findsOneWidget);
     await tester.tap(find.byKey(const Key('muscle-biceps')));
@@ -368,7 +347,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Incline Curl'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('workout-create-exercise')));
+    await tester.tap(find.byKey(const Key('workout-add-exercise')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('picker-create-exercise')));
     await tester.pumpAndSettle();
     await _nameExercise(tester, 'Upright Row', 'shoulders');
     await tester.enterText(find.byType(TextField).last, '8');

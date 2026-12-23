@@ -17,8 +17,10 @@ const _tabs = [
 ];
 
 final _routinePage = RegExp(r'^/routines/\d+$');
+
+/// The catalog, an exercise and a workout being edited.
 final _exercisePage = RegExp(
-  r'^/(exercises/[^/]+/history|routines/\d+/progress/[^/]+)$',
+  r'^/(exercises(/[^/]+/history)?|routines/\d+/(progress|workouts)/[^/]+)$',
 );
 
 /// Frame of every screen: its app bar, the bar of a running workout and, on
@@ -184,9 +186,6 @@ String _title(AppStrings s, String location) {
   }
   if (location == '/records') {
     return s.text('Records');
-  }
-  if (location == '/exercises') {
-    return s.text('Exercises');
   }
   if (location == '/health') {
     return s.text('Widget and Health Connect');

@@ -58,6 +58,7 @@ class ListRow extends StatelessWidget {
     this.subtitle,
     this.icon,
     this.value,
+    this.detail = false,
     this.trailing,
     required this.onTap,
   });
@@ -68,6 +69,9 @@ class ListRow extends StatelessWidget {
 
   /// The setting as it is now.
   final String? value;
+
+  /// The value only describes the row, and can't be changed from it.
+  final bool detail;
 
   /// In place of the chevron.
   final Widget? trailing;
@@ -119,9 +123,13 @@ class ListRow extends StatelessWidget {
                   child: Text(
                     value!,
                     textAlign: TextAlign.end,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      color: scheme.primary,
-                    ),
+                    style: detail
+                        ? theme.textTheme.bodyMedium?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          )
+                        : theme.textTheme.titleSmall?.copyWith(
+                            color: scheme.primary,
+                          ),
                   ),
                 ),
               ],

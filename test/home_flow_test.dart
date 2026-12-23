@@ -656,7 +656,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Add exercise'));
+    await tester.tap(find.byKey(const Key('workout-add-exercise')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byKey(const Key('muscle-all')), findsOneWidget);
@@ -688,7 +688,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Sets'), findsNothing);
 
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Add exercise'));
+    await tester.tap(find.byKey(const Key('workout-add-exercise')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.byKey(const Key('muscle-cardio')));
@@ -795,7 +795,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Add exercise'));
+    await tester.tap(find.byKey(const Key('workout-add-exercise')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.byKey(const Key('exercise-bench_press')));
@@ -809,13 +809,14 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Add'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('5 × 5 · 60 kg'), findsOneWidget);
+    expect(find.text('5 × 5'), findsOneWidget);
+    expect(find.text('60 kg'), findsOneWidget);
     expect(find.text('Rest between sets'), findsOneWidget);
     expect(find.text('Rest between exercises'), findsOneWidget);
     expect(find.byKey(const Key('planned-set-bench_press-0')), findsNothing);
 
     // The capsule opens to show every set.
-    await tester.tap(find.text('5 × 5 · 60 kg'));
+    await tester.tap(find.text('5 × 5'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('planned-set-bench_press-4')), findsOneWidget);
 
@@ -833,7 +834,8 @@ void main() {
     await tester.enterText(find.byKey(const Key('planned-set-reps-max')), '8');
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
-    expect(find.text('5 × 5/5/5/5/5–8 · 60–62.5 kg'), findsOneWidget);
+    expect(find.text('5 × 5/5/5/5/5–8'), findsOneWidget);
+    expect(find.text('60–62.5 kg'), findsOneWidget);
 
     // A warm-up goes first, at half the weight, in its own colour.
     final warmup = find.byKey(const Key('add-warmup-bench_press'));

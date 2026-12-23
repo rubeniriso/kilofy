@@ -240,10 +240,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     await openMore(tester, 'exercises');
-    await tester.tap(find.byKey(const Key('muscle-legs')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('equipment-barbell')));
-    await tester.pumpAndSettle();
+    await pickFilter(tester, 'muscle', 'legs');
+    await pickFilter(tester, 'equipment', 'barbell');
     await tester.tap(find.byKey(const Key('exercise-squat')));
     await tester.pumpAndSettle();
 
