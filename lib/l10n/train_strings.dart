@@ -1,3 +1,4 @@
+import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/duration_estimate.dart';
 import 'package:gym_app/domain/records.dart';
 import 'package:gym_app/l10n/app_strings.dart';
@@ -7,6 +8,28 @@ import 'package:gym_app/l10n/stats_strings.dart';
 extension TrainStrings on AppStrings {
   String barWeight(double kg) =>
       es ? 'barra ${weightWithUnit(kg)}' : '${weightWithUnit(kg)} bar';
+
+  /// "6 intervals".
+  String intervalCount(int count) =>
+      es ? '$count intervalos' : '$count intervals';
+
+  /// "105 kg × 6, 6, 5", or the weight of each set when they differ.
+  String doneSetsLine(Exercise exercise, List<({double kg, int reps})> sets) {
+    final same = sets.every((set) => set.kg == sets.first.kg);
+    final unit = exercise.timed ? ' s' : '';
+    final reps = '${sets.map((set) => set.reps).join(', ')}$unit';
+    final kg = sets.first.kg;
+    if (same && (exercise.timed || exercise.isBodyweight) && kg == 0) {
+      return reps;
+    }
+    final label = exercise.isBodyweight ? load(kg) : weightWithUnit(kg);
+    if (same) {
+      return '$label × $reps';
+    }
+    return sets
+        .map((set) => '${weight(set.kg)} × ${set.reps}$unit')
+        .join(' · ');
+  }
 
   /// "25 + 15 per side".
   String perSide(String plates) => es ? '$plates por lado' : '$plates per side';

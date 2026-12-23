@@ -125,13 +125,17 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Workout A'), findsOneWidget);
 
+    await tester.tap(find.byKey(const Key('log-more')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('swap-workout')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Workout B'));
     await tester.pumpAndSettle();
     expect(find.text('Workout B'), findsOneWidget);
-    expect(find.byKey(const Key('set-deadlift-0')), findsOneWidget);
+    expect(find.byKey(const Key('log-open-deadlift')), findsOneWidget);
 
+    await tester.tap(find.byKey(const Key('log-more')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('swap-workout')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('swap-to-rest')));
@@ -144,6 +148,31 @@ void main() {
     await tester.tap(find.byKey(const Key('swap-reset')));
     await tester.pumpAndSettle();
     expect(find.text('Workout A'), findsOneWidget);
+    expect(find.byKey(const Key('set-squat-0')), findsOneWidget);
+  });
+
+  testWidgets('the log opens one exercise and goes on to the next', (
+    tester,
+  ) async {
+    _usePhone(tester);
+    final database = await _seed();
+    await _pump(tester, database, anchor);
+    await tester.tap(find.text('Log session'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('set-squat-0')), findsOneWidget);
+    expect(find.byKey(const Key('set-bench-0')), findsNothing);
+
+    for (var index = 0; index < 5; index++) {
+      await tester.tap(find.byKey(Key('set-squat-$index')));
+      await tester.pumpAndSettle();
+    }
+    // Squat is done: one line with what was lifted, and the next one open.
+    expect(find.byKey(const Key('set-squat-0')), findsNothing);
+    expect(find.byKey(const Key('log-card-squat')), findsNothing);
+    expect(find.text('20 kg × 5, 5, 5, 5, 5'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('log-open-squat')));
+    await tester.pumpAndSettle();
     expect(find.byKey(const Key('set-squat-0')), findsOneWidget);
   });
 
@@ -600,7 +629,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
-    expect(find.widgetWithText(AppBar, 'Log session'), findsOneWidget);
+    expect(find.textContaining('Log session · '), findsOneWidget);
     expect(find.text('Squat').hitTestable(), findsOneWidget);
     expect(find.text('Bench Press').hitTestable(), findsOneWidget);
     await tester.ensureVisible(find.text('Barbell Row').last);
@@ -716,6 +745,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Duration'), findsOneWidget);
     expect(find.text('Speed (km/h)'), findsWidgets);
+    await tester.ensureVisible(find.byKey(const Key('log-open-sprinting')));
+    await tester.tap(find.byKey(const Key('log-open-sprinting')));
+    await tester.pumpAndSettle();
     expect(find.text('Warm-up · 8 km/h · 5 s'), findsOneWidget);
     expect(find.text('Interval 2 · 14 km/h · 5 s'), findsOneWidget);
     expect(find.text('Weight (kg)'), findsNothing);

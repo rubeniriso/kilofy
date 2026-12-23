@@ -125,7 +125,9 @@ Los intervalos de sprint van con su cronómetro: 5 s de gracia, el primer interv
 
 ## Registrar a mano
 
-Cada serie sale con el objetivo en gris. El lápiz cambia peso y reps; la casilla la marca hecha y la guarda sola (si no cambias nada, se guarda el objetivo). En series con rango, se apuntan las reps hechas y una barrita muestra dónde cae en el rango. *Change exercise* cambia un ejercicio solo en esa sesión (o en la rutina, si se marca). Cada ejercicio tiene «Añadir serie» y abajo está «Añadir ejercicio»; la hoja de una serie la borra o la convierte en calentamiento. Las series se reordenan manteniendo pulsada una y soltándola sobre otra (soltarla sin moverla la edita). Deshacer e historial arriba, en gris si no hay nada que deshacer. Todo lo que cambia aquí aparece en Entrenar, y al revés. Se pueden registrar días pasados, no futuros.
+Solo está abierto el ejercicio en curso; los demás ocupan una línea con lo previsto o lo hecho, y se abren al tocarlos. Al completar uno se abre el siguiente pendiente.
+
+Cada serie sale con el objetivo. Tocarla la marca hecha y la guarda (si no cambias nada, se guarda el objetivo); mantenerla pulsada la edita. En series con rango, se apuntan las reps hechas y una barrita muestra dónde cae en el rango. Bajo las series están *Serie*, *Equipo*, *Nota* y *Cambiar* (cambia el ejercicio solo en esa sesión, o en la rutina si se marca); al final, «Añadir ejercicio». La hoja de una serie la borra o la convierte en calentamiento. Las series se reordenan manteniendo pulsada una y soltándola sobre otra; los ejercicios, con el asa del abierto o manteniendo pulsado uno cerrado. Deshacer va arriba, en gris si no hay nada que deshacer; ⋮ tiene *Cambiar entreno*, *Cambios de hoy* y *Ajustar la próxima vez*. Abajo, *Entrenar* y *Terminar*. Todo lo que cambia aquí aparece en Entrenar, y al revés. Se pueden registrar días pasados, no futuros.
 
 ## Plantilla de 12 semanas
 

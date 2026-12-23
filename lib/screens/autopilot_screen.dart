@@ -23,6 +23,7 @@ import 'package:gym_app/widgets/superset_header.dart';
 import 'package:gym_app/widgets/rep_range.dart';
 import 'package:gym_app/widgets/screen_bar.dart';
 import 'package:gym_app/widgets/strength_set_row.dart';
+import 'package:gym_app/widgets/tool_row.dart';
 import 'package:gym_app/widgets/plate_view.dart';
 import 'package:gym_app/widgets/workout_changes.dart';
 
@@ -1197,31 +1198,31 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
         ),
         const SizedBox(height: 14),
       ],
-      Row(
-        children: [
+      ToolRow(
+        tools: [
           if (ref.read(autopilotProvider)?.canExtendRest ?? false)
-            _Tool(
+            ToolTile(
               key: const Key('autopilot-extra-rest'),
               icon: const ExtraRestIcon(size: 22),
               label: s.extraRest(extraRestSeconds),
               onTap: _controller.extendRest,
             ),
           if (_controller.canAddWarmup)
-            _Tool(
+            ToolTile(
               key: const Key('autopilot-add-warmup'),
               icon: const Icon(Icons.local_fire_department_outlined, size: 22),
               label: s.text('Warm up'),
               color: WarmupPalette.text(theme.brightness),
               onTap: () => _addWarmup(step),
             ),
-          _Tool(
+          ToolTile(
             key: const Key('autopilot-swap'),
             icon: const Icon(Icons.swap_horiz, size: 22),
             label: s.text('Swap'),
             semanticLabel: s.text('Swap exercise'),
             onTap: () => _swap(step),
           ),
-          _Tool(
+          ToolTile(
             key: const Key('autopilot-equipment'),
             icon: const Icon(Icons.precision_manufacturing_outlined, size: 22),
             label:
@@ -1232,7 +1233,7 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
                 s.text('Gear'),
             onTap: () => _pickEquipment(step),
           ),
-          _Tool(
+          ToolTile(
             key: const Key('autopilot-note'),
             icon: const Icon(Icons.sticky_note_2_outlined, size: 22),
             label: s.text('Note'),
@@ -1245,7 +1246,7 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
               exercise: step.exercise,
             ),
           ),
-        ].expandGap(8),
+        ],
       ),
     ];
   }
@@ -1555,68 +1556,6 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
         ),
       ],
     ];
-  }
-}
-
-extension on List<Widget> {
-  /// Each child with the same width, [gap] apart.
-  List<Widget> expandGap(double gap) => [
-    for (final (index, child) in indexed) ...[
-      if (index > 0) SizedBox(width: gap),
-      Expanded(child: child),
-    ],
-  ];
-}
-
-/// A small tile with an icon over its name, for the less used actions of a
-/// set.
-class _Tool extends StatelessWidget {
-  const _Tool({
-    super.key,
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.color,
-    this.semanticLabel,
-  });
-
-  final Widget icon;
-  final String label;
-  final String? semanticLabel;
-  final Color? color;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final color = this.color ?? theme.colorScheme.onSurface;
-    return Material(
-      color: theme.colorScheme.surfaceContainer,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
-          child: Column(
-            children: [
-              IconTheme.merge(
-                data: IconThemeData(color: color),
-                child: icon,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                label,
-                semanticsLabel: semanticLabel,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelMedium?.copyWith(color: color),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 }
 

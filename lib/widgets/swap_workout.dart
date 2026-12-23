@@ -24,47 +24,60 @@ class SwapWorkoutButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return TextButton.icon(
       key: const Key('swap-workout'),
-      onPressed: () => _open(context, ref),
+      onPressed: () => swapWorkout(
+        context,
+        ref,
+        routineId: routineId,
+        day: day,
+        onSwapped: onSwapped,
+      ),
       icon: const Icon(Icons.swap_horiz),
       label: Text(context.s.text('Swap workout')),
     );
   }
+}
 
-  Future<void> _open(BuildContext context, WidgetRef ref) async {
-    final repository = await ref.read(repositoryProvider.future);
-    final swap = await repository.daySwap(routineId, day);
-    if (!context.mounted) {
-      return;
-    }
-    final s = context.s;
-    final choice = await showAppBottomSheet<_SwapChoice>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (context) => _SwapSheet(swap: swap),
-    );
-    if (choice == null || !context.mounted) {
-      return;
-    }
-    try {
-      await ref.mutate(
-        (repository) => choice.reset
-            ? repository.clearDaySwap(routineId: routineId, day: day)
-            : repository.swapDay(
-                routineId: routineId,
-                day: day,
-                workoutId: choice.workoutId,
-              ),
-      );
-    } on ArgumentError catch (error) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(s.errorMessage(error))));
-      }
-      return;
-    }
-    onSwapped?.call();
+/// Asks for another workout, or rest, for [day] of a routine.
+Future<void> swapWorkout(
+  BuildContext context,
+  WidgetRef ref, {
+  required int routineId,
+  required DateTime day,
+  VoidCallback? onSwapped,
+}) async {
+  final repository = await ref.read(repositoryProvider.future);
+  final swap = await repository.daySwap(routineId, day);
+  if (!context.mounted) {
+    return;
   }
+  final s = context.s;
+  final choice = await showAppBottomSheet<_SwapChoice>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (context) => _SwapSheet(swap: swap),
+  );
+  if (choice == null || !context.mounted) {
+    return;
+  }
+  try {
+    await ref.mutate(
+      (repository) => choice.reset
+          ? repository.clearDaySwap(routineId: routineId, day: day)
+          : repository.swapDay(
+              routineId: routineId,
+              day: day,
+              workoutId: choice.workoutId,
+            ),
+    );
+  } on ArgumentError catch (error) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(s.errorMessage(error))));
+    }
+    return;
+  }
+  onSwapped?.call();
 }
 
 const _loggedNote = 'Logged sets move to the new workout.';
