@@ -14,6 +14,7 @@ Future<void> main() async {
       backupSettings: preferences.backup,
       healthSettings: preferences.health,
       homeTips: preferences.homeTips,
+      updateSettings: preferences.updates,
     ),
   );
 }

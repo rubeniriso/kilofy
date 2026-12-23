@@ -84,6 +84,12 @@ make mobile-flutter-apk   # cada versión
 
 Salida: `build/app/outputs/flutter-apk/app-release.apk`.
 
+### Aviso de versión nueva
+
+`lib/updates/`, con `in_app_update` (Play In-App Updates, modo *immediate*). Pregunta a la app de Google Play al abrir y al volver a Kilofy, como mucho cada 6 horas; Kilofy sigue sin necesitar `INTERNET`. Solo funciona en copias instaladas desde Play: en una APK instalada a mano Play responde con un error y no sale nada. El `versionCode` en minutos vale tal cual para decidir qué versión es más nueva.
+
+Para probarlo: instalar una versión desde la prueba interna de Play, subir otra y abrir la app.
+
 ### Distribución
 
 Sin tienda. La APK se pasa al teléfono y se instala a mano (orígenes desconocidos). Antes del primer cambio de clave, exportar con historial o hacer copia.

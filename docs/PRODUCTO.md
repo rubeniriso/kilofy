@@ -14,6 +14,7 @@ En **Más**:
 
 | Entrada | Qué hace |
 | --- | --- |
+| Actualizar Kilofy | Solo sale si Google Play tiene una versión nueva |
 | Ejercicios | Catálogo e historial |
 | Tema | System, light o dark |
 | Idioma | System, English o Español. System usa español si el teléfono está en español; si no, inglés |
@@ -27,6 +28,8 @@ En **Más**:
 ## Inicio
 
 Sin ninguna rutina, Inicio explica qué es una, enseña un ejemplo y los tres pasos para crearla, y ofrece **Crear rutina**, **Importar rutina** y **Restaurar copia**. Con rutinas pero ninguna actual, pide elegir una. La primera vez que hay un entreno que enseñar salen tres consejos sobre Entrenar, la semana y la barra de abajo; se ven una sola vez (`homeTips` en `preferences.json`).
+
+Si Google Play tiene una versión más nueva, arriba sale un aviso con **Actualizar** (Play la descarga, la instala y reinicia la app) y **Ahora no**, que lo quita hasta la versión siguiente. No sale con un entreno en marcha.
 
 Qué toca hoy en la rutina **actual**, a primera vista (épica #236):
 

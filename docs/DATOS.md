@@ -215,8 +215,11 @@ Desde la rutina, *Export* copia un JSON al portapapeles; *Import* lo crea en otr
   "restVibration": true,
   "restWarnings": [5],
   "backup": { "lastAt": "...", "weekly": true, "folderUri": "content://...", "lastSessionId": 120 },
-  "health": { "sendWorkouts": true, "readWeight": true, "sentUpTo": "...", "weightReadAt": "..." }
+  "health": { "sendWorkouts": true, "readWeight": true, "sentUpTo": "...", "weightReadAt": "..." },
+  "updates": { "dismissed": 29874512 }
 }
 ```
+
+`updates.dismissed` es el `versionCode` de la actualización a la que se dijo «Ahora no»: Inicio no vuelve a avisar hasta la siguiente.
 
 Las preferencias nuevas del usuario van aquí (`lib/app_preferences.dart`), no en la base de datos.

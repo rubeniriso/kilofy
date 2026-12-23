@@ -1,6 +1,6 @@
 # Kilofy — Privacy policy / Política de privacidad
 
-_Last updated / Última actualización: 18 December 2026_
+_Last updated / Última actualización: 23 December 2026_
 
 ## English
 
@@ -12,6 +12,8 @@ Kilofy is a strength training log that works entirely on your phone. There is no
 
 - **Health Connect.** If you turn it on, Kilofy writes finished workouts (exercise sessions) to Health Connect and reads your body weight from it. Kilofy uses this data only to show it in the app and to calculate workout volume. It is never sent off the device, sold, shared with third parties or used for advertising. You can revoke access at any time in Health Connect.
 - **Backups.** When you save or share a backup, or choose a folder for the weekly backup, the file goes where you choose (for example a folder, cloud drive or app you pick).
+
+**Updates.** The app asks Google Play on your phone whether there is a new version. To answer, Google Play uses device metadata, the installed app version and its modules. Kilofy's developer receives none of it.
 
 **Permissions.** Notifications and vibration for rest timer alerts, alarms and reminders so those alerts sound on time, and the Health Connect permissions above.
 
@@ -33,6 +35,8 @@ Kilofy es un registro de entrenamiento de fuerza que funciona entero en tu telé
 
 - **Health Connect.** Si lo activas, Kilofy escribe los entrenos terminados (sesiones de ejercicio) en Health Connect y lee de ahí tu peso corporal. Kilofy usa estos datos solo para mostrarlos en la app y calcular el volumen. Nunca salen del dispositivo, no se venden, no se comparten con terceros ni se usan para publicidad. Puedes retirar el acceso cuando quieras en Health Connect.
 - **Copias de seguridad.** Cuando guardas o compartes una copia, o eliges una carpeta para la copia semanal, el archivo va donde tú elijas.
+
+**Actualizaciones.** La app pregunta a Google Play, en tu teléfono, si hay una versión nueva. Para responder, Google Play usa metadatos del dispositivo, la versión instalada de la app y sus módulos. El desarrollador de Kilofy no recibe nada de eso.
 
 **Permisos.** Notificaciones y vibración para los avisos de descanso, alarmas y recordatorios para que suenen a su hora, y los permisos de Health Connect de arriba.
 

@@ -39,6 +39,7 @@ Sale `build/app/outputs/bundle/release/app-release.aab`. El número de compilaci
 ### Seguridad de los datos
 
 - ¿Recoge o comparte datos? **No.** Google cuenta como «recogido» solo lo que sale del dispositivo hacia ti o terceros. Kilofy no envía nada a ningún servidor; Health Connect y las copias son locales o los elige el usuario.
+- El aviso de versión nueva usa la librería In-App Updates de Google Play. Según [su documentación](https://developer.android.com/guide/playcore/in-app-updates), recoge metadatos del dispositivo, la versión de la app y los módulos instalados para saber si hay actualización; van cifrados y no se ceden a terceros. Google deja en tus manos cómo reflejarlo en el formulario: repásalo antes de enviar esta respuesta.
 - Cifrado en tránsito: no aplica. Borrado: desinstalar la app.
 
 ### Declaración de Health Connect
