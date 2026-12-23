@@ -9,6 +9,7 @@ import 'package:gym_app/data/gym_repository.dart';
 import 'package:gym_app/data/stats_queries.dart';
 import 'package:gym_app/domain/exercise.dart';
 
+import 'nav_helpers.dart';
 import 'train_helpers.dart';
 
 void main() {
@@ -241,20 +242,7 @@ void main() {
     addTearDown(database.close);
     await tester.pumpWidget(GymApp(database: database, clock: () => monday));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Open menu'));
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.byKey(const Key('drawer-equipment')),
-      100,
-      scrollable: find
-          .descendant(
-            of: find.byType(Drawer),
-            matching: find.byType(Scrollable),
-          )
-          .first,
-    );
-    await tester.tap(find.byKey(const Key('drawer-equipment')));
-    await tester.pumpAndSettle();
+    await openMore(tester, 'equipment');
     expect(find.text('No equipment yet.'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('equipment-add')));

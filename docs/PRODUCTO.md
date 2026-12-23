@@ -6,35 +6,39 @@ El logo está en `assets/branding/`: una barra con discos que crecen como un gr�
 
 Cómo está hecho: [ARCHITECTURE.md](../ARCHITECTURE.md).
 
-## Menú lateral
+## Navegación
 
-Inicio, Ejercicios y Rutinas, más:
+Una barra abajo con cuatro pestañas: **Hoy** (Inicio), **Plan** (la rutina actual; *Cambiar rutina* abre la lista), **Progreso** y **Más**. Las pantallas que se abren desde ellas, y Entrenar y Registrar, no la llevan: tienen volver. Atrás desde una pestaña va primero a Hoy.
+
+En **Más**:
 
 | Entrada | Qué hace |
 | --- | --- |
+| Ejercicios | Catálogo e historial |
 | Tema | System, light o dark |
 | Idioma | System, English o Español. System usa español si el teléfono está en español; si no, inglés |
+| Avisos de descanso | Sonido, vibración, avisos antes del final y preparación |
 | Modo avanzado | Enseña RPE y la progresión por RPE |
 | Pesos y progresión | Unidad (kg/lb), incrementos por defecto, descargas, barra y discos de tu gimnasio |
 | Mis equipos | Crear, editar y borrar equipos propios (p. ej. polea de dentro y de fuera), con tipo, notas e incremento propio |
-| Peso corporal | Peso diario, para el volumen de los ejercicios sin barra |
 | Widget y Health Connect | Mandar entrenos a Health Connect, leer el peso de la báscula, widgets |
 | Copia de seguridad | Guardar, compartir, restaurar y copia semanal en una carpeta |
 
 ## Inicio
 
-Sin ninguna rutina, Inicio explica qué es una, enseña un ejemplo y los tres pasos para crearla, y ofrece **Crear rutina**, **Importar rutina** y **Restaurar copia**. Con rutinas pero ninguna actual, pide elegir una. La primera vez que hay un entreno que enseñar salen tres consejos sobre Entrenar, la semana y los accesos; se ven una sola vez (`homeTips` en `preferences.json`).
+Sin ninguna rutina, Inicio explica qué es una, enseña un ejemplo y los tres pasos para crearla, y ofrece **Crear rutina**, **Importar rutina** y **Restaurar copia**. Con rutinas pero ninguna actual, pide elegir una. La primera vez que hay un entreno que enseñar salen tres consejos sobre Entrenar, la semana y la barra de abajo; se ven una sola vez (`homeTips` en `preferences.json`).
 
 Qué toca hoy en la rutina **actual**, a primera vista (épica #236):
 
 - El título es lo que hay hoy: «Hoy toca Pierna A», «Pierna A en curso», «Pierna A, hecho» u «Hoy descansas».
 - La semana enseña qué entreno tiene cada día, los hechos con un tic y «N de M entrenos esta semana». Tocar un día lo abre debajo. Mantener pulsado un entreno y arrastrarlo lo mueve a un descanso de esa semana, o lo intercambia con otro entreno; solo cambian esas fechas, con deshacer.
 - Una sola tarjeta con lo de hoy:
-  - Antes de entrenar: duración estimada (45 s por serie más descansos), cuántos suben de peso, los ejercicios en una línea (con más de 6 se pliegan) y **Entrenar**, **Registrar a mano** y **Hoy no puedo entrenar**. Tocar un ejercicio enseña su detalle y **Anterior** (sus series de la última vez).
+  - Antes de entrenar: duración estimada (45 s por serie más descansos), cuántos suben de peso, los ejercicios en una línea (con más de 6 se pliegan), **Registrar a mano** y **Hoy no puedo entrenar**. Tocar un ejercicio enseña su detalle y **Anterior** (sus series de la última vez).
   - Con un entreno en marcha: qué toca ahora, «N de M series», el descanso que queda, cómo va cada ejercicio y **Reanudar**.
   - Ya registrado: las cifras (volumen frente a la vez anterior) y **Objetivo vs. real**, una fila por serie con su diferencia. En rutinas de progresión manual, si todas las series cumplen, **Aplicar** sube el peso solo en la próxima sesión de ese entreno (se deshace tocando otra vez).
   - Día de descanso: el próximo entreno con sus ejercicios, y hacerlo hoy.
-- Debajo, el próximo entreno, accesos a Plan, Progreso y Ejercicios, y **Última sesión** con reps hechas/objetivo, volumen y series en objetivo. En descanso, también **Esta semana** (volumen por día y % de reps hechas).
+- **Entrenar** queda fijo sobre la barra de abajo mientras falte el entreno de hoy.
+- Debajo de la tarjeta, el próximo entreno y **Última sesión** con reps hechas/objetivo, volumen y series en objetivo. En descanso, también **Esta semana** (volumen por día y % de reps hechas).
 
 Una serie está en objetivo si llega al mínimo del rango y al peso previsto. Calentamientos, drops, series por tiempo y cardio no cuentan.
 

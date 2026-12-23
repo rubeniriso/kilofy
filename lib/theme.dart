@@ -37,13 +37,14 @@ ThemeData buildAppTheme(Brightness brightness) {
       titleMedium: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
     ),
     appBarTheme: AppBarTheme(
-      centerTitle: true,
+      centerTitle: false,
       backgroundColor: scheme.surface,
       surfaceTintColor: Colors.transparent,
       scrolledUnderElevation: 0,
-      titleTextStyle: text.titleMedium?.copyWith(
+      titleTextStyle: text.titleLarge?.copyWith(
         color: scheme.onSurface,
-        fontWeight: FontWeight.w500,
+        fontSize: 20,
+        fontWeight: FontWeight.w600,
       ),
     ),
     cardTheme: CardThemeData(
@@ -87,13 +88,6 @@ ThemeData buildAppTheme(Brightness brightness) {
         shape: WidgetStatePropertyAll(
           RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         ),
-      ),
-    ),
-    drawerTheme: DrawerThemeData(
-      backgroundColor: scheme.surfaceContainerLow,
-      surfaceTintColor: Colors.transparent,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.horizontal(right: Radius.circular(28)),
       ),
     ),
     listTileTheme: const ListTileThemeData(

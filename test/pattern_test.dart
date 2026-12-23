@@ -7,6 +7,8 @@ import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/routine_kind.dart';
 import 'package:gym_app/domain/schedule.dart';
 
+import 'nav_helpers.dart';
+
 void main() {
   final monday = DateTime(2026, 11, 2);
 
@@ -244,10 +246,7 @@ void main() {
     await tester.pumpWidget(GymApp(clock: () => monday));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Open menu'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, 'Routines'));
-    await tester.pumpAndSettle();
+    await openRoutines(tester);
     await tester.tap(find.byTooltip('Create routine'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Empty routine'));
@@ -275,7 +274,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
 
     expect(find.text('Split'), findsOneWidget);
-    await tester.tap(find.text('Plan'));
+    await tester.tap(find.byKey(const Key('routine-view-1')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
@@ -337,14 +336,11 @@ void main() {
     // The title, and Monday in the week.
     expect(find.text('Push'), findsWidgets);
 
-    await tester.tap(find.byTooltip('Open menu'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, 'Routines'));
-    await tester.pumpAndSettle();
+    await openRoutines(tester);
     await tester.tap(find.text('PPL'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('Plan'));
+    await tester.tap(find.byKey(const Key('routine-view-1')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
@@ -402,7 +398,7 @@ void main() {
       findsOneWidget,
     );
 
-    await tester.tap(find.text('Progress'));
+    await tester.tap(find.byKey(const Key('routine-progress')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('Calendar'));
@@ -473,14 +469,10 @@ void main() {
 
     await tester.pumpWidget(GymApp(database: database, clock: () => monday));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Open menu'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, 'Routines'));
-    await tester.pumpAndSettle();
+    await openRoutines(tester);
     await tester.tap(find.text('PPL'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Plan'));
-    await tester.pumpAndSettle();
+    await openRoutineView(tester, 1);
 
     final first = find.byKey(const Key('pattern-day-1'));
     final third = find.byKey(const Key('pattern-day-3'));
@@ -530,10 +522,7 @@ void main() {
 
     await tester.pumpWidget(GymApp(database: database));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Open menu'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, 'Routines'));
-    await tester.pumpAndSettle();
+    await openRoutines(tester);
     await tester.tap(find.text('Push'));
     await tester.pumpAndSettle();
 
@@ -549,8 +538,7 @@ void main() {
     await tester.tap(find.byKey(const Key('change-type-save')));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Workouts'));
-    await tester.pumpAndSettle();
+    await openRoutineView(tester, 2);
     await tester.scrollUntilVisible(
       find.text('Bench'),
       100,

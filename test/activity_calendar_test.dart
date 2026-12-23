@@ -115,16 +115,4 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Day'), findsWidgets);
   });
-
-  testWidgets('the menu shows the app logo', (tester) async {
-    usePhone(tester);
-    final (database, _) = await seed();
-    await tester.pumpWidget(
-      GymApp(database: database, clock: () => DateTime(2026, 12, 10)),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Open menu'));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('drawer-logo')), findsOneWidget);
-  });
 }

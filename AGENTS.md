@@ -46,6 +46,7 @@ En la nube no hay Flutter (clonar stable en `~/sdks/flutter`) ni Android SDK: la
 - Preferencias nuevas del usuario van en `preferences.json` (`lib/app_preferences.dart`), no en la base.
 - Una tabla nueva entra sola en las copias. Un cambio de valor entre esquemas va en `_upgrade` de `lib/backup/backup.dart`.
 - Varias ramas en paralelo chocan en `schemaVersion`: al rebasar, renumerar.
+- `AppShell` pone la barra de abajo en las cuatro pestañas (`/`, `/plan`, `/progress`, `/more`, hijas de `/`) y volver en el resto. Una pantalla con acciones propias usa `ScreenBar` o `TabHeading` y se añade a `ownBar`.
 - `AppShell` ya deja libre la barra de navegación de Android: las pantallas no necesitan `SafeArea` abajo. `test/safe_area_test.dart` las recorre; una ruta nueva se añade ahí.
 - Hojas inferiores siempre con `showAppBottomSheet` (`lib/widgets/bottom_sheet.dart`), nunca `showModalBottomSheet` directo.
 - Widgets e integración con Health Connect: `lib/integrations/` y `android/app/src/main/kotlin/.../KiloWidgets.kt`. La app escribe los valores de hoy y de mañana para que el widget cambie solo a medianoche. `body_weights.source`: `manual` gana a `health`. `MainActivity` es `FlutterFragmentActivity` (lo pide `package:health`); minSdk 26.
@@ -56,8 +57,8 @@ En la nube no hay Flutter (clonar stable en `~/sdks/flutter`) ni Android SDK: la
 - Modelo para widgets: `test/home_flow_test.dart` (monta `GymApp` con base en memoria y reloj fijo). Hojas nuevas, a tamaño móvil (`_usePhone`).
 - No usar `tester.runAsync` con el repositorio Drift y `ProviderContainer`: se cuelga.
 - Entrenar abre en el resumen: en tests hay que pulsar `Key('autopilot-start')`.
-- El cuerpo de Entrenar es un `ListView` perezoso: añadir altura arriba saca widgets del área construida y rompe tests. Meter controles nuevos en filas existentes.
-- El menú lateral es largo: los tests que tocan tema o idioma necesitan `scrollUntilVisible`.
+- Entrenar usa `ThumbLayout`: contenido arriba y controles abajo. Las acciones menos usadas van en ⋮, no en la cabecera.
+- Navegar en tests: `openTab`, `openMore`, `openRoutines` y `openRoutineView` de `test/nav_helpers.dart`; en Entrenar, `tapTrainMenu` y `expectTrainSet` de `test/train_helpers.dart`.
 - Tests que tocan el portapapeles necesitan un handler falso en `SystemChannels.platform`.
 
 ## Plan

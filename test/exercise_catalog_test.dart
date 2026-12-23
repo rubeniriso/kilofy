@@ -6,6 +6,8 @@ import 'package:gym_app/data/gym_repository.dart';
 import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/routine_kind.dart';
 
+import 'nav_helpers.dart';
+
 void main() {
   test('each built-in exercise has the equipment it uses', () {
     expect(Equipment.values.map((item) => item.label).toList(), [
@@ -221,10 +223,7 @@ void main() {
     await tester.pumpWidget(GymApp(database: database));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Open menu'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, 'Exercises'));
-    await tester.pumpAndSettle();
+    await openMore(tester, 'exercises');
 
     expect(find.byKey(const Key('muscle-arms')), findsNothing);
     expect(find.text('Arms'), findsNothing);
@@ -316,14 +315,12 @@ void main() {
       isA<Text>().having((text) => text.data, 'text', 'Dumbbell · Biceps'),
     );
 
-    await tester.tap(find.byTooltip('Open menu'));
+    await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, 'Routines'));
-    await tester.pumpAndSettle();
+    await openRoutines(tester);
     await tester.tap(find.text('Push'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Workouts'));
-    await tester.pumpAndSettle();
+    await openRoutineView(tester, 2);
     await tester.scrollUntilVisible(
       find.text('Day 1'),
       100,

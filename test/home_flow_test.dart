@@ -10,6 +10,7 @@ import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/schedule.dart';
 
+import 'nav_helpers.dart';
 import 'train_helpers.dart';
 
 void main() {
@@ -22,10 +23,7 @@ void main() {
     await tester.pumpWidget(GymApp(clock: () => DateTime(2026, 11, 2)));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Open menu'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, 'Routines'));
-    await tester.pumpAndSettle();
+    await openRoutines(tester);
 
     await tester.tap(find.byTooltip('Create routine'));
     await tester.pumpAndSettle();
@@ -154,14 +152,14 @@ void main() {
     final database = await _seed();
     await _pump(tester, database, anchor);
     expect(find.text('Workout A'), findsOneWidget);
-    expect(find.text('Log session'), findsOneWidget);
+    expect(find.byKey(const Key('home-train')), findsOneWidget);
 
     // Tuesday is a rest day.
     await tester.tap(find.byKey(const Key('week-day-1')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('other-day')), findsOneWidget);
     expect(find.text('Rest'), findsOneWidget);
-    expect(find.text('Log session'), findsNothing);
+    expect(find.byKey(const Key('home-train')), findsNothing);
 
     // Wednesday holds Workout B.
     await tester.tap(find.byKey(const Key('week-day-2')));
@@ -169,11 +167,13 @@ void main() {
     expect(find.text('Workout B'), findsOneWidget);
     expect(find.text('Deadlift'), findsOneWidget);
 
+    await tester.ensureVisible(find.byKey(const Key('back-to-today')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('back-to-today')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('other-day')), findsNothing);
     expect(find.text('Workout A'), findsOneWidget);
-    expect(find.text('Log session'), findsOneWidget);
+    expect(find.byKey(const Key('home-train')), findsOneWidget);
   });
 
   testWidgets('a past day of the week can be logged from home', (tester) async {
@@ -340,9 +340,15 @@ void main() {
     final database = await _seed();
     await _pump(tester, database, anchor);
 
+    await _scrollTo(tester, find.text('Skip to next workout'), delta: 100);
+    expect(find.text('Skip to next workout'), findsOneWidget);
+    await _scrollTo(
+      tester,
+      find.byKey(const Key('cant-train-today')),
+      delta: -100,
+    );
     await tester.tap(find.byKey(const Key('cant-train-today')));
     await tester.pumpAndSettle();
-    expect(find.text('Skip to next workout'), findsOneWidget);
     expect(
       find.descendant(
         of: find.byType(BottomSheet),
@@ -370,10 +376,7 @@ void main() {
     final database = await _seed();
     await _pump(tester, database, anchor);
 
-    await tester.tap(find.byTooltip('Open menu'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, 'Routines'));
-    await tester.pumpAndSettle();
+    await openRoutines(tester);
     await tester.tap(find.text('StrongLifts').hitTestable());
     await tester.pumpAndSettle();
 
@@ -416,10 +419,7 @@ void main() {
     final database = await _seed();
     await _pump(tester, database, anchor);
 
-    await tester.tap(find.byTooltip('Open menu'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, 'Routines'));
-    await tester.pumpAndSettle();
+    await openRoutines(tester);
     await tester.tap(find.text('StrongLifts').hitTestable());
     await tester.pumpAndSettle();
 
@@ -442,14 +442,10 @@ void main() {
     final database = await _seed();
     await _pump(tester, database, DateTime(2026, 11, 3));
 
-    await tester.tap(find.byTooltip('Open menu'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, 'Routines'));
-    await tester.pumpAndSettle();
+    await openRoutines(tester);
     await tester.tap(find.text('StrongLifts').hitTestable());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Plan'));
-    await tester.pumpAndSettle();
+    await openRoutineView(tester, 1);
 
     expect(find.byKey(const Key('today-options')), findsOneWidget);
     await tester.tap(
@@ -478,14 +474,10 @@ void main() {
     await GymRepository(database).createRoutine('Week');
     await _pump(tester, database, anchor);
 
-    await tester.tap(find.byTooltip('Open menu'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, 'Routines'));
-    await tester.pumpAndSettle();
+    await openRoutines(tester);
     await tester.tap(find.text('Week').hitTestable());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Workouts'));
-    await tester.pumpAndSettle();
+    await openRoutineView(tester, 2);
 
     await _scrollTo(tester, find.byKey(const Key('week-start')), delta: 100);
     await tester.ensureVisible(find.byKey(const Key('week-start')));
@@ -527,16 +519,11 @@ void main() {
     final database = await _seed();
     await _pump(tester, database, anchor);
 
-    await tester.tap(find.byTooltip('Open menu'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, 'Routines'));
-    await tester.pumpAndSettle();
+    await openRoutines(tester);
     await tester.tap(find.text('StrongLifts').hitTestable());
     await tester.pumpAndSettle();
 
-    expect(find.text('Plan'), findsOneWidget);
-    await tester.tap(find.text('Plan'));
-    await tester.pumpAndSettle();
+    await openRoutineView(tester, 1);
     expect(find.byKey(const Key('day-1')), findsNothing);
     expect(find.text('This week'), findsNWidgets(2));
     expect(
@@ -628,10 +615,7 @@ void main() {
     await tester.pumpWidget(GymApp(clock: () => DateTime(2026, 11, 2)));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Open menu'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, 'Routines'));
-    await tester.pumpAndSettle();
+    await openRoutines(tester);
     await tester.tap(find.byTooltip('Create routine'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Empty routine'));
@@ -778,14 +762,10 @@ void main() {
     );
     await _pump(tester, database, DateTime(2026, 11, 2));
 
-    await tester.tap(find.byTooltip('Open menu'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, 'Routines'));
-    await tester.pumpAndSettle();
+    await openRoutines(tester);
     await tester.tap(find.text('Push').hitTestable());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Workouts'));
-    await tester.pumpAndSettle();
+    await openRoutineView(tester, 2);
     await _scrollTo(tester, find.byTooltip('Edit workout'), delta: 100);
     await tester.ensureVisible(find.byTooltip('Edit workout'));
     await tester.pumpAndSettle();
@@ -844,8 +824,7 @@ void main() {
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    await _scrollTo(tester, find.text('Progress'), delta: -400);
-    await tester.tap(find.text('Progress'));
+    await tester.tap(find.byKey(const Key('routine-progress')));
     await tester.pumpAndSettle();
     expect(find.text('Bench Press'), findsOneWidget);
     expect(find.text('No sessions yet'), findsOneWidget);
@@ -859,6 +838,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await openTab(tester, '');
+    await _scrollTo(tester, find.text('Log session'), delta: 100);
+    await tester.ensureVisible(find.text('Log session'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Log session'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
@@ -870,13 +855,10 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
-    await tester.tap(find.byTooltip('Open menu'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, 'Routines'));
-    await tester.pumpAndSettle();
+    await openRoutines(tester);
     await tester.tap(find.text('Push').hitTestable());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Progress'));
+    await tester.tap(find.byKey(const Key('routine-progress')));
     await tester.pumpAndSettle();
     expect(find.text('60 kg'), findsOneWidget);
     await tester.tap(find.text('Bench Press'));

@@ -10,6 +10,8 @@ import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/plates.dart';
 import 'package:gym_app/domain/template_file.dart';
 
+import 'nav_helpers.dart';
+
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
@@ -237,10 +239,7 @@ void main() {
       GymApp(database: database, clock: () => DateTime(2026, 12, 7)),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Open menu'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, 'Exercises'));
-    await tester.pumpAndSettle();
+    await openMore(tester, 'exercises');
     await tester.tap(find.byKey(const Key('muscle-legs')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('equipment-barbell')));

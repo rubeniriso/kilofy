@@ -14,7 +14,7 @@ final bodyWeightsProvider = FutureProvider<List<BodyWeightEntry>>((ref) async {
   return repository.bodyWeights();
 });
 
-/// Drawer › Body weight: latest weight, 30-day change, a chart, today's
+/// More › Body weight: latest weight, 30-day change, a chart, today's
 /// entry and the list of entries.
 class BodyWeightScreen extends ConsumerStatefulWidget {
   const BodyWeightScreen({super.key});

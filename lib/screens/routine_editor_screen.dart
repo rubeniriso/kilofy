@@ -14,10 +14,9 @@ import 'package:gym_app/domain/sprint.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/providers.dart';
 import 'package:gym_app/theme.dart';
-import 'package:gym_app/screens/progress_screen.dart';
-import 'package:gym_app/widgets/activity_calendar.dart';
-import 'package:gym_app/screens/stats_tabs.dart';
+import 'package:gym_app/screens/plan_tab_screen.dart';
 import 'package:gym_app/widgets/bottom_sheet.dart';
+import 'package:gym_app/widgets/screen_bar.dart';
 import 'package:gym_app/widgets/database_view.dart';
 import 'package:gym_app/widgets/plan_day_card.dart';
 import 'package:gym_app/widgets/plan_summary.dart';
@@ -40,16 +39,16 @@ class RoutineEditorScreen extends ConsumerStatefulWidget {
     super.key,
     required this.routineId,
     this.initialTab = 0,
-    this.initialCalendar = false,
+    this.inTab = false,
   });
 
   final int routineId;
 
-  /// Tab to open first: 0 summary, 1 progress, 2 plan, 3 workouts.
+  /// View to open first: 0 today, 1 plan, 2 workouts.
   final int initialTab;
 
-  /// Opens the progress tab on its calendar instead of the charts.
-  final bool initialCalendar;
+  /// The current routine on the Plan tab, not a routine opened from the list.
+  final bool inTab;
 
   @override
   ConsumerState<RoutineEditorScreen> createState() =>
@@ -59,158 +58,113 @@ class RoutineEditorScreen extends ConsumerStatefulWidget {
 class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
   late var _tab = widget.initialTab;
 
-  /// Progress view: 0 charts, 1 records, 2 volume, 3 calendar.
-  late var _progressView = widget.initialCalendar ? 3 : 0;
-
   @override
   Widget build(BuildContext context) {
     final details = ref.watch(routineDetailsProvider(widget.routineId));
     return DatabaseView(
       value: details,
       builder: (context, routine) {
-        final theme = Theme.of(context);
         return SafeArea(
           top: false,
           child: Column(
             children: [
+              if (widget.inTab) ...[
+                TabHeading(context.s.text('Plan'), actions: _actions(routine)),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: CurrentRoutineButton(name: routine.name),
+                ),
+              ] else
+                ScreenBar(title: routine.name, actions: _actions(routine)),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Wrap(
+                  spacing: 8,
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            routine.name,
-                            style: theme.textTheme.headlineSmall,
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: context.s.text('Share'),
-                          onPressed: () => _export(routine),
-                          icon: const Icon(Icons.ios_share),
-                        ),
-                        IconButton(
-                          onPressed: routine.isCurrent
-                              ? null
-                              : () {
-                                  ref.mutate(
-                                    (repository) => repository
-                                        .setCurrentRoutine(routine.id),
-                                  );
-                                },
-                          style: IconButton.styleFrom(
-                            disabledForegroundColor: theme.colorScheme.primary,
-                          ),
-                          icon: Icon(
-                            routine.isCurrent ? Icons.star : Icons.star_border,
-                          ),
-                        ),
-                      ],
+                    TextButton(
+                      key: const Key('change-type'),
+                      onPressed: () => _changeType(routine),
+                      child: Text(context.s.text('Change type')),
                     ),
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        TextButton(
-                          key: const Key('change-type'),
-                          onPressed: () => _changeType(routine),
-                          child: Text(context.s.text('Change type')),
-                        ),
-                        TextButton.icon(
-                          key: const Key('change-progression'),
-                          onPressed: () => _changeProgression(routine),
-                          icon: const Icon(Icons.trending_up, size: 18),
-                          label: Text(
-                            '${context.s.text('Progression')}: '
-                            '${context.s.progressionMode(routine.progressionMode)}',
-                          ),
-                        ),
-                      ],
+                    TextButton.icon(
+                      key: const Key('change-progression'),
+                      onPressed: () => _changeProgression(routine),
+                      icon: const Icon(Icons.trending_up, size: 18),
+                      label: Text(
+                        '${context.s.text('Progression')}: '
+                        '${context.s.progressionMode(routine.progressionMode)}',
+                      ),
                     ),
                   ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: SegmentedButton<int>(
+                  showSelectedIcon: false,
+                  segments: [
+                    for (final (index, label) in const [
+                      (0, 'Summary'),
+                      (1, 'Days'),
+                      (2, 'Workouts'),
+                    ])
+                      ButtonSegment(
+                        value: index,
+                        label: Text(
+                          context.s.text(label),
+                          key: Key('routine-view-$index'),
+                          maxLines: 1,
+                        ),
+                      ),
+                  ],
+                  selected: {_tab},
+                  onSelectionChanged: (selection) =>
+                      setState(() => _tab = selection.first),
                 ),
               ),
               Expanded(
                 child: switch (_tab) {
                   0 => _SummaryTab(routine: routine),
-                  1 => switch (_progressView) {
-                    1 => const RecordsTab(),
-                    2 => const VolumeTab(),
-                    3 => ActivityCalendar(routineId: routine.id),
-                    _ => ProgressScreen(routineId: routine.id),
-                  },
-                  2 => _PlanTab(routine: routine),
+                  1 => _PlanTab(routine: routine),
                   _ => _WorkoutsTab(routine: routine),
                 },
-              ),
-              if (_tab == 1)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                  child: SegmentedButton<int>(
-                    showSelectedIcon: false,
-                    style: const ButtonStyle(
-                      visualDensity: VisualDensity.compact,
-                      padding: WidgetStatePropertyAll(
-                        EdgeInsets.symmetric(horizontal: 4),
-                      ),
-                    ),
-                    segments: [
-                      for (final (index, label) in const [
-                        (0, 'Charts'),
-                        (1, 'Records'),
-                        (2, 'Volume'),
-                        (3, 'Calendar'),
-                      ])
-                        ButtonSegment(
-                          value: index,
-                          label: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              context.s.text(label),
-                              key: Key('progress-view-$index'),
-                              maxLines: 1,
-                            ),
-                          ),
-                        ),
-                    ],
-                    selected: {_progressView},
-                    onSelectionChanged: (selection) {
-                      setState(() => _progressView = selection.first);
-                    },
-                  ),
-                ),
-              NavigationBar(
-                selectedIndex: _tab,
-                onDestinationSelected: (index) => setState(() => _tab = index),
-                destinations: [
-                  NavigationDestination(
-                    icon: const Icon(Icons.today_outlined),
-                    selectedIcon: const Icon(Icons.today),
-                    label: context.s.text('Summary'),
-                  ),
-                  NavigationDestination(
-                    icon: const Icon(Icons.show_chart_outlined),
-                    selectedIcon: const Icon(Icons.show_chart),
-                    label: context.s.text('Progress'),
-                  ),
-                  NavigationDestination(
-                    icon: const Icon(Icons.calendar_month_outlined),
-                    selectedIcon: const Icon(Icons.calendar_month),
-                    label: context.s.text('Plan'),
-                  ),
-                  NavigationDestination(
-                    icon: const Icon(Icons.fitness_center_outlined),
-                    selectedIcon: const Icon(Icons.fitness_center),
-                    label: context.s.text('Workouts'),
-                  ),
-                ],
               ),
             ],
           ),
         );
       },
     );
+  }
+
+  List<Widget> _actions(RoutineDetails routine) {
+    final s = context.s;
+    return [
+      IconButton(
+        tooltip: s.text('Share'),
+        onPressed: () => _export(routine),
+        icon: const Icon(Icons.ios_share),
+      ),
+      if (!widget.inTab) ...[
+        IconButton(
+          key: const Key('routine-progress'),
+          tooltip: s.text('Progress'),
+          onPressed: () => context.push('/routines/${routine.id}/progress'),
+          icon: const Icon(Icons.show_chart),
+        ),
+        IconButton(
+          tooltip: s.text('Make current'),
+          onPressed: routine.isCurrent
+              ? null
+              : () => ref.mutate(
+                  (repository) => repository.setCurrentRoutine(routine.id),
+                ),
+          style: IconButton.styleFrom(
+            disabledForegroundColor: Theme.of(context).colorScheme.primary,
+          ),
+          icon: Icon(routine.isCurrent ? Icons.star : Icons.star_border),
+        ),
+      ],
+    ];
   }
 
   Future<void> _changeType(RoutineDetails routine) async {

@@ -7,6 +7,7 @@ import 'package:gym_app/data/gym_repository.dart';
 import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/models.dart';
 
+import 'nav_helpers.dart';
 import 'train_helpers.dart';
 
 void main() {
@@ -146,13 +147,10 @@ void main() {
     await tester.pumpWidget(GymApp(database: database, clock: () => thursday));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Open menu'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, 'Routines'));
-    await tester.pumpAndSettle();
+    await openRoutines(tester);
     await tester.tap(find.text('Week'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Progress'));
+    await tester.tap(find.byKey(const Key('routine-progress')));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('progress-view-1')));

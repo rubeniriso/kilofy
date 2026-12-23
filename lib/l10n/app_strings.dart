@@ -1459,4 +1459,13 @@ const _es = <String, String>{
   'Timed sets follow each other on their own.': 'Las series por tiempo se encadenan solas.',
   'Warm up': 'Calentar',
   'Gear': 'Equipo',
+  'Training': 'Entrenamiento',
+  'Catalog and history': 'Catálogo e historial',
+  'Machines that weigh differently': 'Máquinas que pesan distinto',
+  'Unit, bar, plates and increments': 'Unidad, barra, discos e incrementos',
+  'Your data': 'Tus datos',
+  'Preferences': 'Preferencias',
+  'Sound, vibration and preparation': 'Sonido, vibración y preparación',
+  'Change routine': 'Cambiar rutina',
+  'Days': 'Días',
 };

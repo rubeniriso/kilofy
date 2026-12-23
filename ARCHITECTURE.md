@@ -91,7 +91,7 @@ Preguntar antes de añadir dependencias.
 1. **Dominio** (`lib/domain/`). Dart puro, sin Flutter ni base de datos. Aquí está todo lo que se puede equivocar: progresión, calendario, entrenos saltados, récords, discos, superseries, unidades, plantillas y el formato de exportación. Se prueba con tests unitarios.
 2. **Datos** (`lib/data/`). `database.dart` define las tablas Drift y las migraciones; `database.g.dart` es generado. `GymRepository` es la única puerta a la base: lee, escribe y arma los modelos de vista (`HomeData`, `TodayView`, `PlanDay`, `LogFormData`…). `stats_queries.dart` añade las consultas de estadísticas como extensión, y `equipment_queries.dart` las de los equipos del usuario.
 3. **Estado** (`lib/providers.dart`, Riverpod 3). `databaseProvider` abre `gym.sqlite` (en tests, una base en memoria). Cada pantalla lee un `FutureProvider` que observa `dataRevisionProvider`: tras cualquier escritura se llama a `bump()` y todo lo visible se recarga. `clockProvider` da la hora, y los tests la fijan.
-4. **UI** (`lib/screens/`, `lib/widgets/`). Material 3, temas claro y oscuro. Todas las rutas se envuelven en `AppShell` (barra, menú lateral y la cabecera de Entrenar).
+4. **UI** (`lib/screens/`, `lib/widgets/`). Material 3, temas claro y oscuro. Todas las rutas se envuelven en `AppShell` (barra de arriba, las cuatro pestañas de abajo y la cabecera de Entrenar).
 
 ### Arranque
 
@@ -107,17 +107,21 @@ Preguntar antes de añadir dependencias.
 
 | Ruta | Pantalla |
 | --- | --- |
-| `/` | Inicio: rutina actual y el día de hoy |
+| `/` | Hoy: rutina actual y el día de hoy |
+| `/plan` | Pestaña Plan: la rutina actual, o la lista si no hay |
+| `/progress?view=calendar` | Pestaña Progreso de la rutina actual |
+| `/more` | Pestaña Más: ejercicios, equipos, pesos, datos y preferencias |
 | `/autopilot`, `/routines/:id/autopilot` | Entrenar (nombre interno: autopilot) |
 | `/log`, `/routines/:id/log?day=YYYY-MM-DD` | Registrar sesión, también días pasados |
 | `/summary?routine=&day=` | Resumen de una sesión terminada |
 | `/routines`, `/routines/new`, `/routines/new/template` | Lista, nueva rutina (programas), plantilla de 12 semanas |
-| `/routines/:id?tab=0..3&view=calendar` | Rutina: Summary, Plan, Workouts, Progress |
+| `/routines/:id?tab=0..2` | Una rutina abierta desde la lista: Summary, Days, Workouts |
 | `/routines/:id/days/:iso` | Un día del plan |
 | `/routines/:id/workouts/:workoutId` | Editor de un entrenamiento |
+| `/routines/:id/progress` | Progreso de esa rutina |
 | `/routines/:id/progress/:exerciseKey?reps=` | Gráfica de un ejercicio |
 | `/exercises`, `/exercises/:key/history` | Catálogo e historial de un ejercicio |
-| `/weights`, `/bodyweight`, `/health`, `/backup` | Ajustes del menú lateral |
+| `/weights`, `/bodyweight`, `/health`, `/backup` | Pantallas de Más |
 
 ## Conceptos del dominio
 
