@@ -488,6 +488,15 @@ class AppStrings {
     return '$name ${day.day}';
   }
 
+  /// "Tue, Dec 22" or "mar 22 dic".
+  String dayAndMonth(DateTime value) {
+    final day = dateOnly(value);
+    return es
+        ? '${shortDay(day)} ${_monthsEs[day.month - 1].substring(0, 3)}'
+        : '${weekdayLabel(day.weekday).substring(0, 3)}, '
+              '${_monthsEn[day.month - 1].substring(0, 3)} ${day.day}';
+  }
+
   String weekNumber(int week) => es ? 'Semana $week' : 'Week $week';
 
   String weekOf(int week, int total) =>
@@ -1468,4 +1477,5 @@ const _es = <String, String>{
   'Sound, vibration and preparation': 'Sonido, vibración y preparación',
   'Change routine': 'Cambiar rutina',
   'Days': 'Días',
+  'Set': 'Serie',
 };

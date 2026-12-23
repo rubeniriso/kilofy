@@ -37,6 +37,7 @@ class AppShell extends StatelessWidget {
     final ownBar =
         tab > 0 ||
         location.endsWith('/autopilot') ||
+        location.endsWith('/log') ||
         _routinePage.hasMatch(location);
 
     return Scaffold(

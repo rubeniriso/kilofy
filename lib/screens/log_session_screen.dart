@@ -11,6 +11,7 @@ import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/l10n/app_strings.dart';
+import 'package:gym_app/l10n/train_strings.dart';
 import 'package:gym_app/screens/session_summary_screen.dart';
 import 'package:gym_app/providers.dart';
 import 'package:gym_app/widgets/adjust_next_sheet.dart';
@@ -20,10 +21,12 @@ import 'package:gym_app/widgets/equipment_picker.dart';
 import 'package:gym_app/widgets/exercise_aids.dart';
 import 'package:gym_app/widgets/exercise_picker.dart';
 import 'package:gym_app/widgets/gym_crowd_sheet.dart';
+import 'package:gym_app/theme.dart';
 import 'package:gym_app/widgets/rep_range.dart';
+import 'package:gym_app/widgets/screen_bar.dart';
 import 'package:gym_app/widgets/strength_set_row.dart';
 import 'package:gym_app/widgets/swap_workout.dart';
-import 'package:gym_app/widgets/ui.dart';
+import 'package:gym_app/widgets/tool_row.dart';
 import 'package:gym_app/widgets/workout_changes.dart';
 
 class LogSessionScreen extends ConsumerStatefulWidget {
@@ -52,6 +55,9 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
   final _durations = <Exercise, int>{};
   final _completed = <Exercise, List<LoggedInterval>>{};
   final _swapped = <Exercise, Exercise>{};
+
+  /// The exercise shown with its sets; the others are one line.
+  Exercise? _open;
 
   /// The order the lifter dragged the exercises into, for this session.
   List<LogExerciseSeed>? _order;
@@ -97,6 +103,11 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
       }
     }
     setState(() {
+      // A reload keeps the open exercise, unless a swap or a delete took it.
+      if (form != null &&
+          !form.exercises.any((exercise) => exercise.exercise == _open)) {
+        _open = _nextOpen(form.exercises);
+      }
       _form = form;
       _unavailable = unavailable;
       _routineId = id;
@@ -105,6 +116,23 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
       _pastDay = pastDay;
       _loading = false;
     });
+  }
+
+  /// The first exercise with something left to do.
+  Exercise? _nextOpen(List<LogExerciseSeed> exercises) =>
+      exercises.where((exercise) => !_complete(exercise)).firstOrNull?.exercise;
+
+  /// Once every set of the open exercise is done, the next one opens.
+  void _advance(LogFormData form, LogExerciseSeed seed) {
+    if (_open != seed.exercise || !_complete(seed)) {
+      return;
+    }
+    final order = _ordered(form);
+    final at = order.indexOf(seed) + 1;
+    final next = _nextOpen([...order.skip(at), ...order.take(at)]);
+    if (next != null) {
+      setState(() => _open = next);
+    }
   }
 
   void _bindExercise(LogExerciseSeed exercise) {
@@ -193,6 +221,7 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
       }
       final lift = _readLift(exercise);
       if (lift == null) {
+        setState(() => _open = exercise.exercise);
         return;
       }
       lifts.add(lift);
@@ -258,18 +287,33 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
     if (form == null) {
       final id = _routineId;
       final day = _day;
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(context.s.todayMessage(_unavailable)),
-            // A rest day, planned or swapped, can take a workout instead.
-            if (_unavailable is TodayRest && id != null && day != null) ...[
-              const SizedBox(height: 12),
-              SwapWorkoutButton(routineId: id, day: day, onSwapped: _load),
-            ],
-          ],
-        ),
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ScreenBar(title: context.s.text('Log session')),
+          Expanded(
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(context.s.todayMessage(_unavailable)),
+                  // A rest day, planned or swapped, can take a workout
+                  // instead.
+                  if (_unavailable is TodayRest &&
+                      id != null &&
+                      day != null) ...[
+                    const SizedBox(height: 12),
+                    SwapWorkoutButton(
+                      routineId: id,
+                      day: day,
+                      onSwapped: _load,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
       );
     }
     final theme = Theme.of(context);
@@ -282,97 +326,41 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
     );
     final drafts = [for (final sets in _sets.values) ...sets];
     final done = drafts.where((draft) => draft.done).length;
+    final hasChanges =
+        ref
+            .watch(
+              dayHasChangesProvider((
+                routineId: form.routineId,
+                iso: formatIsoDate(form.day),
+              )),
+            )
+            .value ??
+        false;
     return Column(
       children: [
+        ScreenBar(
+          title: s.workoutName(form.workoutName),
+          subtitle: Text(
+            '${s.text('Log session')} · ${s.dayAndMonth(form.day)}',
+          ),
+          actions: [
+            if (hasStrength)
+              IconButton(
+                key: const Key('log-undo'),
+                tooltip: s.text('Undo last change'),
+                onPressed: hasChanges ? () => _undo(form) : null,
+                icon: const Icon(Icons.undo),
+              ),
+            _menu(form, hasStrength, hasChanges, done),
+          ],
+        ),
         Expanded(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Expanded(
-                      child: PageHeading(
-                        eyebrow: s.longDate(form.day),
-                        title: s.workoutName(form.workoutName),
-                      ),
-                    ),
-                    if (hasStrength) ...[
-                      const SizedBox(width: 12),
-                      FilledButton.tonalIcon(
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size(0, 44),
-                          textStyle: theme.textTheme.labelLarge?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        onPressed: () {
-                          final id = widget.routineId;
-                          final path = id == null
-                              ? '/autopilot'
-                              : '/routines/$id/autopilot';
-                          context.push(
-                            _pastDay
-                                ? '$path?day=${formatIsoDate(form.day)}'
-                                : path,
-                          );
-                        },
-                        icon: const Icon(Icons.play_arrow_rounded, size: 20),
-                        label: Text(s.text('Train')),
-                      ),
-                    ],
-                  ],
-                ),
-                Row(
-                  children: [
-                    SwapWorkoutButton(
-                      routineId: form.routineId,
-                      day: form.day,
-                      onSwapped: _load,
-                    ),
-                    const Spacer(),
-                    if (hasStrength) ...[
-                      IconButton(
-                        key: const Key('log-undo'),
-                        tooltip: s.text('Undo last change'),
-                        onPressed:
-                            !(ref
-                                    .watch(
-                                      dayHasChangesProvider((
-                                        routineId: form.routineId,
-                                        iso: formatIsoDate(form.day),
-                                      )),
-                                    )
-                                    .value ??
-                                false)
-                            ? null
-                            : () => _undo(form),
-                        icon: const Icon(Icons.undo),
-                      ),
-                      IconButton(
-                        key: const Key('log-history'),
-                        tooltip: s.text('Changes today'),
-                        onPressed:
-                            !(ref
-                                    .watch(
-                                      dayHasChangesProvider((
-                                        routineId: form.routineId,
-                                        iso: formatIsoDate(form.day),
-                                      )),
-                                    )
-                                    .value ??
-                                false)
-                            ? null
-                            : () => _history(form),
-                        icon: const Icon(Icons.history),
-                      ),
-                    ],
-                  ],
-                ),
                 if (_pastDay) ...[
-                  const SizedBox(height: 8),
                   Text(
                     s.text(
                       'Past day. The next sessions follow what you log here, '
@@ -410,9 +398,10 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
                     ],
                   ),
                 ],
-                const SizedBox(height: 20),
-                // Drag the handle of a card to do that exercise earlier or
-                // later in this session.
+                const SizedBox(height: 16),
+                // Drag the handle of the open card, or press and hold
+                // another one, to do that exercise earlier or later in this
+                // session.
                 ReorderableListView(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
@@ -423,32 +412,23 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
                       Padding(
                         key: ValueKey(exercise.exercise),
                         padding: const EdgeInsets.only(bottom: 12),
-                        child: _ExerciseLogCard(
-                          title: s.exerciseName(_currentExercise(exercise)),
-                          onTitle: () => openExerciseHistory(
-                            context,
-                            _currentExercise(exercise),
-                          ),
-                          caption: null,
-                          complete: _complete(exercise),
-                          onSwap:
-                              exercise.exercise.kind == ExerciseKind.strength
-                              ? () => _changeExercise(form, exercise)
-                              : null,
-                          dragHandle: ReorderableDragStartListener(
-                            key: Key('reorder-${exercise.exercise.storageKey}'),
-                            index: position,
-                            child: Padding(
-                              padding: const EdgeInsets.all(8),
-                              child: Icon(
-                                Icons.drag_indicator,
-                                semanticLabel: s.text('Move'),
-                                color: theme.colorScheme.onSurfaceVariant,
+                        child: exercise.exercise == _open
+                            ? _openCard(form, exercise, position)
+                            : ReorderableDelayedDragStartListener(
+                                index: position,
+                                child: _ClosedCard(
+                                  key: Key(
+                                    'log-open-${exercise.exercise.storageKey}',
+                                  ),
+                                  title: s.exerciseName(
+                                    _currentExercise(exercise),
+                                  ),
+                                  summary: _summary(exercise),
+                                  complete: _complete(exercise),
+                                  onTap: () =>
+                                      setState(() => _open = exercise.exercise),
+                                ),
                               ),
-                            ),
-                          ),
-                          children: _fields(form, exercise),
-                        ),
                       ),
                   ],
                 ),
@@ -463,25 +443,6 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
                   ),
                   const SizedBox(height: 8),
                 ],
-                if (hasStrength && done > 0) ...[
-                  Center(
-                    child: OutlinedButton.icon(
-                      key: const Key('adjust-next'),
-                      onPressed: () => _adjustNext(form),
-                      icon: const Icon(Icons.tune),
-                      label: Text(s.text('Adjust next time')),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                ],
-                if (hasStrength)
-                  Text(
-                    s.text('Tap a set to mark it done. Long-press to edit it.'),
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
                 if (_error != null) ...[
                   const SizedBox(height: 12),
                   Text(
@@ -493,39 +454,188 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
             ),
           ),
         ),
-        if (!needsSave && hasStrength && done > 0)
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-              child: SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  key: const Key('log-finish'),
-                  onPressed: () => _finishLog(form),
-                  child: Text(s.text('Finish workout')),
-                ),
-              ),
-            ),
-          ),
-        if (needsSave)
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-              child: SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: _saving ? null : _save,
-                  child: Text(
-                    form.updating ? s.text('Update session') : s.text('Save'),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+          child: Row(
+            children: [
+              if (hasStrength)
+                Expanded(
+                  flex: 2,
+                  child: FilledButton.tonalIcon(
+                    key: const Key('log-train'),
+                    style: _narrow,
+                    onPressed: () => _train(form),
+                    icon: const Icon(Icons.play_arrow_rounded),
+                    label: Text(s.text('Train'), maxLines: 1),
                   ),
                 ),
-              ),
-            ),
+              if (needsSave || done > 0) ...[
+                if (hasStrength) const SizedBox(width: 10),
+                Expanded(
+                  flex: 3,
+                  child: needsSave
+                      ? FilledButton(
+                          style: _narrow,
+                          onPressed: _saving ? null : _save,
+                          child: Text(
+                            form.updating
+                                ? s.text('Update session')
+                                : s.text('Save'),
+                          ),
+                        )
+                      : FilledButton(
+                          key: const Key('log-finish'),
+                          style: _narrow,
+                          onPressed: () => _finishLog(form),
+                          child: Text(s.text('Finish')),
+                        ),
+                ),
+              ],
+            ],
           ),
+        ),
       ],
     );
+  }
+
+  static final _narrow = FilledButton.styleFrom(
+    minimumSize: const Size(0, 56),
+    padding: const EdgeInsets.symmetric(horizontal: 8),
+  );
+
+  void _train(LogFormData form) {
+    final id = widget.routineId;
+    final path = id == null ? '/autopilot' : '/routines/$id/autopilot';
+    context.push(_pastDay ? '$path?day=${formatIsoDate(form.day)}' : path);
+  }
+
+  Widget _menu(LogFormData form, bool hasStrength, bool hasChanges, int done) {
+    final s = context.s;
+    PopupMenuItem<VoidCallback> item(
+      String key,
+      IconData icon,
+      String label,
+      VoidCallback action, {
+      bool enabled = true,
+    }) => PopupMenuItem(
+      key: Key(key),
+      value: action,
+      enabled: enabled,
+      child: ListTile(
+        enabled: enabled,
+        leading: Icon(icon),
+        title: Text(s.text(label)),
+      ),
+    );
+    return PopupMenuButton<VoidCallback>(
+      key: const Key('log-more'),
+      tooltip: s.text('More'),
+      onSelected: (action) => action(),
+      itemBuilder: (context) => [
+        item(
+          'swap-workout',
+          Icons.swap_horiz,
+          'Swap workout',
+          () => swapWorkout(
+            this.context,
+            ref,
+            routineId: form.routineId,
+            day: form.day,
+            onSwapped: _load,
+          ),
+        ),
+        if (hasStrength) ...[
+          item(
+            'log-history',
+            Icons.history,
+            'Changes today',
+            () => _history(form),
+            enabled: hasChanges,
+          ),
+          item(
+            'adjust-next',
+            Icons.tune,
+            'Adjust next time',
+            () => _adjustNext(form),
+            enabled: done > 0,
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _openCard(LogFormData form, LogExerciseSeed exercise, int position) {
+    final s = context.s;
+    final scheme = Theme.of(context).colorScheme;
+    return _ExerciseLogCard(
+      key: Key('log-card-${exercise.exercise.storageKey}'),
+      title: s.exerciseName(_currentExercise(exercise)),
+      onTitle: () => openExerciseHistory(context, _currentExercise(exercise)),
+      complete: _complete(exercise),
+      dragHandle: ReorderableDragStartListener(
+        key: Key('reorder-${exercise.exercise.storageKey}'),
+        index: position,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Icon(
+            Icons.drag_indicator,
+            semanticLabel: s.text('Move'),
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+      children: _fields(form, exercise),
+    );
+  }
+
+  /// One line for a closed exercise: what was done, or what is planned.
+  String _summary(LogExerciseSeed seed) {
+    final s = context.s;
+    final exercise = _currentExercise(seed);
+    switch (exercise.kind) {
+      case ExerciseKind.jogging:
+        final speed = tryParseKg(_speeds[seed.exercise]?.text ?? '');
+        final seconds = _durations[seed.exercise] ?? 0;
+        return s.jogLine(
+          durationSeconds: seconds == 0 ? null : seconds,
+          speedKmh: speed,
+        );
+      case ExerciseKind.sprinting:
+        return _completed[seed.exercise] != null
+            ? s.text('Sprint complete.')
+            : s.intervalCount(seed.plan.length);
+      case ExerciseKind.strength:
+        final work = [
+          for (final draft in _sets[seed.exercise] ?? const <_SetDraft>[])
+            if (!draft.warmup && !draft.drop) draft,
+        ];
+        final done = [
+          for (final draft in work)
+            if (draft.done) draft,
+        ];
+        if (work.isEmpty) {
+          return '';
+        }
+        if (done.isEmpty) {
+          final first = work.first;
+          final range = first.range;
+          return s.volumeLine(
+            exercise,
+            work.length,
+            range == null || exercise.timed
+                ? '${first.displayReps}'
+                : repsLabel(range.min, range.max),
+            work.last.displayKg,
+          );
+        }
+        final sets = s.doneSetsLine(exercise, [
+          for (final draft in done)
+            (kg: draft.displayKg, reps: draft.displayReps),
+        ]);
+        return done.length == work.length
+            ? sets
+            : '${done.length}/${work.length} · $sets';
+    }
   }
 
   List<LogExerciseSeed> _ordered(LogFormData form) =>
@@ -1205,6 +1315,9 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
       draft.reps ??= draft.placeholderReps;
       _error = null;
     });
+    if (_form case final current?) {
+      _advance(current, seed);
+    }
     await ref.read(autopilotProvider.notifier).reload();
   }
 
@@ -1267,6 +1380,13 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
                 .value?[_currentExercise(exercise)] ??
             const <int>{};
         return [
+          LastTimeCard(
+            day: form.day,
+            exercise: _currentExercise(exercise),
+            targetReps: exercise.targetReps,
+            equipmentId: _equipmentOf(exercise),
+          ),
+          const SizedBox(height: 12),
           SetPillGrid(
             onMove: (from, to) => _moveSet(form, exercise, from, to),
             onEdit: (index) => _editSet(form, exercise, index),
@@ -1294,47 +1414,65 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
                 ),
             ],
           ),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: Wrap(
-              spacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                TextButton.icon(
-                  key: Key('log-add-set-${exercise.exercise.storageKey}'),
-                  onPressed: () => _addSet(form, exercise),
-                  icon: const Icon(Icons.add, size: 18),
-                  label: Text(s.text('Add set')),
-                ),
-                TextButton.icon(
-                  key: Key('log-equipment-${exercise.exercise.storageKey}'),
-                  onPressed: () => _pickEquipment(form, exercise),
-                  icon: const Icon(
-                    Icons.precision_manufacturing_outlined,
-                    size: 18,
-                  ),
-                  label: Text(
-                    equipmentName(
-                          ref.watch(equipmentItemsProvider).value,
-                          _equipmentOf(exercise),
-                        ) ??
-                        s.text('Equipment'),
-                  ),
-                ),
-              ],
+          const SizedBox(height: 10),
+          Text(
+            s.text('Tap a set to mark it done. Long-press to edit it.'),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
-          ),
-          LastTimeCard(
-            day: form.day,
-            exercise: _currentExercise(exercise),
-            targetReps: exercise.targetReps,
-            equipmentId: _equipmentOf(exercise),
           ),
           ExerciseNotes(
             routineId: form.routineId,
             workoutId: form.workoutId,
             day: form.day,
             exercise: _currentExercise(exercise),
+            hideEmpty: true,
+          ),
+          const SizedBox(height: 12),
+          ToolRow(
+            tools: [
+              ToolTile(
+                key: Key('log-add-set-${exercise.exercise.storageKey}'),
+                icon: const Icon(Icons.add, size: 22),
+                label: s.text('Set'),
+                semanticLabel: s.text('Add set'),
+                onTap: () => _addSet(form, exercise),
+              ),
+              ToolTile(
+                key: Key('log-equipment-${exercise.exercise.storageKey}'),
+                icon: const Icon(
+                  Icons.precision_manufacturing_outlined,
+                  size: 22,
+                ),
+                label:
+                    equipmentName(
+                      ref.watch(equipmentItemsProvider).value,
+                      _equipmentOf(exercise),
+                    ) ??
+                    s.text('Gear'),
+                onTap: () => _pickEquipment(form, exercise),
+              ),
+              ToolTile(
+                key: Key('log-note-${exercise.exercise.storageKey}'),
+                icon: const Icon(Icons.sticky_note_2_outlined, size: 22),
+                label: s.text('Note'),
+                onTap: () => editExerciseNotes(
+                  context,
+                  ref,
+                  routineId: form.routineId,
+                  workoutId: form.workoutId,
+                  day: form.day,
+                  exercise: _currentExercise(exercise),
+                ),
+              ),
+              ToolTile(
+                key: Key('log-swap-${exercise.exercise.storageKey}'),
+                icon: const Icon(Icons.swap_horiz, size: 22),
+                label: s.text('Swap'),
+                semanticLabel: s.text('Swap exercise'),
+                onTap: () => _changeExercise(form, exercise),
+              ),
+            ],
           ),
         ];
       case ExerciseKind.jogging:
@@ -1407,7 +1545,9 @@ Widget _numberField({
         ? const TextInputType.numberWithOptions(decimal: true)
         : TextInputType.number,
     inputFormatters: [
-      FilteringTextInputFormatter.allow(RegExp(decimal ? r'[0-9.,]' : r'[0-9]')),
+      FilteringTextInputFormatter.allow(
+        RegExp(decimal ? r'[0-9.,]' : r'[0-9]'),
+      ),
     ],
   );
 }
@@ -1466,27 +1606,25 @@ class _SetDraft {
       );
 }
 
+/// The exercise in progress, with its sets and actions.
 class _ExerciseLogCard extends StatelessWidget {
   const _ExerciseLogCard({
+    super.key,
     required this.title,
-    this.onTitle,
-    required this.caption,
+    required this.onTitle,
     required this.complete,
-    required this.onSwap,
+    required this.dragHandle,
     required this.children,
-    this.dragHandle,
   });
-
-  /// Grip to drag the card to another place.
-  final Widget? dragHandle;
 
   final String title;
 
   /// Opens the exercise history.
-  final VoidCallback? onTitle;
-  final String? caption;
+  final VoidCallback onTitle;
   final bool complete;
-  final VoidCallback? onSwap;
+
+  /// Grip to drag the card to another place.
+  final Widget dragHandle;
   final List<Widget> children;
 
   @override
@@ -1496,58 +1634,95 @@ class _ExerciseLogCard extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(24),
-        side: BorderSide(color: scheme.outlineVariant),
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        side: BorderSide(color: scheme.primary, width: 1.5),
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 12, 16),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               children: [
-                ?dragHandle,
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      InkWell(
-                        onTap: onTitle,
-                        child: Text(title, style: theme.textTheme.titleMedium),
-                      ),
-                      if (caption != null)
-                        Text(
-                          caption!,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                    ],
+                  child: InkWell(
+                    onTap: onTitle,
+                    child: Text(
+                      title,
+                      style: theme.textTheme.titleLarge?.copyWith(fontSize: 18),
+                    ),
                   ),
                 ),
                 if (complete)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Icon(
-                      Icons.check_circle,
-                      color: scheme.primary,
-                      semanticLabel: context.s.text('Done'),
-                    ),
+                  Icon(
+                    Icons.check_circle,
+                    color: scheme.primary,
+                    semanticLabel: context.s.text('Done'),
                   ),
-                if (onSwap != null)
-                  IconButton(
-                    tooltip: context.s.text('Swap exercise'),
-                    onPressed: onSwap,
-                    style: IconButton.styleFrom(
-                      backgroundColor: scheme.surfaceContainerHigh,
-                    ),
-                    icon: const Icon(Icons.swap_horiz, size: 20),
-                  ),
+                dragHandle,
               ],
             ),
-            const SizedBox(height: 14),
             ...children,
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Another exercise of the session, in one line. A tap opens it.
+class _ClosedCard extends StatelessWidget {
+  const _ClosedCard({
+    super.key,
+    required this.title,
+    required this.summary,
+    required this.complete,
+    required this.onTap,
+  });
+
+  final String title;
+  final String summary;
+  final bool complete;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Card(
+      margin: EdgeInsets.zero,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+          child: Row(
+            children: [
+              Icon(
+                complete ? Icons.check_circle : Icons.circle_outlined,
+                size: 28,
+                color: complete ? scheme.primary : scheme.outline,
+                semanticLabel: complete ? context.s.text('Done') : null,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: theme.textTheme.titleMedium),
+                    if (summary.isNotEmpty)
+                      Text(
+                        summary,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              Icon(Icons.expand_more, color: scheme.onSurfaceVariant),
+            ],
+          ),
         ),
       ),
     );
