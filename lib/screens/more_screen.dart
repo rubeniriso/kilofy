@@ -8,6 +8,7 @@ import 'package:gym_app/widgets/advanced_mode_tile.dart';
 import 'package:gym_app/widgets/bottom_sheet.dart';
 import 'package:gym_app/widgets/list_card.dart';
 import 'package:gym_app/widgets/screen_bar.dart';
+import 'package:gym_app/widgets/update_notice.dart';
 
 /// The More tab: what is not today, the plan or the progress.
 class MoreScreen extends StatelessWidget {
@@ -137,6 +138,7 @@ class MoreScreen extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
             children: [
+              const UpdateTile(),
               SectionLabel(s.text('Training')),
               ListCard(
                 indent: 56,

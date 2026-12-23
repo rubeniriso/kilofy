@@ -60,6 +60,7 @@ small-gym-app/
 │   ├── rest_alerts/          notificación de descanso, sonidos y botones −/+/saltar
 │   ├── backup/               copia completa, restauración, copia semanal en carpeta
 │   ├── integrations/         Health Connect y widgets de la pantalla de inicio
+│   ├── updates/              aviso de versión nueva en Google Play
 │   ├── l10n/                 textos EN/ES a mano (AppStrings, TrainStrings, StatsStrings)
 │   ├── screens/              una pantalla por ruta
 │   └── widgets/              piezas compartidas (tarjetas de plan, editores, hojas…)

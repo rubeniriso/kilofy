@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:gym_app/autopilot/autopilot_header.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/providers.dart';
+import 'package:gym_app/widgets/update_notice.dart';
 
 /// The bottom bar on Home, for the first tips to point at.
 final homeNavigationKey = GlobalKey();
@@ -84,6 +85,7 @@ class AppShell extends StatelessWidget {
         child: Column(
           children: [
             AutopilotHeader(location: location),
+            if (onHome) const UpdateNotice(),
             Expanded(child: child),
           ],
         ),

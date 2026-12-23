@@ -9,6 +9,7 @@ import 'package:gym_app/locale_controller.dart';
 import 'package:gym_app/rest_alerts/rest_alert_settings.dart';
 import 'package:gym_app/domain/units.dart';
 import 'package:gym_app/theme_mode_controller.dart';
+import 'package:gym_app/updates/update_settings.dart';
 import 'package:gym_app/weight_unit_controller.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -28,6 +29,7 @@ class AppPreferences {
   final backup = BackupSettings();
   final health = HealthSettings();
   final homeTips = HomeTipsController();
+  final updates = UpdateSettings();
 
   Future<void> _pending = Future.value();
 
@@ -60,6 +62,7 @@ class AppPreferences {
     backup.addListener(_save);
     health.addListener(_save);
     homeTips.addListener(_save);
+    updates.addListener(_save);
   }
 
   @visibleForTesting
@@ -80,6 +83,9 @@ class AppPreferences {
     if (data['homeTips'] case final Map<String, dynamic> saved) {
       homeTips.apply(saved);
     }
+    if (data['updates'] case final Map<String, dynamic> saved) {
+      updates.apply(saved);
+    }
   }
 
   Map<String, dynamic> toJson() => {
@@ -92,6 +98,7 @@ class AppPreferences {
     'backup': backup.toJson(),
     'health': health.toJson(),
     'homeTips': homeTips.toJson(),
+    'updates': updates.toJson(),
   };
 
   /// Writes are chained so an older snapshot never lands after a newer one.
@@ -120,6 +127,7 @@ class AppPreferences {
     backup.dispose();
     health.dispose();
     homeTips.dispose();
+    updates.dispose();
   }
 }
 

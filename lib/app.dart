@@ -22,6 +22,9 @@ import 'package:gym_app/rest_alerts/rest_alerts_binder.dart';
 import 'package:gym_app/router.dart';
 import 'package:gym_app/theme.dart';
 import 'package:gym_app/theme_mode_controller.dart';
+import 'package:gym_app/updates/update_gateway.dart';
+import 'package:gym_app/updates/update_providers.dart';
+import 'package:gym_app/updates/update_settings.dart';
 import 'package:gym_app/weight_unit_controller.dart';
 
 class GymApp extends StatelessWidget {
@@ -39,6 +42,8 @@ class GymApp extends StatelessWidget {
     this.healthSettings,
     this.health,
     this.homeTips,
+    this.updateSettings,
+    this.updates,
   });
 
   final ThemeModeController? themeMode;
@@ -70,6 +75,12 @@ class GymApp extends StatelessWidget {
   /// Whether the first tips are still to be shown, saved with the preferences.
   final HomeTipsController? homeTips;
 
+  /// The update the user put off, saved with the preferences.
+  final UpdateSettings? updateSettings;
+
+  /// The store the app updates from. Tests pass a fake.
+  final UpdateGateway? updates;
+
   @override
   Widget build(BuildContext context) {
     return ProviderScope(
@@ -93,6 +104,9 @@ class GymApp extends StatelessWidget {
           healthSettingsProvider.overrideWithValue(healthSettings!),
         if (health != null) healthGatewayProvider.overrideWithValue(health!),
         if (homeTips != null) homeTipsProvider.overrideWithValue(homeTips!),
+        if (updateSettings != null)
+          updateSettingsProvider.overrideWithValue(updateSettings!),
+        if (updates != null) updateGatewayProvider.overrideWithValue(updates!),
       ],
       child: const GymScaffold(),
     );
