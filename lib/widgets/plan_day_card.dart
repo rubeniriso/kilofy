@@ -136,7 +136,7 @@ class PlanDayCard extends StatelessWidget {
     );
     if (isRest) {
       return CustomPaint(
-        foregroundPainter: _DashedBorderPainter(
+        foregroundPainter: DashedBorderPainter(
           color: scheme.outlineVariant,
           radius: AppRadius.tile,
         ),
@@ -166,8 +166,9 @@ class PlanDayCard extends StatelessWidget {
   }
 }
 
-class _DashedBorderPainter extends CustomPainter {
-  const _DashedBorderPainter({required this.color, required this.radius});
+/// The outline of a rest day.
+class DashedBorderPainter extends CustomPainter {
+  const DashedBorderPainter({required this.color, required this.radius});
 
   final Color color;
   final double radius;
@@ -195,6 +196,6 @@ class _DashedBorderPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_DashedBorderPainter oldDelegate) =>
+  bool shouldRepaint(DashedBorderPainter oldDelegate) =>
       oldDelegate.color != color || oldDelegate.radius != radius;
 }

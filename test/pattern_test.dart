@@ -274,12 +274,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
 
     expect(find.text('Split'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('routine-view-1')));
+    await tester.tap(find.byKey(const Key('routine-view-2')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
     expect(find.text('Add day'), findsOneWidget);
-    expect(find.text('Starts Monday, November 2, 2026'), findsOneWidget);
+    expect(find.byKey(const Key('pattern-day-1')), findsNothing);
     await tester.tap(find.text('Add day'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
@@ -340,7 +340,7 @@ void main() {
     await tester.tap(find.text('PPL'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.byKey(const Key('routine-view-1')));
+    await tester.tap(find.byKey(const Key('routine-view-2')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
@@ -371,36 +371,30 @@ void main() {
       findsOneWidget,
     );
 
-    await tester.scrollUntilVisible(
-      find.byKey(const Key('plan-2026-11-05')),
-      300,
-      scrollable: find.byType(Scrollable).last,
-    );
+    await openRoutineView(tester, 0);
     expect(
       find.descendant(
-        of: find.byKey(const Key('plan-2026-11-02')),
+        of: find.byKey(const Key('week-day-2026-11-02')),
         matching: find.text('Push'),
       ),
       findsOneWidget,
     );
     expect(
       find.descendant(
-        of: find.byKey(const Key('plan-2026-11-05')),
+        of: find.byKey(const Key('week-day-2026-11-05')),
         matching: find.text('Rest'),
       ),
       findsOneWidget,
     );
     expect(
       find.descendant(
-        of: find.byKey(const Key('plan-2026-11-07')),
+        of: find.byKey(const Key('week-day-2026-11-07')),
         matching: find.text('Push'),
       ),
       findsOneWidget,
     );
 
-    await tester.tap(find.byKey(const Key('routine-progress')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    await tapRoutineMenu(tester, 'routine-progress');
     await tester.tap(find.text('Calendar'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
@@ -435,7 +429,7 @@ void main() {
     expect(find.text('November 2026'), findsOneWidget);
     await tester.drag(
       find.byKey(const Key('calendar-months')),
-      const Offset(0, -400),
+      const Offset(-400, 0),
     );
     await tester.pumpAndSettle();
     expect(find.text('December 2026'), findsOneWidget);
@@ -472,7 +466,7 @@ void main() {
     await openRoutines(tester);
     await tester.tap(find.text('PPL'));
     await tester.pumpAndSettle();
-    await openRoutineView(tester, 1);
+    await openRoutineView(tester, 2);
 
     final first = find.byKey(const Key('pattern-day-1'));
     final third = find.byKey(const Key('pattern-day-3'));
@@ -527,9 +521,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Make dynamic'), findsNothing);
-    expect(find.text('Change type'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('change-type')));
-    await tester.pumpAndSettle();
+    await tapRoutineMenu(tester, 'change-type');
     expect(find.text('Static'), findsOneWidget);
     expect(find.text('Dynamic'), findsOneWidget);
     expect(find.text('Custom Pattern'), findsOneWidget);
@@ -545,7 +537,6 @@ void main() {
       scrollable: find.byType(Scrollable).last,
     );
     expect(find.text('Bench'), findsOneWidget);
-    expect(find.text('Change type'), findsOneWidget);
   });
 }
 

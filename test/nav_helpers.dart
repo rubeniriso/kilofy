@@ -33,8 +33,17 @@ Future<void> openRoutines(WidgetTester tester) async {
   }
 }
 
-/// Shows the days (1) or the workouts (2) of the routine on screen.
+/// Shows this week (0), the month (1) or the routine itself (2) of the
+/// routine on screen.
 Future<void> openRoutineView(WidgetTester tester, int view) async {
   await tester.tap(find.byKey(Key('routine-view-$view')));
+  await tester.pumpAndSettle();
+}
+
+/// Opens an entry of the ⋮ menu of the routine on screen.
+Future<void> tapRoutineMenu(WidgetTester tester, String entry) async {
+  await tester.tap(find.byKey(const Key('routine-more')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(Key(entry)));
   await tester.pumpAndSettle();
 }

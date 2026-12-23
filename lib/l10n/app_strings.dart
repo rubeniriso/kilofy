@@ -622,25 +622,6 @@ class AppStrings {
     };
   }
 
-  String planCaption(PlanDay? today) {
-    if (today == null) {
-      return text('This plan has no session today.');
-    }
-    if (today.canLog) {
-      final name = workoutName(today.workoutName ?? 'Workout');
-      return es
-          ? 'Hoy toca $name. Toca un día para ver el entrenamiento.'
-          : 'Today is $name. Tap a day to see the workout.';
-    }
-    if (today.isRest) {
-      return text('Today is rest. Tap a day to see the workout.');
-    }
-    if (today.needsWorkout) {
-      return text('Choose a workout for today. Tap a day to see the workout.');
-    }
-    return text('This plan has no session today.');
-  }
-
   String patternDay(int position, {required bool rest, String? workoutName}) {
     if (rest) {
       return '$position  ${text('Rest')}';
@@ -1040,7 +1021,7 @@ const _es = <String, String>{
   'Add a workout, then choose it for today.':
       'Añade un entrenamiento y elígelo para hoy.',
   'Choose any workout for today. The next one is only a suggestion.': 'Elige cualquier entrenamiento para hoy. El siguiente es solo una sugerencia.',
-  'Add a workout in Workouts.': 'Añade un entrenamiento en Entrenamientos.',
+  'Add a workout in Routine.': 'Añade un entrenamiento en Rutina.',
   'Today': 'Hoy',
   'Back to today': 'Volver a hoy',
   'Open calendar': 'Abrir calendario',
@@ -1049,11 +1030,7 @@ const _es = <String, String>{
   'Next month': 'Mes siguiente',
   'Do today': 'Hacer hoy',
   'Starting weights': 'Pesos iniciales',
-  'This routine is dynamic. Pick the workout each day.':
-      'Esta rutina es dinámica. Elige el entrenamiento cada día.',
   'New workout': 'Nuevo entrenamiento',
-  'Assign these workouts to numbered days on Plan.':
-      'Asigna estos entrenamientos a días numerados en Plan.',
   'Week': 'Semana',
   'Edit': 'Editar',
   'Change': 'Cambiar',
@@ -1065,10 +1042,6 @@ const _es = <String, String>{
   'Add day': 'Añadir día',
   'Remove': 'Quitar',
   'This week': 'Esta semana',
-  'Today is rest. Tap a day to see the workout.':
-      'Hoy es descanso. Toca un día para ver el entrenamiento.',
-  'Choose a workout for today. Tap a day to see the workout.':
-      'Elige un entrenamiento para hoy. Toca un día para ver el entrenamiento.',
   'View': 'Ver',
   'Logged workouts': 'Entrenamientos registrados',
   'No workout logged': 'Sin entrenamiento registrado',
@@ -1335,7 +1308,6 @@ const _es = <String, String>{
   'Rest today': 'Hoy descanso',
   'Rest today. The workout waits for the next day.':
       'Hoy descansas. El entreno queda para el próximo día.',
-  'All weeks': 'Todas las semanas',
   'Reset week': 'Restablecer semana',
   'Week reset.': 'Semana restablecida.',
   'Day moved.': 'Día movido.',
@@ -1478,4 +1450,12 @@ const _es = <String, String>{
   'Change routine': 'Cambiar rutina',
   'Days': 'Días',
   'Set': 'Serie',
+  'Month': 'Mes',
+  'View workout': 'Ver entreno',
+  'Hold and drag a day to move it.': 'Mantén pulsado un día y arrástralo para moverlo.',
+  'Typical week': 'Semana tipo',
+  'Routine settings': 'Ajustes de la rutina',
+  'Upcoming': 'Próximos',
+  'Start date': 'Fecha de inicio',
+  'Current routine': 'Rutina actual',
 };

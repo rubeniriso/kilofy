@@ -27,40 +27,25 @@ int offsetOn(List<RoutineOffset> offsets, DateTime day) {
   return total;
 }
 
-/// Opens the routine's calendar offset: add one from any day, or take back
-/// any shift there is.
-class RoutineOffsetButton extends ConsumerWidget {
-  const RoutineOffsetButton({super.key, required this.routineId});
-
-  final int routineId;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final s = context.s;
-    final offsets =
-        ref.watch(routineOffsetsProvider(routineId)).value ??
-        const <RoutineOffset>[];
-    final today = dateOnly(ref.watch(clockProvider)());
-    final net = offsetOn(offsets, today);
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: TextButton.icon(
-        key: const Key('routine-offset'),
-        onPressed: () => showAppBottomSheet<void>(
-          context: context,
-          isScrollControlled: true,
-          builder: (context) => _OffsetSheet(routineId: routineId),
-        ),
-        icon: const Icon(Icons.swap_horiz, size: 18),
-        label: Text(
-          net == 0
-              ? s.text('Calendar offset')
-              : '${s.text('Calendar offset')}: ${s.signedDays(net)}',
-        ),
-      ),
-    );
-  }
+/// "Calendar offset", with the days the plan is moved today.
+String offsetLabel(AppStrings s, WidgetRef ref, int routineId) {
+  final offsets =
+      ref.read(routineOffsetsProvider(routineId)).value ??
+      const <RoutineOffset>[];
+  final net = offsetOn(offsets, ref.read(clockProvider)());
+  return net == 0
+      ? s.text('Calendar offset')
+      : '${s.text('Calendar offset')}: ${s.signedDays(net)}';
 }
+
+/// The routine's calendar offset: add one from any day, or take back any
+/// shift there is.
+Future<void> showRoutineOffset(BuildContext context, int routineId) =>
+    showAppBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => _OffsetSheet(routineId: routineId),
+    );
 
 class _OffsetSheet extends ConsumerStatefulWidget {
   const _OffsetSheet({required this.routineId});
