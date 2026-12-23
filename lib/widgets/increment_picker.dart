@@ -56,8 +56,8 @@ class _IncrementDialogState extends State<_IncrementDialog> {
     _weightUnit = AppStringsScope.read(context).unit;
     _amount = TextEditingController(
       text: _unit == IncrementUnit.kilograms
-          ? formatWeight(widget.initial.amount, _weightUnit)
-          : formatKg(widget.initial.amount),
+          ? AppStringsScope.read(context).weight(widget.initial.amount)
+          : AppStringsScope.read(context).number(widget.initial.amount),
     );
   }
 
@@ -119,7 +119,7 @@ class _IncrementDialogState extends State<_IncrementDialog> {
             ),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+              FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
             ],
             onSubmitted: (_) => _save(),
           ),

@@ -364,6 +364,9 @@ String _title(AppStrings s, String location) {
   if (location == '/exercises') {
     return s.text('Exercises');
   }
+  if (location == '/health') {
+    return s.text('Widget and Health Connect');
+  }
   if (location == '/routines/new') {
     return s.text('New routine');
   }

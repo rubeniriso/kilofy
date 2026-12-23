@@ -4,6 +4,7 @@ import 'package:gym_app/app.dart';
 import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/locale_controller.dart';
+import 'package:gym_app/widgets/strength_set_row.dart';
 
 void main() {
   test('system language uses Spanish only when the platform is Spanish', () {
@@ -18,6 +19,19 @@ void main() {
 
     controller.setLanguage(AppLanguage.english);
     expect(controller.resolve(const Locale('es')).languageCode, 'en');
+  });
+
+  test('Spanish weights use a decimal comma', () {
+    const spanish = AppStrings(Locale('es'));
+    const english = AppStrings(Locale('en'));
+    expect(spanish.weightWithUnit(77.5), '77,5 kg');
+    expect(english.weightWithUnit(77.5), '77.5 kg');
+    expect(spanish.number(8.5), '8,5');
+    expect(spanish.parseWeightText('77,5'), 77.5);
+    expect(
+      strengthSetLabel(-12.5, 8, exercise: Exercise.pullUp, strings: spanish),
+      '−12,5 kg × 8',
+    );
   });
 
   test('built-in lifts keep a recognizable Spanish name', () {

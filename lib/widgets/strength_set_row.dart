@@ -342,7 +342,7 @@ class SetPill extends StatelessWidget {
       kg,
       reps,
       repsMax: placeholder ? range?.max : null,
-      unit: context.s.unit,
+      strings: context.s,
       exercise: exercise,
     );
     return Semantics(
@@ -573,11 +573,13 @@ class _EditSetSheetState extends State<_EditSetSheet> {
         ? LoadMode.of(widget.weightKg)
         : LoadMode.weighted;
     _weight = TextEditingController(
-      text: formatWeight(widget.weightKg.abs(), _unit),
+      text: AppStringsScope.read(context).weight(widget.weightKg.abs()),
     );
     _reps = TextEditingController(text: '${widget.reps}');
     _rpe = TextEditingController(
-      text: widget.rpe == null ? '' : formatKg(widget.rpe!),
+      text: widget.rpe == null
+          ? ''
+          : AppStringsScope.read(context).number(widget.rpe!),
     );
   }
 
@@ -593,7 +595,7 @@ class _EditSetSheetState extends State<_EditSetSheet> {
     final now = parseWeight(_weight.text, _unit) ?? widget.weightKg.abs();
     final next = now + sign * defaultIncrementKg(_unit);
     setState(() {
-      _weight.text = formatWeight(next < 0 ? 0 : next, _unit);
+      _weight.text = context.s.weight(next < 0 ? 0 : next);
       _error = null;
     });
   }
@@ -754,7 +756,7 @@ class _EditSetSheetState extends State<_EditSetSheet> {
                         decimal: true,
                       ),
                       inputFormatters: [
-                        FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                        FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
                       ],
                     ),
                   ),
@@ -868,8 +870,8 @@ class _EditSetSheetState extends State<_EditSetSheet> {
 String strengthSetLabel(
   double weightKg,
   int reps, {
+  required AppStrings strings,
   int? repsMax,
-  WeightUnit unit = WeightUnit.kg,
   Exercise? exercise,
 }) {
   final count = repsLabel(reps, repsMax);
@@ -881,7 +883,7 @@ String strengthSetLabel(
       return '$count reps';
     }
     final sign = weightKg > 0 ? '+' : '−';
-    return '$sign${formatWeight(weightKg.abs(), unit)} ${unit.label} × $count';
+    return '$sign${strings.weightWithUnit(weightKg.abs())} × $count';
   }
-  return '${formatWeight(weightKg, unit)} ${unit.label} × $count';
+  return '${strings.weightWithUnit(weightKg)} × $count';
 }

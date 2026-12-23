@@ -299,7 +299,7 @@ class _SetLine extends StatelessWidget {
                   ? range.max
                   : null,
               exercise: step.exercise,
-              unit: context.s.unit,
+              strings: context.s,
             ),
             style: theme.textTheme.bodyMedium?.copyWith(
               fontWeight: status == StepStatus.current ? FontWeight.w600 : null,

@@ -2569,6 +2569,17 @@ class GymRepository {
     return WeekProgress(done: done, planned: planned, streakWeeks: streak);
   }
 
+  /// Puts back an entry just deleted, with the source it had.
+  Future<void> restoreBodyWeight(BodyWeightEntry entry) => _db
+      .into(_db.bodyWeights)
+      .insertOnConflictUpdate(
+        BodyWeightsCompanion.insert(
+          day: formatIsoDate(entry.day),
+          weightKg: entry.weightKg,
+          source: Value(entry.fromHealth ? bodyWeightHealth : bodyWeightManual),
+        ),
+      );
+
   Future<void> deleteBodyWeight(DateTime day) async {
     await (_db.delete(
       _db.bodyWeights,

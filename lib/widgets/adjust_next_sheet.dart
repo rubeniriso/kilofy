@@ -214,7 +214,7 @@ class _Delta extends StatelessWidget {
     final text = value == 0
         ? '±0 $label'
         : '${value > 0 ? '+' : ''}'
-              '${weight ? context.s.weight(value) : formatKg(value)} $label';
+              '${weight ? context.s.weight(value) : context.s.number(value)} $label';
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [

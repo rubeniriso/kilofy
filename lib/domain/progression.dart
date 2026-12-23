@@ -24,8 +24,9 @@ String formatIncrement(WeightIncrement increment) {
   };
 }
 
+/// Accepts a comma as the decimal mark.
 double? tryParseKg(String text) {
-  final value = double.tryParse(text.trim());
+  final value = double.tryParse(text.trim().replaceAll(',', '.'));
   if (value == null || value < 0 || value.isNaN || value.isInfinite) {
     return null;
   }

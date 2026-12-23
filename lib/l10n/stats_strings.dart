@@ -37,6 +37,11 @@ extension StatsStrings on AppStrings {
     return '${es ? text.replaceAll('.', ',') : text}$suffix';
   }
 
+  /// "Deleted: 78.6 kg · Tue, Dec 22".
+  String bodyWeightDeleted(double kg, DateTime day) => es
+      ? 'Borrado: ${weightWithUnit(kg)} · ${shortDay(day)}'
+      : 'Deleted: ${weightWithUnit(kg)} · ${shortDay(day)}';
+
   String groupDigits(int value) {
     final digits = value.abs().toString();
     final out = StringBuffer(value < 0 ? '-' : '');

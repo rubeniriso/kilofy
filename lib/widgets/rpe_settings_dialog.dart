@@ -67,7 +67,7 @@ class _RpeSettingsDialogState extends State<RpeSettingsDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '${s.text('Target RPE')}: ${formatKg(_target)}',
+              '${s.text('Target RPE')}: ${s.number(_target)}',
               style: theme.textTheme.titleSmall,
             ),
             Slider(
@@ -76,7 +76,7 @@ class _RpeSettingsDialogState extends State<RpeSettingsDialog> {
               min: 5,
               max: 10,
               divisions: 10,
-              label: formatKg(_target),
+              label: s.number(_target),
               onChanged: (value) => setState(() => _target = value),
             ),
             Text(

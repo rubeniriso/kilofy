@@ -157,7 +157,9 @@ class _NewExerciseSheetState extends State<_NewExerciseSheet> {
   void initState() {
     super.initState();
     _unit = AppStringsScope.read(context).unit;
-    _weight = TextEditingController(text: formatWeight(widget.weightKg, _unit));
+    _weight = TextEditingController(
+      text: AppStringsScope.read(context).weight(widget.weightKg),
+    );
   }
 
   @override
@@ -238,7 +240,7 @@ class _NewExerciseSheetState extends State<_NewExerciseSheet> {
                   decimal: true,
                 ),
                 inputFormatters: [
-                  FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                  FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
                 ],
               ),
             ],
