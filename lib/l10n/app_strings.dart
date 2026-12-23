@@ -488,6 +488,10 @@ class AppStrings {
     return '$name ${day.day}';
   }
 
+  String incrementsHint(WeightIncrement fallback) => es
+      ? 'Solo ves los que has cambiado. El resto usa ${increment(fallback)}.'
+      : 'Only the ones you changed. The rest use ${increment(fallback)}.';
+
   /// "Tue, Dec 22" or "mar 22 dic".
   String dayAndMonth(DateTime value) {
     final day = dateOnly(value);
@@ -1460,4 +1464,13 @@ const _es = <String, String>{
   'All reps': 'Todas las reps',
   'All equipment': 'Todos los equipos',
   'Entries': 'Registros',
+  'Muscle: all': 'Músculo: todos',
+  'Equipment: all': 'Material: todo',
+  'How much each exercise goes up': 'Cuánto sube cada ejercicio',
+  'Change another exercise': 'Cambiar otro ejercicio',
+  'Default': 'Por defecto',
+  'Rename workout': 'Cambiar el nombre',
+  'from the routine': 'de la rutina',
+  'Tap an exercise to change its sets, reps and weight. Move, group or remove it from its menu.':
+      'Toca un ejercicio para cambiar series, reps y peso. En su menú puedes moverlo, agruparlo o quitarlo.',
 };

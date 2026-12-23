@@ -7,7 +7,9 @@ import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/domain/units.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/providers.dart';
+import 'package:gym_app/widgets/exercise_picker.dart';
 import 'package:gym_app/widgets/increment_picker.dart';
+import 'package:gym_app/widgets/list_card.dart';
 
 final _incrementsProvider =
     FutureProvider.family<
@@ -29,78 +31,56 @@ final _currentRoutineIdProvider = FutureProvider<int?>((ref) async {
 const _plateChoicesKg = <double>[25, 20, 15, 10, 5, 2.5, 2, 1.25, 1, 0.5];
 const _plateChoicesLb = <double>[55, 45, 35, 25, 10, 5, 2.5, 1.25];
 
-/// More › Weights and progression: units, deloads, per-lift increments and
-/// the bar and plates of the user's gym.
+/// More › Weights and progression: units, the bar and plates of the user's
+/// gym, how much each lift goes up, and deloads.
 class WeightsScreen extends ConsumerWidget {
   const WeightsScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = context.s;
-    final theme = Theme.of(context);
     final routineId = ref.watch(_currentRoutineIdProvider).value;
     final routine = routineId == null
         ? null
         : ref.watch(routineDetailsProvider(routineId)).value;
     final gym = ref.watch(gymSetupProvider).value;
 
-    Widget header(String text) => Padding(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
-      child: Text(
-        text,
-        style: theme.textTheme.titleSmall?.copyWith(
-          color: theme.colorScheme.primary,
-        ),
-      ),
-    );
-
     return ListView(
       key: const Key('weights-screen'),
-      padding: const EdgeInsets.only(bottom: 32),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
       children: [
-        header(s.text('Units')),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: SegmentedButton<WeightUnit>(
-            showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(
-                value: WeightUnit.kg,
-                label: Text('kg', key: Key('unit-kg')),
-              ),
-              ButtonSegment(
-                value: WeightUnit.lb,
-                label: Text('lb', key: Key('unit-lb')),
-              ),
-            ],
-            selected: {s.unit},
-            onSelectionChanged: (selection) =>
-                _setUnit(ref, selection.first, gym),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: Text(
-            s.text('Weights are saved in kg and shown in your unit.'),
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+        SectionLabel(s.text('Units')),
+        SegmentedButton<WeightUnit>(
+          showSelectedIcon: false,
+          segments: const [
+            ButtonSegment(
+              value: WeightUnit.kg,
+              label: Text('kg', key: Key('unit-kg')),
             ),
-          ),
+            ButtonSegment(
+              value: WeightUnit.lb,
+              label: Text('lb', key: Key('unit-lb')),
+            ),
+          ],
+          selected: {s.unit},
+          onSelectionChanged: (selection) =>
+              _setUnit(ref, selection.first, gym),
         ),
-        if (routine != null &&
-            routine.progressionMode == ProgressionMode.linearWeight) ...[
-          header(s.text('Deloads')),
-          _DeloadSection(routineId: routine.id, settings: routine.deload),
-        ],
+        _Hint(s.text('Weights are saved in kg and shown in your unit.')),
+        SectionLabel(s.text('My gym')),
+        if (gym != null) _GymSection(gym: gym),
         if (routine != null) ...[
-          header(s.text('Increments per exercise')),
+          SectionLabel(s.text('How much each exercise goes up')),
           _IncrementsSection(
             routineId: routine.id,
             fallback: routine.increment,
           ),
         ],
-        header(s.text('My gym')),
-        if (gym != null) _GymSection(gym: gym),
+        if (routine != null &&
+            routine.progressionMode == ProgressionMode.linearWeight) ...[
+          SectionLabel(s.text('Deloads')),
+          _DeloadSection(routineId: routine.id, settings: routine.deload),
+        ],
       ],
     );
   }
@@ -122,6 +102,27 @@ class WeightsScreen extends ConsumerWidget {
   }
 }
 
+/// Small print under a card.
+class _Hint extends StatelessWidget {
+  const _Hint(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+      child: Text(
+        text,
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+}
+
 class _DeloadSection extends ConsumerWidget {
   const _DeloadSection({required this.routineId, required this.settings});
 
@@ -137,7 +138,7 @@ class _DeloadSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = context.s;
-    return Column(
+    return ListCard(
       children: [
         SwitchListTile(
           key: const Key('deload-enabled'),
@@ -254,49 +255,105 @@ class _StepperTile extends StatelessWidget {
   }
 }
 
+/// The routine's increment and the exercises that have their own. The rest
+/// would only repeat the default, so they are one tap away.
 class _IncrementsSection extends ConsumerWidget {
   const _IncrementsSection({required this.routineId, required this.fallback});
 
   final int routineId;
   final WeightIncrement fallback;
 
+  Future<void> _editDefault(BuildContext context, WidgetRef ref) async {
+    final picked = await showIncrementPicker(context, initial: fallback);
+    final increment = picked?.increment;
+    if (increment == null || !context.mounted) {
+      return;
+    }
+    await ref.mutate(
+      (repository) => repository.setIncrement(routineId, increment),
+    );
+  }
+
+  Future<void> _edit(
+    BuildContext context,
+    WidgetRef ref,
+    Exercise exercise,
+    WeightIncrement? current,
+  ) async {
+    final picked = await showIncrementPicker(
+      context,
+      title: context.s.exerciseName(exercise),
+      initial: current ?? fallback,
+      clearable: current != null,
+    );
+    if (picked == null || !context.mounted) {
+      return;
+    }
+    await ref.mutate(
+      (repository) => repository.setExerciseIncrement(
+        routineId: routineId,
+        exercise: exercise,
+        increment: picked.increment,
+      ),
+    );
+  }
+
+  Future<void> _editOther(
+    BuildContext context,
+    WidgetRef ref,
+    List<Exercise> exercises,
+  ) async {
+    final picked = await showExercisePicker(
+      context,
+      exercises,
+      title: context.s.text('Change another exercise'),
+    );
+    if (picked != null && context.mounted) {
+      await _edit(context, ref, picked, null);
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = context.s;
     final rows = ref.watch(_incrementsProvider(routineId)).value ?? const [];
-    if (rows.isEmpty) {
-      return ListTile(title: Text(s.text('No exercises yet')));
-    }
+    final others = [
+      for (final row in rows)
+        if (row.increment == null) row.exercise,
+    ];
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final row in rows)
-          ListTile(
-            key: Key('increment-${row.exercise.storageKey}'),
-            title: Text(s.exerciseName(row.exercise)),
-            trailing: Text(
-              row.increment == null
-                  ? '${s.increment(fallback)} · ${s.text('default')}'
-                  : s.increment(row.increment!),
+        ListCard(
+          children: [
+            ListRow(
+              key: const Key('increment-default'),
+              title: s.text('Default'),
+              value: s.increment(fallback),
+              onTap: () => _editDefault(context, ref),
             ),
-            onTap: () async {
-              final picked = await showIncrementPicker(
-                context,
-                title: s.exerciseName(row.exercise),
-                initial: row.increment ?? fallback,
-                clearable: true,
-              );
-              if (picked == null) {
-                return;
-              }
-              await ref.mutate(
-                (repository) => repository.setExerciseIncrement(
-                  routineId: routineId,
-                  exercise: row.exercise,
-                  increment: picked.increment,
+            for (final row in rows)
+              if (row.increment case final increment?)
+                ListRow(
+                  key: Key('increment-${row.exercise.storageKey}'),
+                  title: s.exerciseName(row.exercise),
+                  value: s.increment(increment),
+                  onTap: () => _edit(context, ref, row.exercise, increment),
                 ),
-              );
-            },
-          ),
+            if (others.isNotEmpty)
+              TextButton.icon(
+                key: const Key('increment-other'),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size.fromHeight(56),
+                  shape: const RoundedRectangleBorder(),
+                ),
+                onPressed: () => _editOther(context, ref, others),
+                icon: const Icon(Icons.add),
+                label: Text(s.text('Change another exercise')),
+              ),
+          ],
+        ),
+        _Hint(s.incrementsHint(fallback)),
       ],
     );
   }
@@ -360,51 +417,53 @@ class _GymSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ListTile(
-          key: const Key('gym-bar'),
-          title: Text(s.text('Bar')),
-          trailing: Text(s.weightWithUnit(gym.barKg)),
-          onTap: () => _editBar(context, ref),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-          child: Text(
-            s.text('Plates (pairs)'),
-            style: Theme.of(context).textTheme.bodyMedium,
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              for (final plate in choices)
-                FilterChip(
-                  key: Key('gym-plate-${s.weight(plate)}'),
-                  label: Text(s.weight(plate)),
-                  selected: has(plate),
-                  onSelected: (selected) {
-                    final plates = [
-                      for (final other in gym.platesKg)
-                        if ((other - plate).abs() >= 0.001) other,
-                      if (selected) plate,
-                    ];
-                    _save(ref, GymSetup(barKg: gym.barKg, platesKg: plates));
-                  },
-                ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: Text(
-            s.text('The plate calculator uses this bar and these plates.'),
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ListCard(
+          children: [
+            ListRow(
+              key: const Key('gym-bar'),
+              title: s.text('Bar'),
+              value: s.weightWithUnit(gym.barKg),
+              onTap: () => _editBar(context, ref),
             ),
-          ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    s.text('Plates (pairs)'),
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      for (final plate in choices)
+                        FilterChip(
+                          key: Key('gym-plate-${s.weight(plate)}'),
+                          label: Text(s.weight(plate)),
+                          selected: has(plate),
+                          onSelected: (selected) {
+                            final plates = [
+                              for (final other in gym.platesKg)
+                                if ((other - plate).abs() >= 0.001) other,
+                              if (selected) plate,
+                            ];
+                            _save(
+                              ref,
+                              GymSetup(barKg: gym.barKg, platesKg: plates),
+                            );
+                          },
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
+        _Hint(s.text('The plate calculator uses this bar and these plates.')),
       ],
     );
   }

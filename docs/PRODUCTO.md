@@ -19,7 +19,7 @@ En **Más**:
 | Idioma | System, English o Español. System usa español si el teléfono está en español; si no, inglés |
 | Avisos de descanso | Sonido, vibración, avisos antes del final y preparación |
 | Modo avanzado | Enseña RPE y la progresión por RPE |
-| Pesos y progresión | Unidad (kg/lb), incrementos por defecto, descargas, barra y discos de tu gimnasio |
+| Pesos y progresión | Unidad (kg/lb), barra y discos de tu gimnasio, cuánto sube cada ejercicio (el valor por defecto y los que has cambiado) y descargas |
 | Mis equipos | Crear, editar y borrar equipos propios (p. ej. polea de dentro y de fuera), con tipo, notas e incremento propio |
 | Widget y Health Connect | Mandar entrenos a Health Connect, leer el peso de la báscula, widgets |
 | Copia de seguridad | Guardar, compartir, restaurar y copia semanal en una carpeta |
@@ -149,7 +149,9 @@ Todo a 5×5, peso muerto incluido. La sentadilla es una sola progresión aunque 
 
 ## Ejercicios
 
-Catálogo filtrable por grupo muscular (All, Chest, Back, Shoulders, Arms, Legs, Core, Cardio): barra, mancuerna, polea, peso corporal, jogging y sprinting. Se pueden crear ejercicios propios. Cada uno tiene su historial con récords (1RM estimado por Epley, más pesado, mejor serie, récords a 1/3/5/8/10 reps).
+Catálogo agrupado por músculo, con dos desplegables para filtrar por músculo y por material. Se pueden crear ejercicios propios con el + de arriba. Cada uno tiene su historial con récords (1RM estimado por Epley, más pesado, mejor serie, récords a 1/3/5/8/10 reps).
+
+Editor de un entreno: el nombre se cambia con el lápiz de arriba, los descansos dicen si son los de la rutina, cada ejercicio es una fila que se abre para ver sus series y su menú sirve para moverlo, agruparlo o quitarlo. «Añadir ejercicio» está fijo abajo; crear uno nuevo se hace desde esa misma lista.
 
 Equipos: un ejercicio puede hacerse con varios equipos que pesan distinto. En la página del ejercicio se eligen sus equipos (o se crea uno) y el historial se filtra por equipo. En el editor de rutinas cada ejercicio tiene un equipo por defecto: la progresión lee solo las sesiones con ese equipo (o sin etiqueta) y usa su incremento si lo tiene. En Entrenar, el botón del equipo cambia el de la serie actual y las que quedan, con el peso de la última vez con ese equipo; «la última vez» enseña la del mismo equipo. En el registro, el botón del equipo lo cambia para todas las series del ejercicio. Borrar un equipo deja las series con su peso y sin etiqueta.
 

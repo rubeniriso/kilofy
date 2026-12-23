@@ -47,3 +47,13 @@ Future<void> tapRoutineMenu(WidgetTester tester, String entry) async {
   await tester.tap(find.byKey(Key(entry)));
   await tester.pumpAndSettle();
 }
+
+/// Picks [value] in one of the catalog's filter menus.
+Future<void> pickFilter(WidgetTester tester, String name, String value) async {
+  await tester.tap(find.byKey(Key('filter-$name')));
+  await tester.pumpAndSettle();
+  final option = find.byKey(Key('$name-$value')).last;
+  await tester.ensureVisible(option);
+  await tester.tap(option);
+  await tester.pumpAndSettle();
+}

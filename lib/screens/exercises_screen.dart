@@ -6,6 +6,9 @@ import 'package:gym_app/providers.dart';
 import 'package:gym_app/widgets/database_view.dart';
 import 'package:gym_app/widgets/exercise_aids.dart';
 import 'package:gym_app/widgets/exercise_creator.dart';
+import 'package:gym_app/widgets/filter_menu.dart';
+import 'package:gym_app/widgets/list_card.dart';
+import 'package:gym_app/widgets/screen_bar.dart';
 
 class ExercisesScreen extends ConsumerStatefulWidget {
   const ExercisesScreen({super.key});
@@ -59,7 +62,7 @@ class _ExercisesScreenState extends ConsumerState<ExercisesScreen> {
   @override
   Widget build(BuildContext context) {
     final catalog = ref.watch(exerciseCatalogProvider);
-    return DatabaseView(
+    final list = DatabaseView(
       value: catalog,
       builder: (context, exercises) {
         final theme = Theme.of(context);
@@ -69,72 +72,33 @@ class _ExercisesScreenState extends ConsumerState<ExercisesScreen> {
             if (_matches(exercise)) exercise,
         ];
         return ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
               children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          ChoiceChip(
-                            key: const Key('muscle-all'),
-                            label: Text(s.text('All')),
-                            selected: _group == null,
-                            onSelected: (_) => setState(() => _group = null),
-                          ),
-                          for (final group in MuscleGroup.values)
-                            ChoiceChip(
-                              key: Key('muscle-${group.name}'),
-                              label: Text(s.muscleGroup(group)),
-                              selected: _group == group,
-                              onSelected: (_) => setState(() => _group = group),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        s.text('Equipment'),
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          ChoiceChip(
-                            key: const Key('equipment-all'),
-                            label: Text(s.text('All')),
-                            selected: _equipment == null,
-                            onSelected: (_) =>
-                                setState(() => _equipment = null),
-                          ),
-                          for (final equipment in Equipment.values)
-                            ChoiceChip(
-                              key: Key('equipment-${equipment.name}'),
-                              label: Text(s.equipment(equipment)),
-                              selected: _equipment == equipment,
-                              onSelected: (_) =>
-                                  setState(() => _equipment = equipment),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
+                FilterMenu<MuscleGroup?>(
+                  key: const Key('filter-muscle'),
+                  name: 'muscle',
+                  options: [
+                    (null, s.text('Muscle: all')),
+                    for (final group in MuscleGroup.values)
+                      (group, s.muscleGroup(group)),
+                  ],
+                  value: _group,
+                  onChanged: (value) => setState(() => _group = value),
                 ),
-                IconButton(
-                  key: const Key('catalog-create-exercise'),
-                  tooltip: s.text('Add exercise'),
-                  onPressed: _create,
-                  icon: const Icon(Icons.add),
+                FilterMenu<Equipment?>(
+                  key: const Key('filter-equipment'),
+                  name: 'equipment',
+                  options: [
+                    (null, s.text('Equipment: all')),
+                    for (final equipment in Equipment.values)
+                      (equipment, s.equipment(equipment)),
+                  ],
+                  value: _equipment,
+                  onChanged: (value) => setState(() => _equipment = value),
                 ),
               ],
             ),
@@ -159,43 +123,44 @@ class _ExercisesScreenState extends ConsumerState<ExercisesScreen> {
         );
       },
     );
-  }
-
-  List<Widget> _rows(List<Exercise> exercises) {
-    if (_group != null) {
-      return [for (final exercise in exercises) _tile(exercise)];
-    }
-    final rows = <Widget>[];
-    for (final group in MuscleGroup.values) {
-      final items = [
-        for (final exercise in exercises)
-          if (exercise.muscleGroup == group) exercise,
-      ];
-      if (items.isEmpty) {
-        continue;
-      }
-      rows.add(
-        Padding(
-          padding: const EdgeInsets.fromLTRB(0, 16, 0, 4),
-          child: Text(
-            context.s.muscleGroup(group),
-            style: Theme.of(context).textTheme.titleSmall,
-          ),
+    return Column(
+      children: [
+        ScreenBar(
+          title: context.s.text('Exercises'),
+          actions: [
+            IconButton(
+              key: const Key('catalog-create-exercise'),
+              tooltip: context.s.text('Add exercise'),
+              onPressed: _create,
+              icon: const Icon(Icons.add),
+            ),
+          ],
         ),
-      );
-      rows.addAll([for (final exercise in items) _tile(exercise)]);
-    }
-    return rows;
-  }
-
-  Widget _tile(Exercise exercise) {
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      key: Key('exercise-${exercise.storageKey}'),
-      title: Text(context.s.exerciseName(exercise)),
-      subtitle: Text(context.s.exerciseDetail(exercise)),
-      trailing: const Icon(Icons.history),
-      onTap: () => openExerciseHistory(context, exercise),
+        Expanded(child: list),
+      ],
     );
   }
+
+  List<Widget> _rows(List<Exercise> exercises) => [
+    for (final group in MuscleGroup.values)
+      if ([
+            for (final exercise in exercises)
+              if (exercise.muscleGroup == group) exercise,
+          ]
+          case final items when items.isNotEmpty) ...[
+        SectionLabel(context.s.muscleGroup(group)),
+        ListCard(
+          children: [
+            for (final exercise in items)
+              ListRow(
+                key: Key('exercise-${exercise.storageKey}'),
+                title: context.s.exerciseName(exercise),
+                value: context.s.equipment(exercise.equipment),
+                detail: true,
+                onTap: () => openExerciseHistory(context, exercise),
+              ),
+          ],
+        ),
+      ],
+  ];
 }

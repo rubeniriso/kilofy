@@ -18,6 +18,12 @@ class FilterMenu<T> extends StatelessWidget {
   final T value;
   final ValueChanged<T> onChanged;
 
+  static String _id(Object? value) => switch (value) {
+    null => 'all',
+    final Enum value => value.name,
+    _ => '$value',
+  };
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -36,7 +42,7 @@ class FilterMenu<T> extends StatelessWidget {
       itemBuilder: (context) => [
         for (final (index, option) in options.indexed)
           PopupMenuItem(
-            key: Key('$name-${option.$1 ?? 'all'}'),
+            key: Key('$name-${_id(option.$1)}'),
             value: index,
             child: Row(
               children: [
