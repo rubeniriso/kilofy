@@ -6,6 +6,8 @@ import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/locale_controller.dart';
 import 'package:gym_app/widgets/strength_set_row.dart';
 
+import 'nav_helpers.dart';
+
 void main() {
   test('system language uses Spanish only when the platform is Spanish', () {
     final controller = LocaleController();
@@ -70,48 +72,25 @@ void main() {
     expect(spanish.exerciseName(custom), 'Face Pull');
   });
 
-  testWidgets('the drawer switches the UI to Spanish', (tester) async {
+  testWidgets('More switches the UI to Spanish', (tester) async {
     await tester.pumpWidget(const GymApp());
     await tester.pumpAndSettle();
 
     expect(find.text('Kilofy'), findsOneWidget);
     expect(find.text('Create your first routine'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Open menu'));
-    await tester.pumpAndSettle();
-    await _showInDrawer(tester, const Key('language-spanish'));
+    await openMore(tester, 'language');
     await tester.tap(find.byKey(const Key('language-spanish')));
     await tester.pumpAndSettle();
-
-    expect(find.text('Crea tu primera rutina'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Idioma'),
-      -100,
-      scrollable: find
-          .descendant(
-            of: find.byType(Drawer),
-            matching: find.byType(Scrollable),
-          )
-          .first,
-    );
     expect(find.text('Idioma'), findsOneWidget);
-    await _showInDrawer(tester, const Key('language-english'));
     expect(find.text('Español'), findsOneWidget);
+    await openTab(tester, '');
+    expect(find.text('Crea tu primera rutina'), findsOneWidget);
 
+    await openMore(tester, 'language');
     await tester.tap(find.byKey(const Key('language-english')));
     await tester.pumpAndSettle();
-
+    await openTab(tester, '');
     expect(find.text('Create your first routine'), findsOneWidget);
   });
-}
-
-Future<void> _showInDrawer(WidgetTester tester, Key key) async {
-  await tester.scrollUntilVisible(
-    find.byKey(key),
-    200,
-    scrollable: find
-        .descendant(of: find.byType(Drawer), matching: find.byType(Scrollable))
-        .first,
-  );
-  await tester.pumpAndSettle();
 }

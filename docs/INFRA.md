@@ -30,7 +30,7 @@ flowchart LR
 
 ## 3. Copias de seguridad
 
-`lib/backup/`, pantalla `/backup` (menú › Copia de seguridad).
+`lib/backup/`, pantalla `/backup` (Más › Copia de seguridad).
 
 | Tipo | Cómo | Dónde |
 | --- | --- | --- |

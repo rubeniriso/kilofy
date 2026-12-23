@@ -67,7 +67,7 @@ RestCopy holdCopy(
   );
 }
 
-/// Sound and vibration switches for the drawer.
+/// Sound and vibration switches, on More.
 class RestAlertSettingsTiles extends ConsumerWidget {
   const RestAlertSettingsTiles({super.key});
 

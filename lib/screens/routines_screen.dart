@@ -182,7 +182,7 @@ Future<void> createEmptyRoutine(BuildContext context, WidgetRef ref) async {
   if (!context.mounted) {
     return;
   }
-  final editor = '/routines/$id?tab=3';
+  final editor = '/routines/$id?tab=2';
   if (GoRouterState.of(context).matchedLocation == '/routines/new') {
     // Back goes to where the new routine started, not to its steps.
     context.pushReplacement(editor);

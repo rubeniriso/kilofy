@@ -15,6 +15,8 @@ import 'package:gym_app/domain/template_file.dart';
 import 'package:gym_app/domain/units.dart';
 import 'package:gym_app/weight_unit_controller.dart';
 
+import 'nav_helpers.dart';
+
 PreviousPerformance _session(double kg, List<int> reps) =>
     PreviousPerformance(weightKg: kg, reps: reps);
 
@@ -400,10 +402,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('100 kg'), findsWidgets);
 
-    await tester.tap(find.byTooltip('Open menu'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('drawer-weights')));
-    await tester.pumpAndSettle();
+    await openMore(tester, 'weights');
     expect(find.text('My gym'), findsOneWidget);
     await tester.tap(find.byKey(const Key('unit-lb')));
     await tester.pumpAndSettle();
@@ -413,6 +412,7 @@ void main() {
 
     await tester.pageBack();
     await tester.pumpAndSettle();
+    await openTab(tester, '');
     expect(find.textContaining('220.5 lb'), findsWidgets);
     expect(find.textContaining('100 kg'), findsNothing);
   });

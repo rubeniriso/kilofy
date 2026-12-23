@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gym_app/domain/dates.dart';
 import 'package:gym_app/screens/autopilot_screen.dart';
@@ -7,7 +8,10 @@ import 'package:gym_app/screens/weights_screen.dart';
 import 'package:gym_app/screens/session_summary_screen.dart';
 import 'package:gym_app/screens/create_template_screen.dart';
 import 'package:gym_app/screens/health_screen.dart';
+import 'package:gym_app/screens/more_screen.dart';
 import 'package:gym_app/screens/new_routine_screen.dart';
+import 'package:gym_app/screens/plan_tab_screen.dart';
+import 'package:gym_app/screens/progress_tab_screen.dart';
 import 'package:gym_app/screens/day_screen.dart';
 import 'package:gym_app/screens/equipment_screen.dart';
 import 'package:gym_app/screens/exercise_history_screen.dart';
@@ -28,31 +32,40 @@ GoRouter createRouter(ThemeModeController themeMode, LocaleController locale) {
       GoRoute(
         path: '/',
         builder: (context, state) {
-          return AppShell(
-            themeMode: themeMode,
-            locale: locale,
-            child: const HomeScreen(),
-          );
+          return AppShell(child: const HomeScreen());
         },
+        // The other tabs sit on Home: back goes there first.
+        routes: [
+          GoRoute(
+            path: 'plan',
+            pageBuilder: (context, state) => _tab(const PlanTabScreen()),
+          ),
+          GoRoute(
+            path: 'progress',
+            pageBuilder: (context, state) => _tab(
+              ProgressTabScreen(
+                initialCalendar:
+                    state.uri.queryParameters['view'] == 'calendar',
+              ),
+            ),
+          ),
+          GoRoute(
+            path: 'more',
+            pageBuilder: (context, state) =>
+                _tab(MoreScreen(themeMode: themeMode, locale: locale)),
+          ),
+        ],
       ),
       GoRoute(
         path: '/autopilot',
         builder: (context, state) {
-          return AppShell(
-            themeMode: themeMode,
-            locale: locale,
-            child: AutopilotScreen(day: _logDay(state)),
-          );
+          return AppShell(child: AutopilotScreen(day: _logDay(state)));
         },
       ),
       GoRoute(
         path: '/log',
         builder: (context, state) {
-          return AppShell(
-            themeMode: themeMode,
-            locale: locale,
-            child: LogSessionScreen(day: _logDay(state)),
-          );
+          return AppShell(child: LogSessionScreen(day: _logDay(state)));
         },
       ),
       GoRoute(
@@ -60,8 +73,6 @@ GoRouter createRouter(ThemeModeController themeMode, LocaleController locale) {
         builder: (context, state) {
           final params = state.uri.queryParameters;
           return AppShell(
-            themeMode: themeMode,
-            locale: locale,
             child: SessionSummaryScreen(
               routineId: int.parse(params['routine']!),
               day: parseIsoDate(params['day']!),
@@ -72,69 +83,43 @@ GoRouter createRouter(ThemeModeController themeMode, LocaleController locale) {
       GoRoute(
         path: '/bodyweight',
         builder: (context, state) {
-          return AppShell(
-            themeMode: themeMode,
-            locale: locale,
-            child: const BodyWeightScreen(),
-          );
+          return AppShell(child: const BodyWeightScreen());
         },
       ),
       GoRoute(
         path: '/weights',
         builder: (context, state) {
-          return AppShell(
-            themeMode: themeMode,
-            locale: locale,
-            child: const WeightsScreen(),
-          );
+          return AppShell(child: const WeightsScreen());
         },
       ),
       GoRoute(
         path: '/equipment',
         builder: (context, state) {
-          return AppShell(
-            themeMode: themeMode,
-            locale: locale,
-            child: const EquipmentScreen(),
-          );
+          return AppShell(child: const EquipmentScreen());
         },
       ),
       GoRoute(
         path: '/health',
         builder: (context, state) {
-          return AppShell(
-            themeMode: themeMode,
-            locale: locale,
-            child: const HealthScreen(),
-          );
+          return AppShell(child: const HealthScreen());
         },
       ),
       GoRoute(
         path: '/backup',
         builder: (context, state) {
-          return AppShell(
-            themeMode: themeMode,
-            locale: locale,
-            child: const BackupScreen(),
-          );
+          return AppShell(child: const BackupScreen());
         },
       ),
       GoRoute(
         path: '/exercises',
         builder: (context, state) {
-          return AppShell(
-            themeMode: themeMode,
-            locale: locale,
-            child: const ExercisesScreen(),
-          );
+          return AppShell(child: const ExercisesScreen());
         },
         routes: [
           GoRoute(
             path: ':key/history',
             builder: (context, state) {
               return AppShell(
-                themeMode: themeMode,
-                locale: locale,
                 child: ExerciseHistoryScreen(
                   exerciseKey: state.pathParameters['key']!,
                 ),
@@ -146,46 +131,31 @@ GoRouter createRouter(ThemeModeController themeMode, LocaleController locale) {
       GoRoute(
         path: '/routines',
         builder: (context, state) {
-          return AppShell(
-            themeMode: themeMode,
-            locale: locale,
-            child: const RoutinesScreen(),
-          );
+          return AppShell(child: const RoutinesScreen());
         },
         routes: [
           GoRoute(
             path: 'new',
             builder: (context, state) {
-              return AppShell(
-                themeMode: themeMode,
-                locale: locale,
-                child: const NewRoutineScreen(),
-              );
+              return AppShell(child: const NewRoutineScreen());
             },
           ),
           GoRoute(
             path: 'new/template',
             builder: (context, state) {
-              return AppShell(
-                themeMode: themeMode,
-                locale: locale,
-                child: const CreateTemplateScreen(),
-              );
+              return AppShell(child: const CreateTemplateScreen());
             },
           ),
           GoRoute(
             path: ':id',
             builder: (context, state) {
               final id = int.parse(state.pathParameters['id']!);
-              final query = state.uri.queryParameters;
-              final tab = int.tryParse(query['tab'] ?? '') ?? 0;
+              final tab =
+                  int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0;
               return AppShell(
-                themeMode: themeMode,
-                locale: locale,
                 child: RoutineEditorScreen(
                   routineId: id,
-                  initialTab: tab.clamp(0, 3),
-                  initialCalendar: query['view'] == 'calendar',
+                  initialTab: tab.clamp(0, 2),
                 ),
               );
             },
@@ -195,8 +165,6 @@ GoRouter createRouter(ThemeModeController themeMode, LocaleController locale) {
                 builder: (context, state) {
                   final id = int.parse(state.pathParameters['id']!);
                   return AppShell(
-                    themeMode: themeMode,
-                    locale: locale,
                     child: DayScreen(
                       routineId: id,
                       iso: state.pathParameters['iso']!,
@@ -209,8 +177,6 @@ GoRouter createRouter(ThemeModeController themeMode, LocaleController locale) {
                 builder: (context, state) {
                   final id = int.parse(state.pathParameters['id']!);
                   return AppShell(
-                    themeMode: themeMode,
-                    locale: locale,
                     child: AutopilotScreen(routineId: id, day: _logDay(state)),
                   );
                 },
@@ -220,8 +186,6 @@ GoRouter createRouter(ThemeModeController themeMode, LocaleController locale) {
                 builder: (context, state) {
                   final id = int.parse(state.pathParameters['id']!);
                   return AppShell(
-                    themeMode: themeMode,
-                    locale: locale,
                     child: LogSessionScreen(routineId: id, day: _logDay(state)),
                   );
                 },
@@ -230,11 +194,7 @@ GoRouter createRouter(ThemeModeController themeMode, LocaleController locale) {
                 path: 'progress',
                 builder: (context, state) {
                   final id = int.parse(state.pathParameters['id']!);
-                  return AppShell(
-                    themeMode: themeMode,
-                    locale: locale,
-                    child: ProgressScreen(routineId: id),
-                  );
+                  return AppShell(child: ProgressTabScreen(routineId: id));
                 },
                 routes: [
                   GoRoute(
@@ -245,8 +205,6 @@ GoRouter createRouter(ThemeModeController themeMode, LocaleController locale) {
                         state.uri.queryParameters['reps'] ?? '',
                       );
                       return AppShell(
-                        themeMode: themeMode,
-                        locale: locale,
                         child: ExerciseProgressScreen(
                           routineId: id,
                           exerciseKey: state.pathParameters['exerciseKey']!,
@@ -264,8 +222,6 @@ GoRouter createRouter(ThemeModeController themeMode, LocaleController locale) {
                     state.pathParameters['workoutId']!,
                   );
                   return AppShell(
-                    themeMode: themeMode,
-                    locale: locale,
                     child: WorkoutEditorScreen(workoutId: workoutId),
                   );
                 },
@@ -277,6 +233,10 @@ GoRouter createRouter(ThemeModeController themeMode, LocaleController locale) {
     ],
   );
 }
+
+/// A tab of the bottom bar: it switches without sliding.
+Page<void> _tab(Widget child) =>
+    NoTransitionPage(child: AppShell(child: child));
 
 /// The past day a log route asks for, as `?day=YYYY-MM-DD`.
 DateTime? _logDay(GoRouterState state) {

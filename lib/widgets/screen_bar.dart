@@ -63,6 +63,38 @@ class ScreenBar extends StatelessWidget {
   }
 }
 
+/// The title of a tab of the bottom bar, with at most a few actions.
+class TabHeading extends StatelessWidget {
+  const TabHeading(this.title, {super.key, this.actions = const []});
+
+  final String title;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 8, 4),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56),
+        child: Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(
+                  title,
+                  style: Theme.of(context).textTheme.headlineMedium,
+                ),
+              ),
+            ),
+            ...actions,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Content at the top and controls at the bottom, near the thumb. Scrolls
 /// when both don't fit.
 class ThumbLayout extends StatelessWidget {

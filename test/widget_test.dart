@@ -3,8 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gym_app/app.dart';
 import 'package:gym_app/theme_mode_controller.dart';
 
+import 'nav_helpers.dart';
+
 void main() {
-  testWidgets('Home is empty and the drawer opens Routines from the left', (
+  testWidgets('Home is empty and the bottom bar switches tabs', (
     tester,
   ) async {
     await tester.pumpWidget(const GymApp());
@@ -18,40 +20,32 @@ void main() {
       isTrue,
     );
 
-    await tester.tap(find.byTooltip('Open menu'));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(Drawer), findsOneWidget);
-    expect(tester.getRect(find.byType(Drawer)).left, 0);
-    expect(
-      Directionality.of(tester.element(find.byType(Drawer))),
-      TextDirection.ltr,
-    );
-
-    await tester.tap(find.widgetWithText(ListTile, 'Routines'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Routines'), findsOneWidget);
+    await openTab(tester, 'plan');
     expect(find.text('No routines yet.'), findsOneWidget);
 
+    // Back from any tab goes to Today first.
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-
-    expect(find.text('Kilofy'), findsOneWidget);
     expect(find.text('Create your first routine'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Open menu'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, 'Routines'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Open menu'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, 'Home'));
-    await tester.pumpAndSettle();
-
+    await openTab(tester, 'progress');
+    await openTab(tester, 'more');
+    expect(find.byKey(const Key('more-exercises')), findsOneWidget);
+    await openTab(tester, '');
     expect(find.text('Kilofy'), findsOneWidget);
     expect(find.text('Create your first routine'), findsOneWidget);
-    expect(find.byType(Drawer), findsNothing);
+  });
+
+  testWidgets('the screens opened from a tab have no bottom bar', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const GymApp());
+    await tester.pumpAndSettle();
+    await openMore(tester, 'exercises');
+    expect(find.byType(NavigationBar), findsNothing);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('more-exercises')), findsOneWidget);
   });
 
   testWidgets('a New routine button sits below the last routine', (
@@ -83,10 +77,7 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Open menu'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, 'Routines'));
-    await tester.pumpAndSettle();
+    await openRoutines(tester);
 
     final button = find.byKey(const Key('new-routine'));
     expect(button, findsOneWidget);
@@ -107,43 +98,32 @@ void main() {
     await tester.pumpAndSettle();
 
     Brightness brightness() {
-      return Theme.of(tester.element(find.text('Create your first routine')))
+      return Theme.of(tester.element(find.byType(NavigationBar)))
           .brightness;
     }
 
     expect(themeMode.mode, ThemeMode.system);
     expect(brightness(), Brightness.dark);
 
-    await tester.tap(find.byTooltip('Open menu'));
-    await tester.pumpAndSettle();
-    await _showInDrawer(tester, const Key('theme-light'));
+    await openMore(tester, 'theme');
     await tester.tap(find.byKey(const Key('theme-light')));
     await tester.pumpAndSettle();
 
     expect(themeMode.mode, ThemeMode.light);
     expect(brightness(), Brightness.light);
 
+    await openMore(tester, 'theme');
     await tester.tap(find.byKey(const Key('theme-dark')));
     await tester.pumpAndSettle();
 
     expect(themeMode.mode, ThemeMode.dark);
     expect(brightness(), Brightness.dark);
 
+    await openMore(tester, 'theme');
     await tester.tap(find.byKey(const Key('theme-system')));
     await tester.pumpAndSettle();
 
     expect(themeMode.mode, ThemeMode.system);
     expect(brightness(), Brightness.dark);
   });
-}
-
-Future<void> _showInDrawer(WidgetTester tester, Key key) async {
-  await tester.scrollUntilVisible(
-    find.byKey(key),
-    200,
-    scrollable: find
-        .descendant(of: find.byType(Drawer), matching: find.byType(Scrollable))
-        .first,
-  );
-  await tester.pumpAndSettle();
 }

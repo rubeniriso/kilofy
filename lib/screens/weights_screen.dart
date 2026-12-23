@@ -29,7 +29,7 @@ final _currentRoutineIdProvider = FutureProvider<int?>((ref) async {
 const _plateChoicesKg = <double>[25, 20, 15, 10, 5, 2.5, 2, 1.25, 1, 0.5];
 const _plateChoicesLb = <double>[55, 45, 35, 25, 10, 5, 2.5, 1.25];
 
-/// Drawer › Weights and progression: units, deloads, per-lift increments and
+/// More › Weights and progression: units, deloads, per-lift increments and
 /// the bar and plates of the user's gym.
 class WeightsScreen extends ConsumerWidget {
   const WeightsScreen({super.key});

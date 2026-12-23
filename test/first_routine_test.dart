@@ -198,7 +198,7 @@ void main() {
     final id = await repository.createRoutine('Mine');
     await repository.setCurrentRoutine(id);
     GoRouter.of(tester.element(find.byType(Scaffold).first))
-        .push('/routines/$id?tab=3');
+        .push('/routines/$id?tab=2');
     await tester.pumpAndSettle();
     final next = find.byKey(const Key('routine-guide-next'));
 

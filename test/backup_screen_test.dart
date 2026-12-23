@@ -5,8 +5,10 @@ import 'package:gym_app/backup/backup_settings.dart';
 
 import 'backup_test.dart' show FakeFiles;
 
+import 'nav_helpers.dart';
+
 void main() {
-  testWidgets('drawer opens the backup screen and a backup shows its totals', (
+  testWidgets('More opens the backup screen and a backup shows its totals', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -23,10 +25,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Open menu'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('drawer-backup')));
-    await tester.pumpAndSettle();
+    await openMore(tester, 'backup');
 
     expect(find.text('No backup yet'), findsOneWidget);
     await tester.tap(find.byKey(const Key('backup-now')));

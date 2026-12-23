@@ -9,6 +9,8 @@ import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/routine_kind.dart';
 import 'package:gym_app/widgets/strength_set_row.dart';
 
+import 'nav_helpers.dart';
+
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
@@ -53,14 +55,10 @@ void main() {
   }
 
   Future<void> openPlan(WidgetTester tester) async {
-    await tester.tap(find.byTooltip('Open menu'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, 'Routines'));
-    await tester.pumpAndSettle();
+    await openRoutines(tester);
     await tester.tap(find.text('Mine').hitTestable());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Plan'));
-    await tester.pumpAndSettle();
+    await openRoutineView(tester, 1);
   }
 
   testWidgets('this week drags a day and resets the week', (tester) async {

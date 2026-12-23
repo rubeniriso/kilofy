@@ -10,6 +10,7 @@ import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/records.dart';
 import 'package:gym_app/domain/stats.dart';
 
+import 'nav_helpers.dart';
 import 'train_helpers.dart';
 
 void main() {
@@ -234,9 +235,8 @@ void main() {
     await repository.saveBodyWeight(DateTime(2026, 11, 20), 80);
     await tester.pumpWidget(GymApp(database: database, clock: () => monday));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Open menu'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('drawer-body-weight')));
+    await openTab(tester, 'progress');
+    await tester.tap(find.byKey(const Key('progress-view-4')));
     await tester.pumpAndSettle();
 
     expect(find.text('80 kg'), findsWidgets);

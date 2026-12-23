@@ -14,6 +14,7 @@ import 'package:gym_app/screens/session_summary_screen.dart';
 import 'package:gym_app/domain/session_score.dart';
 import 'package:gym_app/l10n/home_strings.dart';
 import 'package:gym_app/l10n/start_strings.dart';
+import 'package:gym_app/widgets/app_shell.dart';
 import 'package:gym_app/widgets/database_view.dart';
 import 'package:gym_app/widgets/home_empty.dart';
 import 'package:gym_app/widgets/home_live.dart';
@@ -44,7 +45,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   final _scroll = ScrollController();
   final _trainTip = GlobalKey();
   final _weekTip = GlobalKey();
-  final _shortcutsTip = GlobalKey();
   var _tipsOpen = false;
 
   @override
@@ -71,7 +71,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       _tipsOpen = true;
       await showHomeTips(
         context,
-        targets: [_trainTip, _weekTip, _shortcutsTip],
+        targets: [_trainTip, _weekTip, homeNavigationKey],
         scroll: _scroll,
       );
       tips.finish();
@@ -120,29 +120,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               );
         final picked = _selected;
         final other = picked != null && picked != data.day ? picked : null;
-        return ListView(
+        final today = data.today;
+        // Train stays in sight, whatever the workout takes on screen.
+        final train =
+            live == null &&
+            other == null &&
+            !data.skippedToday &&
+            today is TodayWorkout &&
+            !today.logged &&
+            today.hasStrength;
+        final list = ListView(
           controller: _scroll,
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: PageHeading(
-                    eyebrow: s.longDate(data.day),
-                    title: _title(s, data, live),
-                  ),
-                ),
-                if (data.routineId != null)
-                  IconButton(
-                    key: const Key('home-calendar'),
-                    tooltip: s.text('Open calendar'),
-                    onPressed: () => context.push(
-                      '/routines/${data.routineId}?tab=1&view=calendar',
-                    ),
-                    icon: const Icon(Icons.calendar_month_outlined),
-                  ),
-              ],
+            PageHeading(
+              eyebrow: s.longDate(data.day),
+              title: _title(s, data, live),
             ),
             if (data.routineId != null) ...[
               const SizedBox(height: 16),
@@ -179,6 +172,27 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               )
             else
               ..._today(context, data, live),
+          ],
+        );
+        if (!train) {
+          return list;
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: list),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+              child: KeyedSubtree(
+                key: _trainTip,
+                child: FilledButton.icon(
+                  key: const Key('home-train'),
+                  onPressed: () => context.push('/autopilot'),
+                  icon: const Icon(Icons.play_arrow_rounded),
+                  label: Text(s.text('Train')),
+                ),
+              ),
+            ),
           ],
         );
       },
@@ -250,8 +264,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           WeekSummaryCard(routineId: data.routineId!),
           const SizedBox(height: 12),
           LastSessionCard(routineId: data.routineId!, day: data.day),
-          const SizedBox(height: 12),
-          HomeShortcuts(key: _shortcutsTip, routineId: data.routineId!),
         ],
       ],
       TodayNoSession() => [_Message(s.text('This plan has no session today.'))],
@@ -281,12 +293,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ],
       TodayWorkout() when live != null => [
         LiveSessionView(session: live, onLog: () => context.push('/log')),
-        const SizedBox(height: 12),
-        if (data.routineId != null)
-          HomeShortcuts(key: _shortcutsTip, routineId: data.routineId!),
       ],
       TodayWorkout() => [
-        _TodayCard(data: data, today: today, trainTip: _trainTip),
+        _TodayCard(data: data, today: today),
         if (data.routineId != null) ...[
           if (data.nextWorkout case final next?) ...[
             const SizedBox(height: 12),
@@ -308,8 +317,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ),
             ),
           ],
-          const SizedBox(height: 12),
-          HomeShortcuts(key: _shortcutsTip, routineId: data.routineId!),
           if (!today.logged) ...[
             const SizedBox(height: 12),
             LastSessionCard(routineId: data.routineId!, day: data.day),
@@ -648,17 +655,10 @@ class _MissedWorkoutsCardState extends ConsumerState<MissedWorkoutsCard> {
 /// Today's workout in one card: how long it takes, its exercises and the
 /// buttons to do it. Once logged, its figures and results.
 class _TodayCard extends StatelessWidget {
-  const _TodayCard({
-    required this.data,
-    required this.today,
-    required this.trainTip,
-  });
+  const _TodayCard({required this.data, required this.today});
 
   final HomeData data;
   final TodayWorkout today;
-
-  /// Marks the Train button for the first tip.
-  final GlobalKey trainTip;
 
   @override
   Widget build(BuildContext context) {
@@ -722,17 +722,7 @@ class _TodayCard extends StatelessWidget {
             )
           else ...[
             // Cardio alone has nothing for Train to run.
-            if (today.hasStrength)
-              KeyedSubtree(
-                key: trainTip,
-                child: FilledButton.icon(
-                  key: const Key('home-train'),
-                  onPressed: () => context.push('/autopilot'),
-                  icon: const Icon(Icons.play_arrow_rounded),
-                  label: Text(s.text('Train')),
-                ),
-              )
-            else
+            if (!today.hasStrength)
               FilledButton.icon(
                 onPressed: () => context.push('/log'),
                 icon: const Icon(Icons.add),
