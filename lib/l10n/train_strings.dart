@@ -8,6 +8,19 @@ extension TrainStrings on AppStrings {
   String barWeight(double kg) =>
       es ? 'barra ${weightWithUnit(kg)}' : '${weightWithUnit(kg)} bar';
 
+  /// "25 + 15 per side".
+  String perSide(String plates) => es ? '$plates por lado' : '$plates per side';
+
+  /// "−10 s", on the buttons that change the rest.
+  String restStep(int seconds) =>
+      '${seconds < 0 ? '−' : '+'}${seconds.abs()} s';
+
+  /// "Rest −30 s".
+  String restChange(int seconds) => '${text('Rest')} ${restStep(seconds)}';
+
+  /// "target 5–6", beside the reps done.
+  String targetReps(String reps) => es ? 'objetivo $reps' : 'target $reps';
+
   String closestLoad(double kg) => es
       ? 'No se puede exacto: lo más cercano es ${weightWithUnit(kg)}'
       : "Can't load it exactly: closest is ${weightWithUnit(kg)}";

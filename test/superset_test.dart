@@ -10,6 +10,8 @@ import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/supersets.dart';
 import 'package:gym_app/domain/template_file.dart';
 
+import 'train_helpers.dart';
+
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   final monday = DateTime(2026, 12, 7);
@@ -288,11 +290,11 @@ void main() {
     // Straight to A2, no rest.
     expect(find.text('Rest'), findsNothing);
     expect(find.text('A2 · now'), findsOneWidget);
-    await tester.tap(find.text('Next'));
+    await tester.tap(find.text('Set done'));
     await tester.pump();
     expect(find.text('Rest'), findsWidgets);
 
-    await tester.tap(find.byKey(const Key('autopilot-end')));
+    await tapTrainMenu(tester, 'autopilot-end');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
     await tester.pumpAndSettle();

@@ -82,30 +82,27 @@ class StrengthSetRow extends StatelessWidget {
                         color: scheme.onSurfaceVariant,
                       ),
                     ),
-                  Row(
+                  // The badge goes below when the buttons leave no room.
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Flexible(
-                        child: Text(
-                          label,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w500,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                            color: placeholder ? scheme.onSurfaceVariant : null,
-                          ),
+                      Text(
+                        label,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w500,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                          color: placeholder ? scheme.onSurfaceVariant : null,
                         ),
                       ),
-                      if (range != null) ...[
-                        const SizedBox(width: 10),
+                      if (range != null)
                         RepRangeBar(
                           key: Key('range-bar-$exerciseKey-$setIndex'),
                           range: range!,
                           reps: done || !placeholder ? reps : null,
                         ),
-                      ],
-                      if (record) ...[
-                        const SizedBox(width: 8),
-                        const RecordBadge(),
-                      ],
+                      if (record) const RecordBadge(),
                     ],
                   ),
                   if (suggested != null)
@@ -138,7 +135,7 @@ class StrengthSetRow extends StatelessWidget {
                       ? WarmupPalette.background(theme.brightness)
                       : null,
                 ),
-                color: WarmupPalette.border(theme.brightness),
+                color: WarmupPalette.text(theme.brightness),
                 icon: const Icon(Icons.local_fire_department_outlined),
                 selectedIcon: const Icon(Icons.local_fire_department),
               ),

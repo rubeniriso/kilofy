@@ -9,6 +9,8 @@ import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/rest_alerts/rest_alert_settings.dart';
 import 'package:gym_app/rest_alerts/rest_alerts.dart';
 
+import 'train_helpers.dart';
+
 class _FakeAlerts implements RestAlerts {
   final shown = <RestSnapshot>[];
   var cancels = 0;
@@ -61,7 +63,7 @@ void main() {
     expect(alerts.shown.single.copy.body, '20 kg × 5');
     alerts.shown.clear();
 
-    await tester.tap(find.text('Next'));
+    await tester.tap(find.text('Set done'));
     await tester.pump();
     expect(alerts.shown, hasLength(1));
     final first = alerts.shown.single;
@@ -87,7 +89,7 @@ void main() {
     expect(alerts.shown.last.endsAt, first.endsAt);
 
     // A button on the screen updates the notification too.
-    await tester.tap(find.byKey(const Key('rest-minus-30')));
+    await tapTrainMenu(tester, 'rest-minus-30');
     await tester.pump();
     expect(
       first.endsAt!.difference(alerts.shown.last.endsAt!),
@@ -100,7 +102,7 @@ void main() {
     expect(alerts.alertCancels, 1);
     expect(alerts.shown.last.endsAt, isNull);
 
-    await tester.tap(find.byKey(const Key('autopilot-end')));
+    await tapTrainMenu(tester, 'autopilot-end');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
     await tester.pumpAndSettle();

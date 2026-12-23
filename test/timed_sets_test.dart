@@ -10,6 +10,8 @@ import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/records.dart';
 import 'package:gym_app/domain/template_file.dart';
 
+import 'train_helpers.dart';
+
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   final monday = DateTime(2026, 12, 7);
@@ -173,7 +175,7 @@ void main() {
   }
 
   Future<void> endWorkout(WidgetTester tester) async {
-    await tester.tap(find.byKey(const Key('autopilot-end')));
+    await tapTrainMenu(tester, 'autopilot-end');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
     await tester.pumpAndSettle();
@@ -221,7 +223,7 @@ void main() {
     addTearDown(database.close);
     final repository = await plankDay(tester, database);
 
-    await tester.tap(find.byKey(const Key('autopilot-toggle')));
+    await tapTrainMenu(tester, 'autopilot-toggle');
     await tester.pump();
     await tester.tap(find.byKey(const Key('hold-start')));
     await tester.pump();

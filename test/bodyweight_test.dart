@@ -10,6 +10,8 @@ import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/records.dart';
 import 'package:gym_app/domain/stats.dart';
 
+import 'train_helpers.dart';
+
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   final monday = DateTime(2026, 12, 7);
@@ -291,7 +293,7 @@ void main() {
     await tester.pump();
     expect(find.text('Rest'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('autopilot-end')));
+    await tapTrainMenu(tester, 'autopilot-end');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
     await tester.pumpAndSettle();

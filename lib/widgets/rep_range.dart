@@ -83,12 +83,16 @@ class RepRangeRuler extends StatefulWidget {
     required this.value,
     required this.onChanged,
     this.steppers = false,
+    this.caption = true,
   });
 
   final RepRange? range;
   final int value;
   final ValueChanged<int> onChanged;
   final bool steppers;
+
+  /// Names the range under the row.
+  final bool caption;
 
   @override
   State<RepRangeRuler> createState() => _RepRangeRulerState();
@@ -304,7 +308,7 @@ class _RepRangeRulerState extends State<RepRangeRuler> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             row,
-            if (range != null) ...[
+            if (range != null && widget.caption) ...[
               const SizedBox(height: 6),
               Text(
                 s.repRange(range),

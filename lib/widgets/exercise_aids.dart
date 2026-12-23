@@ -8,7 +8,6 @@ import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/l10n/train_strings.dart';
 import 'package:gym_app/providers.dart';
 import 'package:gym_app/widgets/bottom_sheet.dart';
-import 'package:gym_app/widgets/plate_view.dart';
 
 /// The last session of an exercise before a day, same rep target.
 final lastTimeProvider =
@@ -56,200 +55,195 @@ void openExerciseHistory(BuildContext context, Exercise exercise) {
   context.push('/exercises/${exercise.storageKey}/history');
 }
 
-/// Help under an exercise while training or logging: plates for the bar,
-/// what was done last time, and its notes.
-class ExerciseAids extends ConsumerWidget {
-  const ExerciseAids({
+/// What was done the last time with an exercise, and the note of that day.
+class LastTimeCard extends ConsumerWidget {
+  const LastTimeCard({
     super.key,
-    required this.routineId,
-    required this.workoutId,
     required this.day,
     required this.exercise,
     this.targetReps,
-    this.weightKg,
     this.equipmentId,
   });
 
-  /// "Last time" shows the last session with this equipment item.
-  final int? equipmentId;
-  final int routineId;
-  final int workoutId;
   final DateTime day;
   final Exercise exercise;
   final int? targetReps;
 
-  /// Shows the plates for this weight on a barbell exercise.
-  final double? weightKg;
+  /// Shows the last session with this equipment item.
+  final int? equipmentId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = context.s;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final iso = formatIsoDate(day);
     final last = ref
         .watch(
           lastTimeProvider((
             exerciseKey: exercise.storageKey,
             targetReps: targetReps,
-            iso: iso,
+            iso: formatIsoDate(day),
             equipmentId: equipmentId,
           )),
         )
         .value;
+    if (last == null) {
+      return const SizedBox.shrink();
+    }
+    return Container(
+      key: Key('last-time-${exercise.storageKey}'),
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // On one line while it fits, else the sets go below.
+          Wrap(
+            spacing: 12,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                s.lastTimeOn(last.day),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              Text(
+                s.setsLine(last.sets),
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
+          ),
+          if (last.note != null)
+            Text(
+              '«${last.note}»',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+                fontStyle: FontStyle.italic,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The fixed note of an exercise and the one of [day]. Tap to edit them.
+class ExerciseNotes extends ConsumerWidget {
+  const ExerciseNotes({
+    super.key,
+    required this.routineId,
+    required this.workoutId,
+    required this.day,
+    required this.exercise,
+    this.hideEmpty = false,
+  });
+
+  final int routineId;
+  final int workoutId;
+  final DateTime day;
+  final Exercise exercise;
+
+  /// Shows nothing without notes: the screen has its own button to add one.
+  final bool hideEmpty;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = context.s;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final fixed = ref.watch(workoutNotesProvider(workoutId)).value?[exercise];
     final today = ref
-        .watch(sessionNotesProvider((routineId: routineId, iso: iso)))
+        .watch(
+          sessionNotesProvider((routineId: routineId, iso: formatIsoDate(day))),
+        )
         .value?[exercise.storageKey];
-    final weight = weightKg;
+    final empty = fixed == null && today == null;
+    if (empty && hideEmpty) {
+      return const SizedBox.shrink();
+    }
     final noteColors = _NoteColors.of(theme.brightness);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (weight != null && exercise.equipment == Equipment.barbell) ...[
-          const SizedBox(height: 12),
-          GymPlateView(targetKg: weight),
-        ],
-        if (last != null) ...[
-          const SizedBox(height: 10),
-          Container(
-            key: Key('last-time-${exercise.storageKey}'),
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerHigh,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  s.lastTimeOn(last.day),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-                Text(
-                  s.setsLine(last.sets),
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                if (last.note != null)
-                  Text(
-                    '«${last.note}»',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                      fontStyle: FontStyle.italic,
-                    ),
-                  ),
-              ],
-            ),
+    final foreground = empty ? scheme.onSurfaceVariant : noteColors.foreground;
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Material(
+        key: Key('notes-${exercise.storageKey}'),
+        color: empty ? Colors.transparent : noteColors.background,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(
+            color: empty ? scheme.outlineVariant : noteColors.border,
           ),
-        ],
-        const SizedBox(height: 10),
-        Material(
-          key: Key('notes-${exercise.storageKey}'),
-          color: fixed == null && today == null
-              ? Colors.transparent
-              : noteColors.background,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(
-              color: fixed == null && today == null
-                  ? scheme.outlineVariant
-                  : noteColors.border,
-            ),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => editExerciseNotes(
+            context,
+            ref,
+            routineId: routineId,
+            workoutId: workoutId,
+            day: day,
+            exercise: exercise,
           ),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: () => _editNotes(context, ref, fixed, today),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
+              padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
               child: Row(
                 children: [
                   Icon(
                     Icons.sticky_note_2_outlined,
                     size: 20,
-                    color: fixed == null && today == null
-                        ? scheme.onSurfaceVariant
-                        : noteColors.foreground,
+                    color: foreground,
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: fixed == null && today == null
-                        ? Text(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (empty)
+                          Text(
                             s.text('Add a note'),
-                            style: TextStyle(color: scheme.onSurfaceVariant),
-                          )
-                        : Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              if (fixed != null)
-                                Text(
-                                  fixed,
-                                  key: const Key('fixed-note'),
-                                  style: TextStyle(
-                                    color: noteColors.foreground,
-                                  ),
-                                ),
-                              if (today != null)
-                                Text(
-                                  '${s.text('Today')}: $today',
-                                  style: TextStyle(
-                                    color: noteColors.foreground,
-                                    fontStyle: FontStyle.italic,
-                                  ),
-                                ),
-                            ],
+                            style: TextStyle(color: foreground),
                           ),
+                        if (fixed != null)
+                          Text(
+                            fixed,
+                            key: const Key('fixed-note'),
+                            style: TextStyle(color: foreground),
+                          ),
+                        if (today != null)
+                          Text(
+                            '${s.text('Today')}: $today',
+                            style: TextStyle(
+                              color: foreground,
+                              fontStyle: FontStyle.italic,
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                   Icon(
                     Icons.edit_outlined,
                     size: 18,
                     semanticLabel: s.text('Edit note'),
-                    color: fixed == null && today == null
-                        ? scheme.onSurfaceVariant
-                        : noteColors.foreground,
+                    color: foreground,
                   ),
-                  const SizedBox(width: 8),
                 ],
               ),
             ),
           ),
         ),
-      ],
+      ),
     );
-  }
-
-  Future<void> _editNotes(
-    BuildContext context,
-    WidgetRef ref,
-    String? fixed,
-    String? today,
-  ) async {
-    final result = await showNotesSheet(
-      context,
-      title: context.s.exerciseName(exercise),
-      fixed: fixed,
-      today: today,
-    );
-    if (result == null) {
-      return;
-    }
-    await ref.mutate((repository) async {
-      await repository.setExerciseNote(
-        workoutId: workoutId,
-        exercise: exercise,
-        note: result.fixed,
-      );
-      await repository.setSessionNote(
-        routineId: routineId,
-        day: day,
-        exercise: exercise,
-        note: result.today,
-      );
-    });
   }
 }
 
@@ -271,6 +265,48 @@ class _NoteColors {
           Color(0xFFE8C77A),
           Color(0xFF4A2800),
         );
+}
+
+/// Opens the notes sheet of [exercise] and saves what comes back.
+Future<void> editExerciseNotes(
+  BuildContext context,
+  WidgetRef ref, {
+  required int routineId,
+  required int workoutId,
+  required DateTime day,
+  required Exercise exercise,
+}) async {
+  final repository = await ref.read(repositoryProvider.future);
+  final workout = await repository.workoutDetails(workoutId);
+  final notes = await repository.sessionNotes(routineId, day);
+  if (!context.mounted) {
+    return;
+  }
+  final result = await showNotesSheet(
+    context,
+    title: context.s.exerciseName(exercise),
+    fixed: [
+      for (final entry in workout.exercises)
+        if (entry.exercise == exercise) entry.note,
+    ].firstOrNull,
+    today: notes[exercise.storageKey],
+  );
+  if (result == null) {
+    return;
+  }
+  await ref.mutate((repository) async {
+    await repository.setExerciseNote(
+      workoutId: workoutId,
+      exercise: exercise,
+      note: result.fixed,
+    );
+    await repository.setSessionNote(
+      routineId: routineId,
+      day: day,
+      exercise: exercise,
+      note: result.today,
+    );
+  });
 }
 
 /// Edits the fixed note of an exercise and its note for today.

@@ -9,6 +9,8 @@ import 'package:gym_app/data/gym_repository.dart';
 import 'package:gym_app/data/stats_queries.dart';
 import 'package:gym_app/domain/exercise.dart';
 
+import 'train_helpers.dart';
+
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   final monday = DateTime(2026, 12, 7);
@@ -212,9 +214,9 @@ void main() {
     expect(find.textContaining('25 kg'), findsWidgets);
 
     // With autopilot the set is logged with the item.
-    await tester.tap(find.byKey(const Key('autopilot-toggle')));
+    await tapTrainMenu(tester, 'autopilot-toggle');
     await tester.pump();
-    await tester.tap(find.text('Next'));
+    await tester.tap(find.text('Set done'));
     await tester.pump();
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     await tester.pump();
@@ -225,7 +227,7 @@ void main() {
     });
     expect(inside, isNot(outside));
 
-    await tester.tap(find.byKey(const Key('autopilot-end')));
+    await tapTrainMenu(tester, 'autopilot-end');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
     await tester.pumpAndSettle();

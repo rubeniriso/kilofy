@@ -145,17 +145,17 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.byKey(const Key('autopilot-start')));
     await tester.pump();
-    await tester.tap(find.text('Next'));
+    await tester.tap(find.text('Set done'));
     await tester.pump();
     await tester.binding.handlePopRoute();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
     expect(find.byKey(const Key('live-session')), findsOneWidget);
-    expect(find.text('0 of 15 sets'), findsOneWidget);
+    expect(find.text('1 of 15 sets'), findsOneWidget);
     expect(find.text('Rest 1:30'), findsOneWidget);
     expect(find.text('Squat · set 2 of 5'), findsOneWidget);
-    expect(find.text('So far'), findsNothing);
+    expect(find.text('So far'), findsOneWidget);
     expect(find.byKey(const Key('live-squat')), findsOneWidget);
 
     await tester.pump(const Duration(seconds: 10));

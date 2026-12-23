@@ -6,6 +6,8 @@ import 'package:gym_app/data/gym_repository.dart';
 import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/models.dart';
 
+import 'train_helpers.dart';
+
 /// Train and the log are one workout seen two ways (#172–#181).
 void main() {
   final anchor = DateTime(2026, 11, 2);
@@ -28,9 +30,9 @@ void main() {
     await _pump(tester, database, anchor);
     await _openAutopilot(tester);
 
-    await tester.tap(find.byKey(const Key('autopilot-toggle')));
+    await tapTrainMenu(tester, 'autopilot-toggle');
     await tester.pump();
-    await tester.tap(find.text('Next'));
+    await tester.tap(find.text('Set done'));
     await tester.pump();
     var squat = await squatOnLog(tester, database);
     expect(squat.strengthSets.first.done, isTrue);
@@ -191,18 +193,15 @@ void main() {
     await _pump(tester, database, anchor);
     await _openAutopilot(tester);
 
-    await tester.tap(find.text('Next'));
+    await tester.tap(find.text('Set done'));
     await tester.pump();
-    await tester.tap(find.byKey(const Key('set-squat-0')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
     await tester.tap(find.byKey(const Key('autopilot-mark-warmup')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.byKey(const Key('warmup-keep-sets')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('Skip'));
+    await tester.tap(find.text('Skip rest'));
     await tester.pump();
     expect(find.text('Set 1 of 5'), findsOneWidget);
     final squat = await squatOnLog(tester, database);
@@ -267,7 +266,7 @@ void main() {
 }
 
 Future<void> _end(WidgetTester tester) async {
-  await tester.tap(find.byKey(const Key('autopilot-end')));
+  await tapTrainMenu(tester, 'autopilot-end');
   await tester.pumpAndSettle();
   await tester.tap(find.byKey(const Key('autopilot-end-confirm')));
   await tester.pumpAndSettle();

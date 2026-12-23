@@ -1324,13 +1324,17 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
               ],
             ),
           ),
-          ExerciseAids(
-            routineId: form.routineId,
-            workoutId: form.workoutId,
+          LastTimeCard(
             day: form.day,
             exercise: _currentExercise(exercise),
             targetReps: exercise.targetReps,
             equipmentId: _equipmentOf(exercise),
+          ),
+          ExerciseNotes(
+            routineId: form.routineId,
+            workoutId: form.workoutId,
+            day: form.day,
+            exercise: _currentExercise(exercise),
           ),
         ];
       case ExerciseKind.jogging:
