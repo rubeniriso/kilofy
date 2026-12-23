@@ -6,6 +6,7 @@ import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/l10n/stats_strings.dart';
 import 'package:gym_app/providers.dart';
+import 'package:gym_app/widgets/list_card.dart';
 import 'package:gym_app/widgets/progress_chart.dart';
 
 final bodyWeightsProvider = FutureProvider<List<BodyWeightEntry>>((ref) async {
@@ -14,8 +15,8 @@ final bodyWeightsProvider = FutureProvider<List<BodyWeightEntry>>((ref) async {
   return repository.bodyWeights();
 });
 
-/// More › Body weight: latest weight, 30-day change, a chart, today's
-/// entry and the list of entries.
+/// Progress › Weight: today's entry, the latest weight with its 30-day
+/// change and chart, and the list of entries.
 class BodyWeightScreen extends ConsumerStatefulWidget {
   const BodyWeightScreen({super.key});
 
@@ -101,66 +102,8 @@ class _BodyWeightScreenState extends ConsumerState<BodyWeightScreen> {
 
     return ListView(
       key: const Key('body-weight-screen'),
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    s.text('Latest'),
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  Text(
-                    latest == null ? '–' : s.weightWithUnit(latest.weightKg),
-                    key: const Key('body-weight-latest'),
-                    style: theme.textTheme.headlineMedium,
-                  ),
-                ],
-              ),
-            ),
-            if (change != null)
-              Text(
-                s.bodyWeightChange(change),
-                key: const Key('body-weight-change'),
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        SegmentedButton<int>(
-          showSelectedIcon: false,
-          segments: [
-            ButtonSegment(value: 1, label: Text(s.text('1 month'))),
-            ButtonSegment(value: 3, label: Text(s.text('3 months'))),
-            ButtonSegment(value: 12, label: Text(s.text('1 year'))),
-          ],
-          selected: {_months},
-          onSelectionChanged: (selection) =>
-              setState(() => _months = selection.first),
-        ),
-        const SizedBox(height: 12),
-        if (points.length < 2)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 24),
-            child: Text(
-              s.text('Log your weight a few days to see the chart.'),
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          )
-        else
-          ProgressChart(points: points, unit: 'kg'),
-        const SizedBox(height: 16),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -170,6 +113,7 @@ class _BodyWeightScreenState extends ConsumerState<BodyWeightScreen> {
                 controller: _today,
                 decoration: InputDecoration(
                   labelText: s.text('Today'),
+                  hintText: latest == null ? null : s.weight(latest.weightKg),
                   suffixText: s.weightLabel,
                   errorText: _error == null ? null : s.text(_error!),
                   border: const OutlineInputBorder(),
@@ -194,23 +138,117 @@ class _BodyWeightScreenState extends ConsumerState<BodyWeightScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 16),
-        for (final entry in entries.reversed)
-          ListTile(
-            key: Key('body-weight-${formatIsoDate(entry.day)}'),
-            contentPadding: EdgeInsets.zero,
-            title: Text(s.weightWithUnit(entry.weightKg)),
-            subtitle: Text(
-              entry.fromHealth
-                  ? '${s.longDate(entry.day)} · ${s.text('From Health Connect')}'
-                  : s.longDate(entry.day),
-            ),
-            trailing: IconButton(
-              tooltip: s.text('Delete'),
-              icon: const Icon(Icons.delete_outline),
-              onPressed: () => _delete(entry),
+        const SizedBox(height: 12),
+        Card(
+          margin: EdgeInsets.zero,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            s.text('Latest'),
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          Text(
+                            latest == null
+                                ? '–'
+                                : s.weightWithUnit(latest.weightKg),
+                            key: const Key('body-weight-latest'),
+                            style: theme.textTheme.headlineMedium,
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (change != null)
+                      Text(
+                        s.bodyWeightChange(change),
+                        key: const Key('body-weight-change'),
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                SegmentedButton<int>(
+                  showSelectedIcon: false,
+                  segments: [
+                    ButtonSegment(value: 1, label: Text(s.text('1 month'))),
+                    ButtonSegment(value: 3, label: Text(s.text('3 months'))),
+                    ButtonSegment(value: 12, label: Text(s.text('1 year'))),
+                  ],
+                  selected: {_months},
+                  onSelectionChanged: (selection) =>
+                      setState(() => _months = selection.first),
+                ),
+                const SizedBox(height: 12),
+                if (points.length < 2)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 24),
+                    child: Text(
+                      s.text('Log your weight a few days to see the chart.'),
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  )
+                else
+                  ProgressChart(points: points, unit: 'kg'),
+              ],
             ),
           ),
+        ),
+        if (entries.isNotEmpty) ...[
+          SectionLabel(s.text('Entries')),
+          ListCard(
+            children: [
+              for (final entry in entries.reversed)
+                Padding(
+                  key: Key('body-weight-${formatIsoDate(entry.day)}'),
+                  padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          entry.fromHealth
+                              ? '${s.dayAndMonth(entry.day)} · '
+                                    '${s.text('From Health Connect')}'
+                              : s.dayAndMonth(entry.day),
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        s.weightWithUnit(entry.weightKg),
+                        style: theme.textTheme.titleMedium,
+                      ),
+                      PopupMenuButton<void>(
+                        tooltip: s.text('More'),
+                        itemBuilder: (context) => [
+                          PopupMenuItem(
+                            key: const Key('body-weight-delete'),
+                            onTap: () => _delete(entry),
+                            child: Text(s.text('Delete')),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ],
       ],
     );
   }

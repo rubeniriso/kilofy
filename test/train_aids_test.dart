@@ -247,7 +247,7 @@ void main() {
     await tester.tap(find.byKey(const Key('exercise-squat')));
     await tester.pumpAndSettle();
 
-    expect(find.text('History'), findsOneWidget);
+    expect(find.text('Barbell · Legs'), findsOneWidget);
     expect(
       find.byKey(Key('history-2026-12-01-${first.routine}')),
       findsOneWidget,
@@ -260,16 +260,20 @@ void main() {
     expect(find.textContaining('(other routine)'), findsOneWidget);
     expect(find.text('Warm-up: 80 × 20'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('history-current')));
-    await tester.pumpAndSettle();
+    Future<void> filter(String menu, String option) async {
+      await tester.tap(find.byKey(Key(menu)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(Key('$menu-$option')));
+      await tester.pumpAndSettle();
+    }
+
+    await filter('history-routine', '${first.routine}');
     expect(
       find.byKey(Key('history-2026-12-03-${second.routine}')),
       findsNothing,
     );
-    await tester.tap(find.byKey(const Key('history-current')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('history-reps-8')));
-    await tester.pumpAndSettle();
+    await filter('history-routine', 'all');
+    await filter('history-reps', '8');
     expect(
       find.byKey(Key('history-2026-12-01-${first.routine}')),
       findsNothing,

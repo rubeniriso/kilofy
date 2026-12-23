@@ -236,7 +236,7 @@ void main() {
     await tester.pumpWidget(GymApp(database: database, clock: () => monday));
     await tester.pumpAndSettle();
     await openTab(tester, 'progress');
-    await tester.tap(find.byKey(const Key('progress-view-4')));
+    await tester.tap(find.byKey(const Key('progress-view-3')));
     await tester.pumpAndSettle();
 
     expect(find.text('80 kg'), findsWidgets);
@@ -248,14 +248,22 @@ void main() {
       '78.6 kg',
     );
     expect(find.text('−1.4 kg in 30 days'), findsOneWidget);
+    final entry = find.byKey(const Key('body-weight-2026-12-07'));
+    await tester.scrollUntilVisible(
+      entry,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.byKey(const Key('body-weight-2026-12-07')), findsOneWidget);
 
     await tester.tap(
       find.descendant(
         of: find.byKey(const Key('body-weight-2026-12-07')),
-        matching: find.byIcon(Icons.delete_outline),
+        matching: find.byTooltip('More'),
       ),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('body-weight-delete')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('body-weight-2026-12-07')), findsNothing);
     expect(
@@ -265,7 +273,10 @@ void main() {
 
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('body-weight-2026-12-07')), findsOneWidget);
+    expect(
+      find.byKey(const Key('body-weight-2026-12-07'), skipOffstage: false),
+      findsOneWidget,
+    );
   });
 
   testWidgets('Train counts a plank down and logs it', (tester) async {

@@ -1,11 +1,13 @@
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
+import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/dates.dart';
 import 'package:gym_app/screens/autopilot_screen.dart';
 import 'package:gym_app/screens/backup_screen.dart';
 import 'package:gym_app/screens/body_weight_screen.dart';
 import 'package:gym_app/screens/weights_screen.dart';
 import 'package:gym_app/screens/session_summary_screen.dart';
+import 'package:gym_app/screens/stats_tabs.dart';
 import 'package:gym_app/screens/create_template_screen.dart';
 import 'package:gym_app/screens/health_screen.dart';
 import 'package:gym_app/screens/more_screen.dart';
@@ -78,6 +80,12 @@ GoRouter createRouter(ThemeModeController themeMode, LocaleController locale) {
               day: parseIsoDate(params['day']!),
             ),
           );
+        },
+      ),
+      GoRoute(
+        path: '/records',
+        builder: (context, state) {
+          return AppShell(child: const RecordsTab());
         },
       ),
       GoRoute(
@@ -204,12 +212,21 @@ GoRouter createRouter(ThemeModeController themeMode, LocaleController locale) {
                       final reps = int.tryParse(
                         state.uri.queryParameters['reps'] ?? '',
                       );
+                      final key = state.pathParameters['exerciseKey']!;
+                      final cardio =
+                          Exercise.fromStorage(key).kind !=
+                          ExerciseKind.strength;
                       return AppShell(
-                        child: ExerciseProgressScreen(
-                          routineId: id,
-                          exerciseKey: state.pathParameters['exerciseKey']!,
-                          targetReps: reps,
-                        ),
+                        child: cardio
+                            ? ExerciseProgressScreen(
+                                routineId: id,
+                                exerciseKey: key,
+                              )
+                            : ExerciseHistoryScreen(
+                                exerciseKey: key,
+                                initialRoutine: id,
+                                initialReps: reps,
+                              ),
                       );
                     },
                   ),

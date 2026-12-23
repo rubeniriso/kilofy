@@ -17,6 +17,9 @@ const _tabs = [
 ];
 
 final _routinePage = RegExp(r'^/routines/\d+$');
+final _exercisePage = RegExp(
+  r'^/(exercises/[^/]+/history|routines/\d+/progress/[^/]+)$',
+);
 
 /// Frame of every screen: its app bar, the bar of a running workout and, on
 /// the four tabs, the bottom bar. The screens opened from a tab have a back
@@ -38,7 +41,8 @@ class AppShell extends StatelessWidget {
         tab > 0 ||
         location.endsWith('/autopilot') ||
         location.endsWith('/log') ||
-        _routinePage.hasMatch(location);
+        _routinePage.hasMatch(location) ||
+        _exercisePage.hasMatch(location);
 
     return Scaffold(
       appBar: ownBar
@@ -177,6 +181,9 @@ String _title(AppStrings s, String location) {
   }
   if (location == '/weights') {
     return s.text('Weights and progression');
+  }
+  if (location == '/records') {
+    return s.text('Records');
   }
   if (location == '/exercises') {
     return s.text('Exercises');

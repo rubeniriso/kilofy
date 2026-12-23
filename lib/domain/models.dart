@@ -610,7 +610,11 @@ class RoutineExerciseProgress {
     this.latestValue,
     this.latestUnit,
     this.targetReps,
+    this.points = const [],
   });
+
+  /// The sessions behind the trend, oldest first.
+  final List<ProgressPoint> points;
 
   final Exercise exercise;
   final String title;

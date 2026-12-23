@@ -43,6 +43,7 @@ void main() {
       '/bodyweight',
       '/weights',
       '/equipment',
+      '/records',
       '/health',
       '/backup',
       '/exercises',

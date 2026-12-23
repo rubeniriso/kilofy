@@ -119,6 +119,26 @@ extension StatsStrings on AppStrings {
     }
   }
 
+  /// "4 lifts with a record", this week.
+  String weekRecords(int count) => es
+      ? (count == 1
+            ? '1 ejercicio con récord esta semana'
+            : '$count ejercicios con récord esta semana')
+      : (count == 1
+            ? '1 exercise with a record this week'
+            : '$count exercises with a record this week');
+
+  /// "+12.5 kg since Nov".
+  String gainSince(double kg, DateTime day) {
+    final month = chartDay(day).split(' ').last;
+    final amount = '${kg < 0 ? '−' : '+'}${weightWithUnit(kg.abs())}';
+    return es ? '$amount desde $month' : '$amount since $month';
+  }
+
+  String sessionCount(int count) => es
+      ? '$count ${count == 1 ? 'sesión' : 'sesiones'}'
+      : '$count ${count == 1 ? 'session' : 'sessions'}';
+
   String repsChip(int reps, double kg) =>
       '$reps ${reps == 1 ? 'rep' : 'reps'} · ${weightWithUnit(kg)}';
 

@@ -5,13 +5,20 @@ import 'package:gym_app/data/stats_queries.dart';
 import 'package:gym_app/domain/equipment_item.dart';
 import 'package:gym_app/domain/dates.dart';
 import 'package:gym_app/domain/exercise.dart';
+import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/domain/records.dart';
 import 'package:gym_app/l10n/app_strings.dart';
+import 'package:gym_app/l10n/stats_strings.dart';
 import 'package:gym_app/l10n/train_strings.dart';
 import 'package:gym_app/providers.dart';
+import 'package:gym_app/theme.dart';
 import 'package:gym_app/widgets/database_view.dart';
+import 'package:gym_app/widgets/equipment_chart.dart';
 import 'package:gym_app/widgets/equipment_picker.dart';
+import 'package:gym_app/widgets/filter_menu.dart';
+import 'package:gym_app/widgets/list_card.dart';
 import 'package:gym_app/widgets/record_badge.dart';
+import 'package:gym_app/widgets/screen_bar.dart';
 
 final exerciseHistoryProvider =
     FutureProvider.family<List<HistoryEntry>, String>((ref, key) async {
@@ -26,12 +33,21 @@ final _currentRoutineProvider = FutureProvider<int?>((ref) async {
   return repository.currentRoutineId();
 });
 
-/// Every session of one exercise, newest first, with filters for the
-/// current routine and the rep target.
+/// One exercise: how it moved, its records and every session, newest first,
+/// with filters for the routine, the rep target and the equipment.
 class ExerciseHistoryScreen extends ConsumerStatefulWidget {
-  const ExerciseHistoryScreen({super.key, required this.exerciseKey});
+  const ExerciseHistoryScreen({
+    super.key,
+    required this.exerciseKey,
+    this.initialRoutine,
+    this.initialReps,
+  });
 
   final String exerciseKey;
+
+  /// Filters to open with. Null shows every routine or rep target.
+  final int? initialRoutine;
+  final int? initialReps;
 
   @override
   ConsumerState<ExerciseHistoryScreen> createState() =>
@@ -39,8 +55,8 @@ class ExerciseHistoryScreen extends ConsumerStatefulWidget {
 }
 
 class _ExerciseHistoryScreenState extends ConsumerState<ExerciseHistoryScreen> {
-  var _onlyCurrent = false;
-  int? _reps;
+  late var _routine = widget.initialRoutine;
+  late var _reps = widget.initialReps;
 
   /// Only sets done with this equipment item. Null shows them all.
   int? _equipment;
@@ -82,7 +98,7 @@ class _ExerciseHistoryScreenState extends ConsumerState<ExerciseHistoryScreen> {
     final exercise = Exercise.fromStorage(widget.exerciseKey);
     final current = ref.watch(_currentRoutineProvider).value;
     final today = dateOnly(ref.watch(clockProvider)());
-    return DatabaseView(
+    final page = DatabaseView(
       value: ref.watch(exerciseHistoryProvider(widget.exerciseKey)),
       builder: (context, all) {
         final targets = {
@@ -104,10 +120,16 @@ class _ExerciseHistoryScreenState extends ConsumerState<ExerciseHistoryScreen> {
             for (final set in [...entry.sets, ...entry.warmups])
               ?set.equipmentId,
         };
+        final routines = {
+          for (final entry in all) entry.routineId: entry.routineName,
+        };
+        // A filter with nothing behind it would leave the page empty.
+        final routine = routines.containsKey(_routine) ? _routine : null;
+        final reps = targets.contains(_reps) ? _reps : null;
         final entries = [
           for (final entry in all)
-            if ((!_onlyCurrent || entry.routineId == current) &&
-                (_reps == null || entry.targetReps == _reps))
+            if ((routine == null || entry.routineId == routine) &&
+                (reps == null || entry.targetReps == reps))
               ?_withEquipment(entry, _equipment),
         ];
         final sets = [for (final entry in entries) ...entry.sets];
@@ -122,89 +144,171 @@ class _ExerciseHistoryScreenState extends ConsumerState<ExerciseHistoryScreen> {
         final gain = oldest == null || newest == null
             ? null
             : top(newest) - top(oldest);
-        final good = theme.brightness == Brightness.dark
-            ? const Color(0xFF8BD69A)
-            : const Color(0xFF1F5F2E);
+        final (unit, points) = _chartOf(entries);
 
         Widget stat(String label, String value, {Color? color}) => Expanded(
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-            decoration: BoxDecoration(
-              border: Border.all(color: scheme.outlineVariant),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
                 ),
-                Text(
-                  value,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: color,
-                  ),
+              ),
+              Text(
+                value,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontSize: 19,
+                  color: color,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         );
 
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-          children: [
-            Text(
-              s.exerciseName(exercise),
-              style: theme.textTheme.headlineSmall,
+        final filters = [
+          if (routines.length > 1)
+            FilterMenu<int?>(
+              key: const Key('history-routine'),
+              name: 'history-routine',
+              options: [
+                (null, s.text('All routines')),
+                for (final MapEntry(:key, :value) in routines.entries)
+                  (key, value),
+              ],
+              value: routine,
+              onChanged: (value) => setState(() => _routine = value),
             ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                FilterChip(
-                  key: const Key('history-current'),
-                  label: Text(s.text('Current routine only')),
-                  selected: _onlyCurrent,
-                  onSelected: (value) => setState(() => _onlyCurrent = value),
-                ),
-                for (final reps in targets)
-                  FilterChip(
-                    key: Key('history-reps-$reps'),
-                    label: Text(s.onlyReps(reps)),
-                    selected: _reps == reps,
-                    onSelected: (value) =>
-                        setState(() => _reps = value ? reps : null),
-                  ),
+          if (targets.length > 1)
+            FilterMenu<int?>(
+              key: const Key('history-reps'),
+              name: 'history-reps',
+              options: [
+                (null, s.text('All reps')),
+                for (final target in targets) (target, s.onlyReps(target)),
+              ],
+              value: reps,
+              onChanged: (value) => setState(() => _reps = value),
+            ),
+          if (items.any(
+            (item) => used.contains(item.id) || linked.contains(item.id),
+          ))
+            FilterMenu<int?>(
+              key: const Key('history-equipment'),
+              name: 'history-equipment',
+              options: [
+                (null, s.text('All equipment')),
                 for (final item in items)
                   if (used.contains(item.id) || linked.contains(item.id))
-                    FilterChip(
-                      key: Key('history-equipment-${item.id}'),
-                      avatar: const Icon(
-                        Icons.precision_manufacturing_outlined,
-                        size: 18,
-                      ),
-                      label: Text(item.name),
-                      selected: _equipment == item.id,
-                      onSelected: (value) =>
-                          setState(() => _equipment = value ? item.id : null),
-                    ),
+                    (item.id, item.name),
               ],
+              value: _equipment,
+              onChanged: (value) => setState(() => _equipment = value),
             ),
-            const SizedBox(height: 12),
-            Text(
-              s.text('Equipment for this exercise'),
-              style: theme.textTheme.labelLarge?.copyWith(
-                color: scheme.onSurfaceVariant,
+        ];
+
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+          children: [
+            if (filters.isNotEmpty) ...[
+              Wrap(spacing: 8, runSpacing: 8, children: filters),
+              const SizedBox(height: 12),
+            ],
+            if (entries.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  s.text('No sessions logged yet.'),
+                  textAlign: TextAlign.center,
+                ),
+              )
+            else ...[
+              Card(
+                margin: EdgeInsets.zero,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (records.heaviest case final kg? when kg > 0)
+                            stat(s.text('Heaviest'), s.weightWithUnit(kg))
+                          else if (records.longestHold case final seconds?)
+                            stat(s.text('Longest hold'), '$seconds s'),
+                          if (records.estimatedMax case final max?)
+                            stat(s.text('Est. 1RM'), s.weightWhole(max)),
+                          if (gain != null && gain != 0)
+                            stat(
+                              s.sinceStart(oldest!.day),
+                              '${gain > 0 ? '+' : '−'}'
+                              '${s.weightWithUnit(gain.abs())}',
+                              color: gain > 0
+                                  ? goodColor(theme.brightness)
+                                  : null,
+                            )
+                          else
+                            stat(s.text('Sessions'), '${entries.length}'),
+                        ],
+                      ),
+                      if (points.length > 1) ...[
+                        const SizedBox(height: 12),
+                        EquipmentChart(points: points, unit: unit),
+                      ],
+                    ],
+                  ),
+                ),
               ),
-            ),
-            const SizedBox(height: 6),
+              if (records.bestByReps.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Card(
+                  margin: EdgeInsets.zero,
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          s.text('Best by reps'),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 20,
+                          runSpacing: 6,
+                          children: [
+                            for (final count in recordReps)
+                              if (records.bestByReps[count] case final kg?)
+                                Text(
+                                  s.repsChip(count, kg),
+                                  style: theme.textTheme.titleSmall,
+                                ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+              SectionLabel(s.text('Sessions')),
+              ListCard(
+                children: [
+                  for (final entry in entries)
+                    _HistoryRow(
+                      entry: entry,
+                      today: today,
+                      currentRoutine: current,
+                    ),
+                ],
+              ),
+            ],
+            SectionLabel(s.text('Equipment for this exercise')),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -225,62 +329,43 @@ class _ExerciseHistoryScreenState extends ConsumerState<ExerciseHistoryScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                stat(s.text('Sessions'), '${entries.length}'),
-                const SizedBox(width: 8),
-                stat(
-                  s.text('Est. 1RM'),
-                  records.estimatedMax == null
-                      ? '–'
-                      : s.weightWhole(records.estimatedMax!),
-                ),
-                const SizedBox(width: 8),
-                stat(
-                  oldest == null
-                      ? s.text('Progress')
-                      : s.sinceStart(oldest.day),
-                  gain == null
-                      ? '–'
-                      : '${gain >= 0 ? '+' : '−'}${s.weightWithUnit(gain.abs())}',
-                  color: gain != null && gain > 0 ? good : null,
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            if (entries.isEmpty)
-              Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(
-                  s.text('No sessions logged yet.'),
-                  textAlign: TextAlign.center,
-                ),
-              )
-            else
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                decoration: BoxDecoration(
-                  border: Border.all(color: scheme.outlineVariant),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Column(
-                  children: [
-                    for (var i = 0; i < entries.length; i++)
-                      _HistoryRow(
-                        entry: entries[i],
-                        today: today,
-                        currentRoutine: current,
-                        divider: i < entries.length - 1,
-                      ),
-                  ],
-                ),
-              ),
           ],
         );
       },
     );
+    return Column(
+      children: [
+        ScreenBar(
+          title: s.exerciseName(exercise),
+          subtitle: Text(s.exerciseDetail(exercise)),
+        ),
+        Expanded(child: page),
+      ],
+    );
   }
+}
+
+/// The best set of each session and equipment item, oldest first: its
+/// weight or, for lifts never loaded, its seconds or reps.
+(String unit, List<ProgressPoint> points) _chartOf(List<HistoryEntry> entries) {
+  final sets = [for (final entry in entries) ...entry.sets];
+  final loaded = sets.any((set) => set.weightKg > 0);
+  final timed = sets.any((set) => set.timed);
+  double value(LiftSet set) => loaded ? set.weightKg : set.reps.toDouble();
+  final points = <ProgressPoint>[];
+  for (final entry in entries.reversed) {
+    final best = <int?, double>{};
+    for (final set in entry.sets) {
+      final before = best[set.equipmentId];
+      if (before == null || value(set) > before) {
+        best[set.equipmentId] = value(set);
+      }
+    }
+    for (final MapEntry(:key, :value) in best.entries) {
+      points.add(ProgressPoint(day: entry.day, value: value, equipmentId: key));
+    }
+  }
+  return (loaded ? 'kg' : (timed ? 's' : 'reps'), points);
 }
 
 /// [entry] with only the sets done with item [id], or null when it has
@@ -317,13 +402,11 @@ class _HistoryRow extends StatelessWidget {
     required this.entry,
     required this.today,
     required this.currentRoutine,
-    required this.divider,
   });
 
   final HistoryEntry entry;
   final DateTime today;
   final int? currentRoutine;
-  final bool divider;
 
   @override
   Widget build(BuildContext context) {
@@ -333,14 +416,9 @@ class _HistoryRow extends StatelessWidget {
     final workout = entry.routineId == currentRoutine || currentRoutine == null
         ? s.workoutName(entry.workoutName)
         : s.otherRoutine(entry.routineName);
-    return Container(
+    return Padding(
       key: Key('history-${formatIsoDate(entry.day)}-${entry.routineId}'),
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      decoration: BoxDecoration(
-        border: divider
-            ? Border(bottom: BorderSide(color: scheme.outlineVariant))
-            : null,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

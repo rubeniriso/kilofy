@@ -34,6 +34,72 @@ Color seriesColor(int slot, Brightness brightness) {
   return colors[slot % colors.length];
 }
 
+/// The shape of a trend, without axes, for a row that says its numbers.
+class Sparkline extends StatelessWidget {
+  const Sparkline({super.key, required this.values});
+
+  final List<double> values;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      size: const Size(56, 26),
+      painter: _SparklinePainter(
+        values: values,
+        color: Theme.of(context).colorScheme.primary,
+      ),
+    );
+  }
+}
+
+class _SparklinePainter extends CustomPainter {
+  const _SparklinePainter({required this.values, required this.color});
+
+  final List<double> values;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (values.length < 2) {
+      return;
+    }
+    const inset = 4.0;
+    final low = values.reduce(math.min);
+    final high = values.reduce(math.max);
+    final area = Rect.fromLTRB(
+      inset,
+      inset,
+      size.width - inset,
+      size.height - inset,
+    );
+    Offset at(int index) => Offset(
+      area.left + area.width * index / (values.length - 1),
+      high == low
+          ? area.center.dy
+          : area.bottom - area.height * (values[index] - low) / (high - low),
+    );
+    final path = ui.Path()..moveTo(at(0).dx, at(0).dy);
+    for (var index = 1; index < values.length; index++) {
+      path.lineTo(at(index).dx, at(index).dy);
+    }
+    canvas
+      ..drawPath(
+        path,
+        Paint()
+          ..color = color
+          ..strokeWidth = 2
+          ..style = PaintingStyle.stroke
+          ..strokeJoin = StrokeJoin.round
+          ..strokeCap = StrokeCap.round,
+      )
+      ..drawCircle(at(values.length - 1), 4, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_SparklinePainter old) =>
+      old.values != values || old.color != color;
+}
+
 class ProgressChart extends StatelessWidget {
   const ProgressChart({
     super.key,
@@ -216,7 +282,8 @@ class _LineChartPainter extends CustomPainter {
   }
 
   String _shown(double value) {
-    if (unit == 'min') {
+    // Only weights change with the unit the user reads them in.
+    if (unit == 'min' || unit == 'reps' || unit == 's') {
       return value.round().toString();
     }
     return formatWeight(value);

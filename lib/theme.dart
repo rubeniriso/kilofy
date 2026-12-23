@@ -10,6 +10,11 @@ abstract final class AppRadius {
   static const tile = 14.0;
 }
 
+/// Text of something that went up.
+Color goodColor(Brightness brightness) => brightness == Brightness.dark
+    ? const Color(0xFF8BD69A)
+    : const Color(0xFF1F5F2E);
+
 ThemeData buildAppTheme(Brightness brightness) {
   final scheme = ColorScheme.fromSeed(
     seedColor: appSeed,

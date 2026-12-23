@@ -94,7 +94,12 @@ Cambiar el tipo, desfasar el calendario y compartir la rutina están en ⋮.
 - Superseries y circuitos: agrupar con el anterior desde el menú ⋮ del ejercicio. En Entrenar, el icono de enlace del resumen une el ejercicio actual o uno pendiente con el siguiente solo para hoy: las series que quedan se alternan por rondas y las hechas no se mueven (Deshacer lo revierte).
 - Nota fija por ejercicio («Rack en el agujero 12»).
 
-**Progress.** Gráficas por ejercicio (si el mismo ejercicio tiene objetivos de reps distintos, cada uno tiene la suya), récords, volumen semanal por grupo muscular y calendario de días registrados. Otra rutina no se mezcla.
+**Progreso** (la pestaña, o ⋮ de una rutina que no es la actual). Cuatro vistas:
+
+- *Ejercicios*: cada uno con cuánto ha subido y desde cuándo, su línea y el último peso (si el mismo ejercicio tiene objetivos de reps distintos, cada uno tiene su fila). Arriba, los ejercicios con récord esta semana, que llevan a todos los récords. Tocar un ejercicio abre su página: más peso, 1RM estimado, gráfica, mejor por repeticiones y todas las sesiones, con filtros de rutina, reps y equipo.
+- *Volumen*: series por grupo muscular y toneladas, por semanas.
+- *Calendario*: días registrados y previstos.
+- *Peso*: el corporal. Se apunta arriba; debajo, el último, el cambio en 30 días, la gráfica y los registros (se borran en ⋮, con deshacer).
 
 En la cabecera de la rutina se elige el **modo de progresión**:
 
