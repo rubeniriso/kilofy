@@ -12,6 +12,11 @@ abstract final class RecordPalette {
       brightness == Brightness.dark
       ? const Color(0xFFFFDDB0)
       : const Color(0xFF4A2800);
+
+  /// The trophy on a plain surface.
+  static Color icon(Brightness brightness) => brightness == Brightness.dark
+      ? const Color(0xFFFFB866)
+      : const Color(0xFF8A4B00);
 }
 
 /// Small "Record" tag for a set that beat a personal record.

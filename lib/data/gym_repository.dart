@@ -4102,6 +4102,7 @@ class GymRepository {
               : _formatProgress(latest.value, series!.unit),
           latestValue: latest?.value,
           latestUnit: series?.unit,
+          points: series?.points ?? const [],
         ),
       );
     }

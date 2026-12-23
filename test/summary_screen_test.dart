@@ -152,13 +152,16 @@ void main() {
     await tester.pumpAndSettle();
     await tapRoutineMenu(tester, 'routine-progress');
 
-    await tester.tap(find.byKey(const Key('progress-view-1')));
+    expect(find.text('1 exercise with a record this week'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('progress-records')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('records-squat')), findsOneWidget);
     expect(find.byKey(const Key('record-new')), findsOneWidget);
     expect(find.text('5 reps · 60 kg'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('progress-view-2')));
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('progress-view-1')));
     await tester.pumpAndSettle();
     expect(find.text('This week'), findsOneWidget);
     expect(

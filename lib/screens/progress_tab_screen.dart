@@ -27,15 +27,14 @@ class ProgressTabScreen extends ConsumerStatefulWidget {
 }
 
 class _ProgressTabScreenState extends ConsumerState<ProgressTabScreen> {
-  /// 0 charts, 1 records, 2 volume, 3 calendar, 4 body
-  /// weight.
-  late var _view = widget.initialCalendar ? 3 : 0;
+  /// 0 exercises, 1 volume, 2 calendar, 3 body weight.
+  late var _view = widget.initialCalendar ? 2 : 0;
 
   @override
   void didUpdateWidget(ProgressTabScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.initialCalendar && !oldWidget.initialCalendar) {
-      _view = 3;
+      _view = 2;
     }
   }
 
@@ -57,11 +56,10 @@ class _ProgressTabScreenState extends ConsumerState<ProgressTabScreen> {
             ),
             segments: [
               for (final (index, label) in const [
-                (0, 'Charts'),
-                (1, 'Records'),
-                (2, 'Volume'),
-                (3, 'Calendar'),
-                (4, 'Body weight'),
+                (0, 'Exercises'),
+                (1, 'Volume'),
+                (2, 'Calendar'),
+                (3, 'Weight'),
               ])
                 ButtonSegment(
                   value: index,
@@ -82,11 +80,10 @@ class _ProgressTabScreenState extends ConsumerState<ProgressTabScreen> {
         ),
         Expanded(
           child: switch (_view) {
-            1 => const RecordsTab(),
-            2 => const VolumeTab(),
-            4 => const BodyWeightScreen(),
+            1 => const VolumeTab(),
+            3 => const BodyWeightScreen(),
             _ => _ofRoutine(
-              (id) => _view == 3
+              (id) => _view == 2
                   ? ActivityCalendar(routineId: id)
                   : ProgressScreen(routineId: id),
             ),

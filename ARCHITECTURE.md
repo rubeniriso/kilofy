@@ -119,7 +119,8 @@ Preguntar antes de añadir dependencias.
 | `/routines/:id/days/:iso` | Un día del plan |
 | `/routines/:id/workouts/:workoutId` | Editor de un entrenamiento |
 | `/routines/:id/progress` | Progreso de esa rutina |
-| `/routines/:id/progress/:exerciseKey?reps=` | Gráfica de un ejercicio |
+| `/routines/:id/progress/:exerciseKey?reps=` | Página de un ejercicio, filtrada por la rutina (la misma que `/exercises/:key/history`; en cardio, su gráfica) |
+| `/records` | Todos los récords |
 | `/exercises`, `/exercises/:key/history` | Catálogo e historial de un ejercicio |
 | `/weights`, `/bodyweight`, `/health`, `/backup` | Pantallas de Más |
 

@@ -1,13 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:gym_app/domain/equipment_item.dart';
+
+import 'package:gym_app/domain/exercise.dart';
 import 'package:gym_app/domain/models.dart';
+import 'package:gym_app/domain/stats.dart';
 import 'package:gym_app/l10n/app_strings.dart';
+import 'package:gym_app/l10n/stats_strings.dart';
 import 'package:gym_app/providers.dart';
+import 'package:gym_app/screens/stats_tabs.dart';
+import 'package:gym_app/theme.dart';
 import 'package:gym_app/widgets/database_view.dart';
-import 'package:gym_app/widgets/equipment_picker.dart';
+import 'package:gym_app/widgets/list_card.dart';
 import 'package:gym_app/widgets/progress_chart.dart';
+import 'package:gym_app/widgets/record_badge.dart';
+import 'package:gym_app/widgets/screen_bar.dart';
 
 class ProgressScreen extends ConsumerWidget {
   const ProgressScreen({super.key, required this.routineId});
@@ -31,56 +38,236 @@ class ProgressScreen extends ConsumerWidget {
             ),
           );
         }
-        return ListView.separated(
-          padding: const EdgeInsets.all(16),
-          itemCount: rows.length,
-          separatorBuilder: (context, index) => const SizedBox(height: 8),
-          itemBuilder: (context, index) {
-            final row = rows[index];
-            final s = context.s;
-            return Card(
-              margin: EdgeInsets.zero,
-              child: ListTile(
-                title: Text(
-                  s.progressTitle(
-                    exercise: row.exercise,
-                    title: row.title,
-                    targetReps: row.targetReps,
+        final monday = mondayOf(ref.watch(clockProvider)());
+        final fresh = {
+          for (final card
+              in ref.watch(allRecordsProvider).value ??
+                  const <ExerciseRecordCard>[])
+            if (card.records.lastRecordDay case final day?
+                when !day.isBefore(monday))
+              card.exercise,
+        };
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+          children: [
+            _RecordsBanner(fresh: fresh.toList()),
+            const SizedBox(height: 12),
+            ListCard(
+              children: [
+                for (final row in rows)
+                  _ExerciseRow(
+                    routineId: routineId,
+                    row: row,
+                    // The same lift at two rep targets has two rows.
+                    byReps:
+                        rows
+                            .where((other) => other.exercise == row.exercise)
+                            .length >
+                        1,
+                    record: fresh.contains(row.exercise),
                   ),
-                ),
-                subtitle: Text(
-                  row.latestUnit == 'kg' && row.latestValue != null
-                      ? s.weightWithUnit(row.latestValue!)
-                      : row.latestLabel ?? s.text('No sessions yet'),
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () {
-                  final reps = row.targetReps;
-                  final query = reps == null ? '' : '?reps=$reps';
-                  context.push(
-                    '/routines/$routineId/progress/${row.exercise.storageKey}$query',
-                  );
-                },
-              ),
-            );
-          },
+              ],
+            ),
+          ],
         );
       },
     );
   }
 }
 
+/// The records of this week, and the way to all of them.
+class _RecordsBanner extends StatelessWidget {
+  const _RecordsBanner({required this.fresh});
+
+  /// Exercises with a record since Monday.
+  final List<Exercise> fresh;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final s = context.s;
+    final any = fresh.isNotEmpty;
+    final color = any
+        ? RecordPalette.foreground(theme.brightness)
+        : theme.colorScheme.onSurface;
+    return Material(
+      color: any
+          ? RecordPalette.background(theme.brightness)
+          : theme.colorScheme.surfaceContainer,
+      borderRadius: BorderRadius.circular(AppRadius.card),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: const Key('progress-records'),
+        onTap: () => context.push('/records'),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+          child: Row(
+            children: [
+              Icon(Icons.emoji_events_outlined, color: color),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      any ? s.weekRecords(fresh.length) : s.text('Records'),
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: color,
+                      ),
+                    ),
+                    if (any)
+                      Text(
+                        fresh.map(s.exerciseName).join(', '),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: color,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right, color: color),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// An exercise of the routine: how it moved, and where it is now.
+class _ExerciseRow extends StatelessWidget {
+  const _ExerciseRow({
+    required this.routineId,
+    required this.row,
+    required this.byReps,
+    required this.record,
+  });
+
+  final int routineId;
+  final RoutineExerciseProgress row;
+  final bool byReps;
+  final bool record;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final s = context.s;
+    // Machines weigh differently: the trend is the one of the last used.
+    final points = [
+      for (final point in row.points)
+        if (point.equipmentId == row.points.last.equipmentId) point,
+    ];
+    final inKg = row.latestUnit == 'kg';
+    final gain = points.length < 2
+        ? 0.0
+        : points.last.value - points.first.value;
+    final latest = row.latestValue;
+    final value = latest == null
+        ? null
+        : !inKg
+        ? row.latestLabel
+        : row.exercise.isBodyweight || row.exercise.timed
+        ? (latest == 0 ? null : s.load(latest))
+        : s.weightWithUnit(latest);
+    return InkWell(
+      key: Key('progress-${row.exercise.storageKey}-${row.targetReps}'),
+      onTap: () {
+        final reps = byReps && row.targetReps != null
+            ? '?reps=${row.targetReps}'
+            : '';
+        context.push(
+          '/routines/$routineId/progress/${row.exercise.storageKey}$reps',
+        );
+      },
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 64),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      s.progressTitle(
+                        exercise: row.exercise,
+                        title: row.title,
+                        targetReps: row.targetReps,
+                      ),
+                      style: theme.textTheme.titleMedium,
+                    ),
+                    Row(
+                      children: [
+                        if (record) ...[
+                          Icon(
+                            Icons.emoji_events_outlined,
+                            size: 16,
+                            color: RecordPalette.icon(theme.brightness),
+                            semanticLabel: s.text('Record'),
+                          ),
+                          const SizedBox(width: 4),
+                        ],
+                        Flexible(
+                          child: Text(
+                            points.isEmpty
+                                ? s.text('No sessions yet')
+                                : inKg && gain != 0
+                                ? s.gainSince(gain, points.first.day)
+                                : s.sessionCount(row.sessions),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: inKg && gain > 0
+                                  ? goodColor(theme.brightness)
+                                  : scheme.onSurfaceVariant,
+                              fontWeight: inKg && gain > 0
+                                  ? FontWeight.w600
+                                  : null,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              if (points.length > 1) ...[
+                const SizedBox(width: 12),
+                ExcludeSemantics(
+                  child: Sparkline(
+                    values: [for (final point in points) point.value],
+                  ),
+                ),
+              ],
+              SizedBox(
+                width: value == null ? 0 : 76,
+                child: Text(
+                  value ?? '',
+                  textAlign: TextAlign.end,
+                  style: theme.textTheme.titleMedium,
+                ),
+              ),
+              Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Progress of a cardio exercise in a routine: its chart and sessions.
 class ExerciseProgressScreen extends ConsumerWidget {
   const ExerciseProgressScreen({
     super.key,
     required this.routineId,
     required this.exerciseKey,
-    this.targetReps,
   });
 
   final int routineId;
   final String exerciseKey;
-  final int? targetReps;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -88,34 +275,31 @@ class ExerciseProgressScreen extends ConsumerWidget {
       exerciseProgressProvider((
         routineId: routineId,
         exerciseKey: exerciseKey,
-        targetReps: targetReps,
+        targetReps: null,
       )),
     );
-    final items =
-        ref.watch(equipmentItemsProvider).value ?? const <EquipmentItem>[];
-    return DatabaseView(
-      value: progress,
-      builder: (context, data) => _ProgressBody(
-        progress: data,
-        targetReps: targetReps,
-        equipment: items,
-      ),
+    final exercise = Exercise.fromStorage(exerciseKey);
+    return Column(
+      children: [
+        ScreenBar(
+          title: context.s.exerciseName(exercise),
+          subtitle: Text(context.s.exerciseDetail(exercise)),
+        ),
+        Expanded(
+          child: DatabaseView(
+            value: progress,
+            builder: (context, data) => _ProgressBody(progress: data),
+          ),
+        ),
+      ],
     );
   }
 }
 
 class _ProgressBody extends StatefulWidget {
-  const _ProgressBody({
-    required this.progress,
-    this.targetReps,
-    this.equipment = const [],
-  });
+  const _ProgressBody({required this.progress});
 
   final ExerciseProgress progress;
-  final int? targetReps;
-
-  /// The user's equipment items, to name and colour the split lines.
-  final List<EquipmentItem> equipment;
 
   @override
   State<_ProgressBody> createState() => _ProgressBodyState();
@@ -131,43 +315,9 @@ class _ProgressBodyState extends State<_ProgressBody> {
     final series = widget.progress.series;
     final selected = series[_series.clamp(0, series.length - 1)];
     final points = selected.points;
-    final reps = widget.targetReps;
-    // Sets done with different equipment items get a line each. Colours
-    // follow the item (its place among the user's items), so they stay put.
-    final used = points.map((point) => point.equipmentId).toSet();
-    final split = used.length > 1;
-    final items = [...widget.equipment]..sort((a, b) => a.id.compareTo(b.id));
-    final brightness = theme.brightness;
-    Color colorOf(int? id) {
-      final slot = items.indexWhere((item) => item.id == id);
-      return slot < 0
-          ? theme.colorScheme.onSurfaceVariant
-          : seriesColor(slot, brightness);
-    }
-
-    String nameOf(int? id) {
-      for (final item in items) {
-        if (item.id == id) {
-          return item.name;
-        }
-      }
-      return s.text('No equipment');
-    }
-
-    final legend = [for (final id in used) ?id]..sort();
-    if (used.contains(null)) {
-      legend.add(-1);
-    }
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       children: [
-        Text(
-          reps == null
-              ? s.exerciseName(widget.progress.exercise)
-              : s.exerciseWithReps(widget.progress.exercise, reps),
-          style: theme.textTheme.headlineSmall,
-        ),
-        const SizedBox(height: 12),
         if (series.length > 1) ...[
           SegmentedButton<int>(
             showSelectedIcon: false,
@@ -198,47 +348,23 @@ class _ProgressBodyState extends State<_ProgressBody> {
             ),
           )
         else ...[
-          ProgressChart(
-            points: points,
-            unit: selected.unit,
-            colorOf: split ? colorOf : null,
+          ProgressChart(points: points, unit: selected.unit),
+          SectionLabel(s.text('Sessions')),
+          ListCard(
+            children: [
+              for (final point in points.reversed)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
+                  child: Text(
+                    '${s.longDate(point.day)} · '
+                    '${_value(point.value, selected.unit)} ${selected.unit}',
+                  ),
+                ),
+            ],
           ),
-          if (split) ...[
-            const SizedBox(height: 8),
-            Wrap(
-              key: const Key('progress-legend'),
-              spacing: 16,
-              runSpacing: 6,
-              children: [
-                for (final id in legend)
-                  _LegendEntry(
-                    key: Key('progress-legend-${id < 0 ? 'none' : id}'),
-                    color: colorOf(id < 0 ? null : id),
-                    label: nameOf(id < 0 ? null : id),
-                  ),
-              ],
-            ),
-          ],
-          const SizedBox(height: 16),
-          for (final point in points.reversed)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Row(
-                children: [
-                  if (split) ...[
-                    _Dot(color: colorOf(point.equipmentId)),
-                    const SizedBox(width: 8),
-                  ],
-                  Expanded(
-                    child: Text(
-                      '${s.longDate(point.day)} · ${_value(point.value, selected.unit)} '
-                      '${selected.unit == 'kg' ? s.weightLabel : selected.unit}'
-                      '${split ? ' · ${nameOf(point.equipmentId)}' : ''}',
-                    ),
-                  ),
-                ],
-              ),
-            ),
         ],
       ],
     );
@@ -249,45 +375,5 @@ class _ProgressBodyState extends State<_ProgressBody> {
       return value.round().toString();
     }
     return context.s.weight(value);
-  }
-}
-
-class _LegendEntry extends StatelessWidget {
-  const _LegendEntry({super.key, required this.color, required this.label});
-
-  final Color color;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _Dot(color: color),
-        const SizedBox(width: 6),
-        Text(
-          label,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _Dot extends StatelessWidget {
-  const _Dot({required this.color});
-
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 10,
-      height: 10,
-      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-    );
   }
 }

@@ -266,7 +266,7 @@ void main() {
     final segmented = tester.widget<SegmentedButton<int>>(
       find.byType(SegmentedButton<int>),
     );
-    expect(segmented.selected, {3});
+    expect(segmented.selected, {2});
   });
 
   testWidgets("can't train today pushes the week to the next rest day", (
@@ -881,9 +881,10 @@ void main() {
     await tester.pumpAndSettle();
     await tapRoutineMenu(tester, 'routine-progress');
     expect(find.text('60 kg'), findsOneWidget);
-    await tester.tap(find.text('Bench Press'));
+    await tester.tap(find.text('Bench Press').last);
     await tester.pumpAndSettle();
-    expect(find.text('Monday, November 2, 2026 · 60 kg'), findsOneWidget);
+    expect(find.text('Barbell · Chest'), findsOneWidget);
+    expect(find.text('60 kg × 5'), findsOneWidget);
   });
 
   testWidgets('autopilot rests after a set and can add time', (tester) async {

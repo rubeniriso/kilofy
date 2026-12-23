@@ -1001,7 +1001,6 @@ const _es = <String, String>{
       'Mantiene el último peso. Lo cambias tú a mano.',
   'Adds the increment after a full session.':
       'Suma el incremento tras una sesión completa.',
-  'Charts': 'Gráficas',
   'Calendar': 'Calendario',
   'Summary': 'Resumen',
   'Plan': 'Plan',
@@ -1246,7 +1245,6 @@ const _es = <String, String>{
   'Slept badly': 'Dormí poco',
   'Workout note': 'Nota del entreno',
   'How did it feel?': '¿Cómo te has sentido?',
-  'Current routine only': 'Solo la rutina actual',
   'Est. 1RM': '1RM est.',
   'OK': 'Vale',
   'default': 'por defecto',
@@ -1458,4 +1456,8 @@ const _es = <String, String>{
   'Upcoming': 'Próximos',
   'Start date': 'Fecha de inicio',
   'Current routine': 'Rutina actual',
+  'All routines': 'Todas las rutinas',
+  'All reps': 'Todas las reps',
+  'All equipment': 'Todos los equipos',
+  'Entries': 'Registros',
 };
