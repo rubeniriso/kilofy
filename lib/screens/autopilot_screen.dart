@@ -1320,7 +1320,7 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
           step.displayKg,
           step.displayReps,
           exercise: step.exercise,
-          unit: context.s.unit,
+          strings: context.s,
         ),
         placeholder: !step.edited && !step.done,
         done: step.done,
@@ -1518,7 +1518,7 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
           confirming.displayKg,
           confirming.displayReps,
           exercise: confirming.exercise,
-          unit: context.s.unit,
+          strings: context.s,
         ),
         placeholder: !confirming.edited && !confirming.done,
         suggested: confirming.overridden
@@ -1526,7 +1526,7 @@ class _AutopilotScreenState extends ConsumerState<AutopilotScreen> {
                 confirming.placeholderKg,
                 confirming.placeholderReps,
                 exercise: confirming.exercise,
-                unit: context.s.unit,
+                strings: context.s,
               )
             : null,
         done: confirming.done,
@@ -1737,7 +1737,7 @@ class _UpNextCard extends StatelessWidget {
                                       ? null
                                       : next.placeholderRepsMax,
                                   exercise: next.exercise,
-                                  unit: context.s.unit,
+                                  strings: context.s,
                                 ),
                                 style: theme.textTheme.titleMedium?.copyWith(
                                   fontWeight: FontWeight.w600,
@@ -1814,7 +1814,7 @@ class _RpePicker extends StatelessWidget {
             for (final rpe in autopilotRpeChoices)
               ChoiceChip(
                 key: Key('autopilot-rpe-${formatKg(rpe)}'),
-                label: Text(formatKg(rpe)),
+                label: Text(context.s.number(rpe)),
                 selected: value == rpe,
                 onSelected: (_) => onChanged(value == rpe ? null : rpe),
               ),

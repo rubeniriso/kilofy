@@ -262,6 +262,10 @@ void main() {
       tester.widget<Text>(find.byKey(const Key('body-weight-latest'))).data,
       '80 kg',
     );
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('body-weight-2026-12-07')), findsOneWidget);
   });
 
   testWidgets('Train counts a plank down and logs it', (tester) async {

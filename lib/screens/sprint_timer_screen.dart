@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:gym_app/domain/models.dart';
-import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/domain/sprint.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 
@@ -134,7 +133,7 @@ class _SprintTimerScreenState extends State<SprintTimerScreen>
                     const SizedBox(height: 8),
                     if (interval != null) ...[
                       Text(
-                        '${formatKg(interval.speedKmh)} km/h',
+                        '${context.s.number(interval.speedKmh)} km/h',
                         textAlign: TextAlign.center,
                         style: theme.textTheme.headlineSmall,
                       ),

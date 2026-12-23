@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:gym_app/domain/models.dart';
-import 'package:gym_app/domain/progression.dart';
 import 'package:gym_app/l10n/app_strings.dart';
 import 'package:gym_app/widgets/load_mode.dart';
 
@@ -65,7 +64,9 @@ class _PlannedSetDialogState extends State<_PlannedSetDialog> {
     _warmup = set.warmup;
     _drop = set.drop;
     _percent = TextEditingController(
-      text: set.dropPercent == null ? '' : formatKg(set.dropPercent!),
+      text: set.dropPercent == null
+          ? ''
+          : AppStringsScope.read(context).number(set.dropPercent!),
     );
     _load = widget.bodyweight
         ? LoadMode.of(set.weightKg ?? 0)
@@ -148,7 +149,7 @@ class _PlannedSetDialogState extends State<_PlannedSetDialog> {
                   decimal: true,
                 ),
                 inputFormatters: [
-                  FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                  FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
                 ],
               ),
             const SizedBox(height: 12),

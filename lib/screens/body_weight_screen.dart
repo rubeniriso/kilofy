@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gym_app/domain/dates.dart';
 import 'package:gym_app/domain/models.dart';
 import 'package:gym_app/l10n/app_strings.dart';
+import 'package:gym_app/l10n/stats_strings.dart';
 import 'package:gym_app/providers.dart';
 import 'package:gym_app/widgets/progress_chart.dart';
 
@@ -47,6 +48,30 @@ class _BodyWeightScreenState extends ConsumerState<BodyWeightScreen> {
     _today.clear();
     FocusScope.of(context).unfocus();
     setState(() => _error = null);
+  }
+
+  Future<void> _delete(BodyWeightEntry entry) async {
+    final s = context.s;
+    // The snack bar can outlive this screen.
+    final container = ProviderScope.containerOf(context, listen: false);
+    final messenger = ScaffoldMessenger.of(context);
+    await container.mutate(
+      (repository) => repository.deleteBodyWeight(entry.day),
+    );
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          persist: false,
+          content: Text(s.bodyWeightDeleted(entry.weightKg, entry.day)),
+          action: SnackBarAction(
+            label: s.text('Undo'),
+            onPressed: () => container.mutate(
+              (repository) => repository.restoreBodyWeight(entry),
+            ),
+          ),
+        ),
+      );
   }
 
   @override
@@ -183,9 +208,7 @@ class _BodyWeightScreenState extends ConsumerState<BodyWeightScreen> {
             trailing: IconButton(
               tooltip: s.text('Delete'),
               icon: const Icon(Icons.delete_outline),
-              onPressed: () => ref.mutate(
-                (repository) => repository.deleteBodyWeight(entry.day),
-              ),
+              onPressed: () => _delete(entry),
             ),
           ),
       ],

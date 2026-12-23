@@ -148,7 +148,7 @@ class _CreateTemplateScreenState extends ConsumerState<CreateTemplateScreen> {
             ),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+              FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
             ],
           ),
           const SizedBox(height: 12),

@@ -185,7 +185,7 @@ class _DeloadSection extends ConsumerWidget {
           _StepperTile(
             keyName: 'deload-percent',
             title: s.text('How much lighter'),
-            value: '${formatKg(settings.percent)} %',
+            value: '${s.number(settings.percent)} %',
             onMinus: settings.percent <= 5
                 ? null
                 : () => _save(

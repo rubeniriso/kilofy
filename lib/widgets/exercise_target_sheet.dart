@@ -327,7 +327,7 @@ class _TargetSheetState extends State<_TargetSheet> {
             ),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+              FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
             ],
           ),
         ],
@@ -417,7 +417,7 @@ class _TargetSheetState extends State<_TargetSheet> {
                 decimal: true,
               ),
               inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
               ],
             ),
           const SizedBox(height: 12),
@@ -462,7 +462,7 @@ class _TargetSheetState extends State<_TargetSheet> {
             ),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+              FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
             ],
           ),
         ];

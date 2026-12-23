@@ -17,8 +17,15 @@ class AppStrings {
   /// kg or lb. Weights are stored in kg and shown in this unit.
   final WeightUnit unit;
 
-  /// A weight in the user's unit, without the unit: "72.5", "160".
-  String weight(double kg) => formatWeight(kg, unit);
+  /// A weight in the user's unit, without the unit: "72.5" ("72,5" in
+  /// Spanish), "160".
+  String weight(double kg) => _decimalMark(formatWeight(kg, unit));
+
+  /// A figure with up to two decimals: "8.5", or "8,5" in Spanish.
+  String number(double value) => _decimalMark(formatKg(value));
+
+  String _decimalMark(String figure) =>
+      es ? figure.replaceFirst('.', ',') : figure;
 
   /// A weight with its unit: "72.5 kg", "160 lb".
   String weightWithUnit(double kg) => '${weight(kg)} ${unit.label}';
@@ -31,7 +38,7 @@ class AppStrings {
   String increment(WeightIncrement increment) =>
       increment.unit == IncrementUnit.kilograms
       ? weightWithUnit(increment.amount)
-      : '${formatKg(increment.amount)}%';
+      : '${number(increment.amount)}%';
 
   String deloadTitle(String exercise) =>
       es ? 'Descarga en $exercise' : 'Deload on $exercise';
@@ -146,7 +153,7 @@ class AppStrings {
     final per = rpe.adjust == RpeAdjust.weight
         ? weightWithUnit(rpe.kgPerPoint)
         : '${rpe.repsPerPoint} ${es ? 'reps' : 'reps'}';
-    return 'RPE ${formatKg(rpe.target)} · ±$per';
+    return 'RPE ${number(rpe.target)} · ±$per';
   }
 
   /// Short label such as "+1 reps · max 12".
@@ -287,7 +294,7 @@ class AppStrings {
   /// Short label for a change to next sessions, such as "+2.5 kg · −1 sets".
   String nextChange(NextChange change) {
     String signed(num value) =>
-        '${value > 0 ? '+' : '−'}${formatKg(value.abs().toDouble())}';
+        '${value > 0 ? '+' : '−'}${number(value.abs().toDouble())}';
     return [
       if (change.deltaKg != 0)
         '${change.deltaKg > 0 ? '+' : '−'}${weightWithUnit(change.deltaKg.abs())}',
@@ -313,7 +320,7 @@ class AppStrings {
         final duration = exercise.targetDurationSeconds;
         final speed = exercise.targetSpeedKmh;
         if (duration != null && speed != null) {
-          return '${formatDuration(duration)} · ${formatKg(speed)} km/h';
+          return '${formatDuration(duration)} · ${number(speed)} km/h';
         }
         return text('Duration · km/h');
       case ExerciseKind.sprinting:
@@ -586,12 +593,12 @@ class AppStrings {
 
   String sprintLine(LoggedInterval interval, int index) {
     final name = index == 0 ? text('Warm-up') : intervalLabel(index + 1);
-    return '$name · ${formatKg(interval.speedKmh)} km/h · ${formatSprintDuration(interval)}';
+    return '$name · ${number(interval.speedKmh)} km/h · ${formatSprintDuration(interval)}';
   }
 
   String jogLine({int? durationSeconds, double? speedKmh}) {
     if (durationSeconds != null && speedKmh != null) {
-      return '${formatDuration(durationSeconds)} · ${formatKg(speedKmh)} km/h';
+      return '${formatDuration(durationSeconds)} · ${number(speedKmh)} km/h';
     }
     return text('Duration · km/h');
   }

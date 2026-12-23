@@ -124,7 +124,7 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
       case ExerciseKind.jogging:
         final speed = exercise.speedKmh;
         _speeds[exercise.exercise] = TextEditingController(
-          text: speed == null ? '' : formatKg(speed),
+          text: speed == null ? '' : context.s.number(speed),
         );
         _durations[exercise.exercise] = exercise.durationSeconds ?? 0;
       case ExerciseKind.sprinting:
@@ -1147,7 +1147,7 @@ class _LogSessionScreenState extends ConsumerState<LogSessionScreen> {
         range: range,
         reps: draft.displayReps,
         saveLabel: (reps) =>
-            '${s.text('Save')} · ${strengthSetLabel(draft.displayKg, reps, exercise: _currentExercise(seed), unit: s.unit)}',
+            '${s.text('Save')} · ${strengthSetLabel(draft.displayKg, reps, exercise: _currentExercise(seed), strings: s)}',
       );
       if (!mounted || reps == null) {
         return;
@@ -1407,7 +1407,7 @@ Widget _numberField({
         ? const TextInputType.numberWithOptions(decimal: true)
         : TextInputType.number,
     inputFormatters: [
-      FilteringTextInputFormatter.allow(RegExp(decimal ? r'[0-9.]' : r'[0-9]')),
+      FilteringTextInputFormatter.allow(RegExp(decimal ? r'[0-9.,]' : r'[0-9]')),
     ],
   );
 }

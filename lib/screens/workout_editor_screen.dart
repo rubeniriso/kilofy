@@ -159,7 +159,8 @@ class _WorkoutEditorScreenState extends ConsumerState<WorkoutEditorScreen> {
                 context,
                 workout,
                 exerciseRest: exerciseRest,
-                capsule: (index) => _ExerciseCapsule(
+                capsule: (index, menu) => _ExerciseCapsule(
+                  menu: menu,
                   key: ValueKey(workout.exercises[index].id),
                   number: index + 1,
                   exercise: workout.exercises[index],
@@ -334,7 +335,7 @@ class _WorkoutEditorScreenState extends ConsumerState<WorkoutEditorScreen> {
     BuildContext context,
     WorkoutDetails workout, {
     required int exerciseRest,
-    required Widget Function(int index) capsule,
+    required Widget Function(int index, Widget menu) capsule,
   }) {
     final s = context.s;
     final exercises = workout.exercises;
@@ -358,17 +359,19 @@ class _WorkoutEditorScreenState extends ConsumerState<WorkoutEditorScreen> {
           ),
         );
       }
-      Widget withMenu(int i) => _ExerciseMenuFrame(
-        key: Key('exercise-frame-${exercises[i].id}'),
-        index: i,
-        exercise: exercises[i],
-        canGroup:
-            i > 0 &&
-            exercises[i].exercise.kind == ExerciseKind.strength &&
-            exercises[i - 1].exercise.kind == ExerciseKind.strength &&
-            (group == null || i == index || exercises[i].groupId != group),
-        previousInGroup: i > 0 && exercises[i - 1].groupId != null,
-        child: capsule(i),
+      Widget withMenu(int i) => capsule(
+        i,
+        _ExerciseMenu(
+          key: Key('exercise-frame-${exercises[i].id}'),
+          index: i,
+          exercise: exercises[i],
+          canGroup:
+              i > 0 &&
+              exercises[i].exercise.kind == ExerciseKind.strength &&
+              exercises[i - 1].exercise.kind == ExerciseKind.strength &&
+              (group == null || i == index || exercises[i].groupId != group),
+          previousInGroup: i > 0 && exercises[i - 1].groupId != null,
+        ),
       );
       if (end - index < 2) {
         widgets.add(withMenu(index));
@@ -489,6 +492,7 @@ class _WorkoutEditorScreenState extends ConsumerState<WorkoutEditorScreen> {
 class _ExerciseCapsule extends StatefulWidget {
   const _ExerciseCapsule({
     super.key,
+    required this.menu,
     required this.number,
     required this.exercise,
     required this.setRestSeconds,
@@ -521,6 +525,9 @@ class _ExerciseCapsule extends StatefulWidget {
   final int? routineVolumeStep;
   final ValueChanged<int?> onVolumeStep;
 
+  /// The ⋮ button, beside the name.
+  final Widget menu;
+
   @override
   State<_ExerciseCapsule> createState() => _ExerciseCapsuleState();
 }
@@ -535,13 +542,18 @@ class _ExerciseCapsuleState extends State<_ExerciseCapsule> {
   void initState() {
     super.initState();
     _duration = widget.exercise.targetDurationSeconds ?? 0;
-    _speed = TextEditingController(text: _kg(widget.exercise.targetSpeedKmh));
+    _speed = TextEditingController(text: _speedText());
+  }
+
+  String _speedText() {
+    final speed = widget.exercise.targetSpeedKmh;
+    return speed == null ? '' : AppStringsScope.read(context).number(speed);
   }
 
   @override
   void didUpdateWidget(covariant _ExerciseCapsule oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final next = _kg(widget.exercise.targetSpeedKmh);
+    final next = _speedText();
     if (_speed.text != next) {
       _speed.text = next;
     }
@@ -711,6 +723,7 @@ class _ExerciseCapsuleState extends State<_ExerciseCapsule> {
                       ],
                     ),
                   ),
+                  widget.menu,
                   Icon(
                     _expanded ? Icons.expand_less : Icons.expand_more,
                     semanticLabel: _expanded
@@ -1173,8 +1186,6 @@ class _RestDefaults extends StatelessWidget {
   }
 }
 
-String _kg(double? value) => value == null ? '' : formatKg(value);
-
 class _ExerciseSummary extends StatelessWidget {
   const _ExerciseSummary({required this.exercise});
 
@@ -1334,7 +1345,7 @@ class _TargetField extends StatelessWidget {
           : TextInputType.number,
       inputFormatters: [
         FilteringTextInputFormatter.allow(
-          RegExp(decimal ? r'[0-9.]' : r'[0-9]'),
+          RegExp(decimal ? r'[0-9.,]' : r'[0-9]'),
         ),
       ],
       onSubmitted: (_) => onSubmitted(),
@@ -1415,22 +1426,20 @@ class _DefaultEquipmentChip extends ConsumerWidget {
   }
 }
 
-/// An exercise capsule with its menu: superset, ungroup, move.
-class _ExerciseMenuFrame extends ConsumerWidget {
-  const _ExerciseMenuFrame({
+/// The menu of an exercise capsule: superset, ungroup, move.
+class _ExerciseMenu extends ConsumerWidget {
+  const _ExerciseMenu({
     super.key,
     required this.index,
     required this.exercise,
     required this.canGroup,
     required this.previousInGroup,
-    required this.child,
   });
 
   final int index;
   final WorkoutExerciseDetails exercise;
   final bool canGroup;
   final bool previousInGroup;
-  final Widget child;
 
   Future<void> _run(
     BuildContext context,
@@ -1451,55 +1460,46 @@ class _ExerciseMenuFrame extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = context.s;
-    return Stack(
-      children: [
-        child,
-        Positioned(
-          top: 4,
-          right: 36,
-          child: PopupMenuButton<String>(
-            key: Key('exercise-menu-$index'),
-            tooltip: s.text('More'),
-            icon: const Icon(Icons.more_vert),
-            onSelected: (value) => _run(context, ref, (repository) {
-              return switch (value) {
-                'group' => repository.groupWithPrevious(exercise.id),
-                'ungroup' => repository.ungroupExercise(exercise.id),
-                'up' => repository.moveExercise(exercise.id, -1),
-                _ => repository.moveExercise(exercise.id, 1),
-              };
-            }),
-            itemBuilder: (context) => [
-              if (canGroup)
-                PopupMenuItem(
-                  key: Key('exercise-group-$index'),
-                  value: 'group',
-                  child: Text(
-                    s.text(
-                      previousInGroup
-                          ? 'Add to the circuit'
-                          : 'Superset with the previous one',
-                    ),
-                  ),
-                ),
-              if (exercise.groupId != null)
-                PopupMenuItem(
-                  key: Key('exercise-ungroup-$index'),
-                  value: 'ungroup',
-                  child: Text(s.text('Remove from the group')),
-                ),
-              PopupMenuItem(
-                key: Key('exercise-up-$index'),
-                value: 'up',
-                child: Text(s.text('Move up')),
+    return PopupMenuButton<String>(
+      key: Key('exercise-menu-$index'),
+      tooltip: s.text('More'),
+      icon: const Icon(Icons.more_vert),
+      onSelected: (value) => _run(context, ref, (repository) {
+        return switch (value) {
+          'group' => repository.groupWithPrevious(exercise.id),
+          'ungroup' => repository.ungroupExercise(exercise.id),
+          'up' => repository.moveExercise(exercise.id, -1),
+          _ => repository.moveExercise(exercise.id, 1),
+        };
+      }),
+      itemBuilder: (context) => [
+        if (canGroup)
+          PopupMenuItem(
+            key: Key('exercise-group-$index'),
+            value: 'group',
+            child: Text(
+              s.text(
+                previousInGroup
+                    ? 'Add to the circuit'
+                    : 'Superset with the previous one',
               ),
-              PopupMenuItem(
-                key: Key('exercise-down-$index'),
-                value: 'down',
-                child: Text(s.text('Move down')),
-              ),
-            ],
+            ),
           ),
+        if (exercise.groupId != null)
+          PopupMenuItem(
+            key: Key('exercise-ungroup-$index'),
+            value: 'ungroup',
+            child: Text(s.text('Remove from the group')),
+          ),
+        PopupMenuItem(
+          key: Key('exercise-up-$index'),
+          value: 'up',
+          child: Text(s.text('Move up')),
+        ),
+        PopupMenuItem(
+          key: Key('exercise-down-$index'),
+          value: 'down',
+          child: Text(s.text('Move down')),
         ),
       ],
     );
